@@ -1,0 +1,40 @@
+# Render Blueprint for AuraBoost.
+# Render builds and deploys this service straight from GitHub on every push to the tracked branch.
+# Secrets are NOT stored here: values marked `sync: false` are typed into Render's dashboard.
+services:
+  - type: web
+    name: auraboost
+    runtime: node
+    region: frankfurt
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Public Supabase values (safe in the browser). VITE_* are baked in at build time.
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # Server-only secrets. Never commit their values.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: THEKCLAUT_API_KEY
+        sync: false
+      - key: N1PANEL_API_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      # Optional: enables the account-access troubleshooter on the Support page.
+      - key: ANTHROPIC_API_KEY
+        sync: false
