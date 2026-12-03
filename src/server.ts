@@ -1,7 +1,12 @@
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
+import { logEnvStatus } from "./lib/env-check.server";
 import { renderErrorPage } from "./lib/error-page";
+
+// Runs once, when the server process starts: name any missing configuration in
+// the host's log instead of letting it surface later as a broken page.
+logEnvStatus();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;

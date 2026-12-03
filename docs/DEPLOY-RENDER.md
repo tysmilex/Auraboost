@@ -7,7 +7,7 @@
 | Region | Frankfurt (closest to Nigeria and to the Supabase database) |
 | Build command | `npm install --include=dev && npm run build` |
 | Start command | `npm start` |
-| Health check path | `/` |
+| Health check path | `/api/health` |
 | Auto-Deploy | On, for the branch you deploy |
 | Plan | Free for testing. Use a paid plan for live use (the free plan sleeps when idle and slows Paystack webhooks and timers). |
 
@@ -20,6 +20,24 @@ Secret (type these into Render yourself):
 (`CRON_SECRET`: invent a long random password, 16+ characters. You will use the same value in step 5.)
 
 Optional: `ANTHROPIC_API_KEY` switches on the "Account access troubleshooter" on the Support page.
+
+## 2a. Configuration check (missing variables are named, not hidden)
+The server checks its configuration when it starts and prints one `[config]` line per problem, with the variable's
+**name** only — never its value:
+
+```
+[config] MISSING required variable SUPABASE_SERVICE_ROLE_KEY — server-side database writes (orders, wallets, catalog sync) will not work.
+[config] optional variable CRON_SECRET is not set, so this is off: the background sync timers (they answer 503 without it).
+```
+
+`GET /api/health` returns the same thing as JSON, so a monitor or the Render deploy itself can see it:
+
+- `200 {"ok":true,...}` — every required variable is set.
+- `503 {"ok":false,"missing":["VITE_SUPABASE_PUBLISHABLE_KEY"],...}` — the site cannot work until that value is set.
+
+Set the Render health check path to `/api/health` (table above). A deploy missing a required variable then stays red and
+is not put live, instead of breaking quietly. `VITE_*` values are baked in at **build** time: if one is added after a
+deploy, redeploy before expecting the browser to pick it up (the health route reports that case as a warning).
 
 ## 3. Supabase login settings (Supabase dashboard → Authentication)
 - **URL Configuration:** Site URL = your Render/domain address. Add it to Redirect URLs, with `/auth` and `/reset-password`.
