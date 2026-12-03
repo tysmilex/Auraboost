@@ -25,26 +25,72 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
+type EnvMap = Record<string, string | undefined>;
 
-function createSupabaseClient() {
-  // Use import.meta.env for client-side (Vite build-time replacement)
-  // Fall back to process.env for SSR (server-side rendering)
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+/**
+ * Resolve the public Supabase settings.
+ *
+ * Vite bakes VITE_* values in at build time, so those are the ones the browser
+ * can see. process.env is only read when it actually exists (server/SSR) — the
+ * old `import.meta.env.X || process.env.X` fallback touched `process` in the
+ * browser too, which threw "process is not defined" before the helpful
+ * "missing environment variable" message could ever be shown.
+ *
+ * Both the newer "publishable" key and the older "anon" key names are accepted,
+ * so a project configured under either naming scheme still starts.
+ */
+function readSupabaseEnv(): { url?: string; key?: string; missing: string[] } {
+  const viteEnv = ((import.meta as unknown as { env?: EnvMap }).env) ?? {};
+  const nodeEnv: EnvMap = typeof process !== 'undefined' ? ((process.env ?? {}) as EnvMap) : {};
 
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-    const missing = [
-      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
-    ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set them in your hosting environment (see .env.example).`;
+  const pick = (...names: string[]): string | undefined => {
+    for (const name of names) {
+      const value = viteEnv[name] ?? nodeEnv[name];
+      if (typeof value === 'string' && value.trim() !== '') return value.trim();
+    }
+    return undefined;
+  };
+
+  const url = pick('VITE_SUPABASE_URL', 'SUPABASE_URL');
+  const key = pick(
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'VITE_SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_ANON_KEY',
+  );
+
+  const missing: string[] = [];
+  if (!url) missing.push('VITE_SUPABASE_URL');
+  if (!key) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
+  return { url, key, missing };
+}
+
+function buildConfigMessage(missing: string[]): string {
+  return `Missing Supabase environment variable(s): ${missing.join(', ')}. Set them in your hosting environment before the build (see .env.example).`;
+}
+
+/**
+ * Null when the client can be built, otherwise the exact reason it cannot.
+ * Callers (the sign-in and sign-up screen in particular) render this message
+ * instead of letting the throw take down the whole route.
+ */
+export const supabaseConfigError: string | null = (() => {
+  const { missing } = readSupabaseEnv();
+  return missing.length ? buildConfigMessage(missing) : null;
+})();
+
+export function createSupabaseClient() {
+  const { url, key, missing } = readSupabaseEnv();
+
+  if (!url || !key) {
+    const message = buildConfigMessage(missing);
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  return createClient<Database>(url, key, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
+      fetch: createSupabaseFetch(key),
     },
     auth: {
       persistSession: true,
@@ -63,4 +109,3 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
     return Reflect.get(_supabase, prop, receiver);
   },
 });
-
