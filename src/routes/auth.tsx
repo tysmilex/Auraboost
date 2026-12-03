@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigError } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 
@@ -36,21 +36,36 @@ function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  // A configuration/problem notice. Shown inline so a Supabase setup problem
+  // reads as "sign-up unavailable" instead of taking the page down entirely.
+  const [initError, setInitError] = useState<string | null>(supabaseConfigError);
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (supabaseConfigError) return;
     let active = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user?.email_confirmed_at) navigate({ to: "/services", replace: true });
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.email_confirmed_at) navigate({ to: "/services", replace: true });
-    });
-    return () => { active = false; sub.subscription.unsubscribe(); };
+    let unsubscribe: (() => void) | undefined;
+    try {
+      supabase.auth.getUser()
+        .then(({ data }) => {
+          if (active && data.user?.email_confirmed_at) navigate({ to: "/services", replace: true });
+        })
+        .catch((error: unknown) => {
+          if (active) setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
+        });
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user.email_confirmed_at) navigate({ to: "/services", replace: true });
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+    } catch (error) {
+      setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
+    }
+    return () => { active = false; unsubscribe?.(); };
   }, [navigate]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (initError) { toast.error(initError); return; }
     const parsed = view === "signup"
       ? signUpSchema.safeParse({ email, password, displayName })
       : signInSchema.safeParse({ email, password });
@@ -155,6 +170,12 @@ function AuthPage() {
       </div>
       <div className="flex-1 grid place-items-center px-4 pb-12">
         <div className="w-full max-w-md">
+          {initError && (
+            <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+              <p className="font-semibold">Sign-up is temporarily unavailable</p>
+              <p className="mt-1 text-muted-foreground">{initError}</p>
+            </div>
+          )}
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground font-black text-xl shadow-lg">E</div>
             <h1 className="mt-3 text-2xl font-black">{verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
