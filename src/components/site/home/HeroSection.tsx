@@ -1,117 +1,85 @@
 import { Link } from "@tanstack/react-router";
 import {
-  Instagram, Youtube, Music2, Check, Sparkles, ArrowRight, TrendingUp,
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  LogIn,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
 } from "lucide-react";
-import { site } from "@/config/site";
+import { photos } from "@/config/media";
+
+const TRUST = [
+  "No passwords ever asked for",
+  "Prices shown before you order",
+  "Every order tracked in your dashboard",
+];
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden aura-surface">
-      <div className="absolute inset-0 -z-10 aura-grid opacity-70" aria-hidden="true" />
-      <div className="absolute -left-24 top-10 -z-10 h-72 w-72 rounded-full bg-[#7c3aed]/25 blur-3xl animate-blob" aria-hidden="true" />
-      <div className="absolute -right-16 top-32 -z-10 h-80 w-80 rounded-full bg-[#06b6d4]/20 blur-3xl animate-blob" style={{ animationDelay: "3s" }} aria-hidden="true" />
+    <section className="bg-white">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1.02fr_1fr] lg:gap-16 lg:px-8 lg:pb-24 lg:pt-20">
+        <div className="max-w-xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary-soft bg-primary-light px-3 py-1.5 text-xs font-semibold text-primary-dark">
+            <Sparkles className="h-3.5 w-3.5" />
+            Social media growth, made simple
+          </span>
 
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2 lg:px-8">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#ddd6fe] bg-white/80 px-4 py-1.5 text-xs font-semibold text-primary-dark shadow-sm">
-            <Sparkles className="h-4 w-4" />
-            Social media growth, without the guesswork
-          </div>
-          <h1 className="mt-6 font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-            Grow your social presence with <span className="aura-text">one simple panel</span>
+          <h1 className="mt-6 font-display text-[42px] font-semibold leading-[1.04] tracking-[-0.04em] text-charcoal sm:text-[56px] lg:text-[64px]">
+            Grow your social media presence.
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
-            {site.name} brings followers, likes, views and engagement for the platforms you use into
-            one clear dashboard. Choose a service, see the price first, place your order and follow it
-            until it is done.
+
+          <p className="mt-5 max-w-lg text-[17px] leading-8 text-slate sm:text-lg">
+            Get followers, engagement and social media growth with simple and affordable services —
+            priced up front and tracked from one clear dashboard.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/auth" className="btn-primary px-6 py-3 text-base">
-              Get started free <ArrowRight className="h-4 w-4" />
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link to="/auth" className="btn-primary px-6 py-3.5 text-base">
+              Get started
+              <ArrowRight className="h-4 w-4" />
             </Link>
-            <a href="#services" className="btn-secondary px-6 py-3 text-base">
+            <a href="#services" className="btn-secondary px-6 py-3.5 text-base">
               Explore services
             </a>
           </div>
 
-          <ul className="mt-8 grid gap-3 sm:grid-cols-3">
-            {["No password needed", "Prices shown before you order", "Order tracking built in"].map((t) => (
-              <li key={t} className="flex items-start gap-2 text-sm text-foreground/80">
-                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+          <ul className="mt-9 flex flex-col gap-3 text-sm text-slate sm:flex-row sm:flex-wrap sm:gap-x-6">
+            {TRUST.map((item) => (
+              <li key={item} className="flex items-center gap-2">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary-light text-primary">
                   <Check className="h-3 w-3" strokeWidth={3} />
                 </span>
-                {t}
+                {item}
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="relative mx-auto w-full max-w-md">
-          <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-[#7c3aed]/20 via-transparent to-[#06b6d4]/20 blur-2xl" aria-hidden="true" />
-          <div className="rounded-3xl border border-white bg-white/90 p-5 shadow-2xl shadow-primary/10 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your dashboard</div>
-                <div className="mt-1 font-display text-lg font-extrabold">Active orders</div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              {[
-                { icon: Instagram, color: "#E4405F", name: "Instagram Followers", status: "Processing" },
-                { icon: Music2, color: "#111111", name: "TikTok Likes", status: "Completed" },
-                { icon: Youtube, color: "#FF0000", name: "YouTube Views", status: "Pending" },
-              ].map((row) => {
-                const Icon = row.icon;
-                const tone =
-                  row.status === "Completed"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : row.status === "Processing"
-                      ? "bg-blue-100 text-blue-700"
-                      : "bg-amber-100 text-amber-700";
-                return (
-                  <div key={row.name} className="flex items-center gap-3 rounded-2xl border border-border bg-white p-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: `${row.color}14`, color: row.color }}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{row.name}</div>
-                      <div className="text-[11px] text-muted-foreground">Progress tracked automatically</div>
-                    </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tone}`}>
-                      {row.status}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#4f46e5] p-3 text-white">
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Wallet balance</div>
-                <div className="mt-1 text-lg font-black">₦ —</div>
-                <div className="text-[10px] opacity-80">Shown after sign-in</div>
-              </div>
-              <div className="rounded-2xl border border-border bg-white p-3">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Next order</div>
-                <div className="mt-1 text-sm font-bold">Paste a link, pick a quantity</div>
-                <div className="text-[10px] text-muted-foreground">Total shown before you confirm</div>
-              </div>
-            </div>
+        <div className="relative">
+          <div className="overflow-hidden rounded-[26px] border border-border bg-secondary shadow-[0_28px_60px_-32px_rgba(17,17,17,0.45)]">
+            <img
+              src={photos.hero.src}
+              srcSet={photos.hero.srcSet}
+              sizes="(min-width: 1024px) 520px, 100vw"
+              width={photos.hero.width}
+              height={photos.hero.height}
+              alt={photos.hero.alt}
+              className="aspect-[4/3] w-full object-cover"
+              fetchPriority="high"
+              decoding="async"
+            />
           </div>
 
-          <div className="absolute -bottom-4 -left-4 hidden rounded-2xl border border-border bg-white p-3 shadow-xl sm:block">
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary-light text-primary-dark">
-                <TrendingUp className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Platforms</div>
-                <div className="text-sm font-bold">Updated from the live catalog</div>
+          <div className="absolute -bottom-6 left-4 hidden items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3 shadow-[0_16px_40px_-24px_rgba(17,17,17,0.5)] sm:flex">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-white">
+              <BadgeCheck className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-charcoal">Live service catalog</div>
+              <div className="text-xs text-muted-foreground">
+                Real prices, minimums and maximums
               </div>
             </div>
           </div>
@@ -121,44 +89,76 @@ export function HeroSection() {
   );
 }
 
-export function HowItWorks() {
-  const steps = [
-    { title: "Create your account", body: "Sign up with your email in under a minute. Your dashboard, wallet and order history are ready immediately." },
-    { title: "Choose a service", body: "Pick a platform and a service. The live catalog shows the exact price, minimum and maximum quantity before you commit." },
-    { title: "Submit your order", body: "Paste the link the service asks for, set your quantity and confirm. The charge comes from your wallet balance." },
-    { title: "Track it to completion", body: "Follow every order from pending to processing to completed, with the full history kept in your account." },
-  ];
-
+export function AccountAccess() {
   return (
-    <section id="how-it-works" className="py-16 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="account" className="border-y border-border bg-primary-light">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.18em] text-primary">How it works</span>
-          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Four steps from sign-up to delivery
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-charcoal sm:text-4xl">
+            Sign in or create your account
           </h2>
-          <p className="mt-4 text-muted-foreground">
-            No sales calls, no waiting for a quote. Everything happens in your account.
+          <p className="mt-4 text-[17px] leading-8 text-slate">
+            One account holds your wallet balance, your order history and every support
+            conversation — so nothing gets lost between platforms.
           </p>
         </div>
 
-        <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((step, i) => (
-            <li key={step.title} className="relative rounded-3xl border border-border bg-card p-6 card-hover">
-              <span className="absolute right-5 top-5 font-display text-4xl font-black text-primary/10">
-                {i + 1}
-              </span>
-              <h3 className="mt-2 font-display text-lg font-bold">{step.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.body}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-white p-6 sm:p-8">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-white">
+              <UserPlus className="h-5 w-5" />
+            </span>
+            <h3 className="mt-5 font-display text-xl font-semibold text-charcoal">
+              Create your account
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-slate">
+              {[
+                "Sign up with Google or a verified email address",
+                "See the full catalog and every price",
+                "Place, track and review your orders",
+              ].map((line) => (
+                <li key={line} className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <Link to="/auth" className="btn-primary mt-6 w-full py-3.5">
+              Get started
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              No payment details needed to create an account.
+            </p>
+          </div>
 
-        <div className="mt-10 text-center">
-          <Link to="/auth" className="btn-primary">
-            Create your account <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="rounded-2xl border border-border bg-white p-6 sm:p-8">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary text-charcoal">
+              <LogIn className="h-5 w-5" />
+            </span>
+            <h3 className="mt-5 font-display text-xl font-semibold text-charcoal">
+              Already have an account?
+            </h3>
+            <p className="mt-4 text-sm leading-6 text-slate">
+              Pick up where you left off — check an order, top up your wallet or open a support
+              ticket. Your dashboard is exactly as you left it.
+            </p>
+            <Link to="/auth" className="btn-secondary mt-6 w-full py-3.5">
+              Sign in
+            </Link>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Trouble getting in?{" "}
+              <Link to="/support" className="font-semibold text-primary-dark underline">
+                Account help
+              </Link>
+            </p>
+          </div>
         </div>
+
+        <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-slate">
+          <ShieldCheck className="h-4 w-4 text-primary" />
+          AuraBoost never asks for your social media password or two-factor codes.
+        </p>
       </div>
     </section>
   );
