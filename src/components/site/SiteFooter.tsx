@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Mail, Phone, MapPin, Clock, Instagram, Twitter, Facebook, Youtube, Music2 } from "lucide-react";
-import { BrandMark } from "./Brand";
+import { BrandLogo } from "./Brand";
 import {
   businessDefaults,
   isConfigured,
@@ -33,14 +33,22 @@ const LEGAL_LINKS = [
   { label: "Acceptable Use", href: "/acceptable-use-policy" },
 ];
 
-function SocialIcon({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+function SocialIcon({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noreferrer noopener"
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-lg bg-white/5 transition hover:bg-[#7c3aed]"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition-colors hover:border-primary hover:bg-primary hover:text-white"
     >
       {children}
     </a>
@@ -65,16 +73,11 @@ export function SiteFooter({
   ].filter((s) => isConfigured(s.href));
 
   return (
-    <footer className="bg-[#0d0b1a] text-white">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <footer className="bg-charcoal text-white">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            <div className="flex items-center gap-2.5">
-              <BrandMark />
-              <span className="font-display text-xl font-extrabold tracking-tight">
-                Aura<span className="aura-text">Boost</span>
-              </span>
-            </div>
+            <BrandLogo variant="light" />
             <p className="mt-4 max-w-sm text-sm leading-6 text-white/65">
               {business.description || site.description}
             </p>
@@ -93,32 +96,36 @@ export function SiteFooter({
           <FooterColumn title="Support" links={SUPPORT_LINKS} />
 
           <div>
-            <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-white/90">Contact</h4>
+            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white">
+              Contact
+            </h4>
             <ul className="space-y-3 text-sm text-white/65">
-              {business.legalName && (
-                <li className="text-white/80">{business.legalName}</li>
-              )}
+              {business.legalName && <li className="text-white/80">{business.legalName}</li>}
               {email && (
                 <li className="flex items-start gap-2">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#a78bfa]" />
-                  <a href={email} className="hover:text-white">{business.email}</a>
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <a href={email} className="hover:text-white">
+                    {business.email}
+                  </a>
                 </li>
               )}
               {tel && (
                 <li className="flex items-start gap-2">
-                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#a78bfa]" />
-                  <a href={tel} className="hover:text-white">{business.phone}</a>
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <a href={tel} className="hover:text-white">
+                    {business.phone}
+                  </a>
                 </li>
               )}
               {business.address && (
                 <li className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#a78bfa]" />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <span>{business.address}</span>
                 </li>
               )}
               {business.hours && (
                 <li className="flex items-start gap-2">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#a78bfa]" />
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <span>{business.hours}</span>
                 </li>
               )}
@@ -141,7 +148,7 @@ export function SiteFooter({
           </div>
           <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {LEGAL_LINKS.map((l) => (
-              <Link key={l.href} to={l.href} className="transition hover:text-white">
+              <Link key={l.href} to={l.href} className="transition-colors hover:text-white">
                 {l.label}
               </Link>
             ))}
@@ -152,14 +159,20 @@ export function SiteFooter({
   );
 }
 
-function FooterColumn({ title, links }: { title: string; links: { label: string; href: string }[] }) {
+function FooterColumn({
+  title,
+  links,
+}: {
+  title: string;
+  links: { label: string; href: string }[];
+}) {
   return (
     <div>
-      <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-white/90">{title}</h4>
+      <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white">{title}</h4>
       <ul className="space-y-2.5">
         {links.map((link) => (
           <li key={link.href}>
-            <a href={link.href} className="text-sm text-white/65 transition hover:text-white">
+            <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-white">
               {link.label}
             </a>
           </li>
