@@ -34,12 +34,15 @@ export function PageHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-border aura-surface">
-      <div className="absolute inset-0 -z-10 aura-grid opacity-60" aria-hidden="true" />
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-dark">{eyebrow}</p>
-        <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-5xl">{title}</h1>
-        <p className="mt-5 max-w-3xl text-base leading-8 text-muted-foreground sm:text-lg">{intro}</p>
+    <section className="border-b border-border bg-primary-light">
+      <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-dark">
+          {eyebrow}
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-semibold tracking-[-0.03em] text-charcoal sm:text-5xl">
+          {title}
+        </h1>
+        <p className="mt-5 max-w-3xl text-[17px] leading-8 text-slate">{intro}</p>
         {children}
       </div>
     </section>

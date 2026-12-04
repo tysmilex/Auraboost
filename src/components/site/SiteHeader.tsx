@@ -4,12 +4,11 @@ import { Menu, X, ArrowRight } from "lucide-react";
 import { BrandLogo } from "./Brand";
 
 const LINKS = [
+  { label: "Home", href: "/" },
   { label: "Services", href: "/#services" },
   { label: "How it works", href: "/#how-it-works" },
-  { label: "Why AuraBoost", href: "/#why" },
-  { label: "Help centre", href: "/faq" },
   { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "Help centre", href: "/faq" },
 ];
 
 export function SiteHeader() {
@@ -17,29 +16,36 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <header
-      className={`sticky top-0 inset-x-0 z-50 transition-all ${
-        scrolled
-          ? "bg-white/85 backdrop-blur-xl border-b border-border shadow-sm"
-          : "bg-white/60 backdrop-blur-md border-b border-transparent"
+      className={`sticky inset-x-0 top-0 z-50 bg-white ${
+        scrolled ? "border-b border-border" : "border-b border-transparent"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <BrandLogo />
+      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <BrandLogo onNavigate={() => setOpen(false)} />
 
-        <nav className="hidden items-center gap-1 text-sm font-medium lg:flex" aria-label="Main">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
           {LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-foreground/75 transition hover:bg-primary-light hover:text-primary-dark"
+              className="rounded-lg px-3 py-2 text-[15px] font-medium text-slate transition-colors hover:bg-secondary hover:text-charcoal"
             >
               {link.label}
             </a>
@@ -49,48 +55,53 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 lg:flex">
           <Link
             to="/auth"
-            className="rounded-lg px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-primary-light"
+            className="rounded-lg px-4 py-2.5 text-[15px] font-medium text-charcoal transition-colors hover:bg-secondary"
           >
             Sign in
           </Link>
-          <Link to="/auth" className="btn-primary text-sm">
-            Get started <ArrowRight className="h-4 w-4" />
+          <Link to="/auth" className="btn-primary">
+            Get started
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="rounded-lg p-2 transition hover:bg-primary-light lg:hidden"
+          className="grid h-10 w-10 place-items-center rounded-lg text-charcoal transition-colors hover:bg-secondary lg:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
         >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {open && (
         <div className="border-t border-border bg-white lg:hidden">
-          <nav className="flex flex-col gap-1 px-4 py-4" aria-label="Mobile">
+          <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4" aria-label="Mobile">
             {LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-primary-light"
+                className="rounded-lg px-3 py-3 text-[15px] font-medium text-slate transition-colors hover:bg-secondary hover:text-charcoal"
               >
                 {link.label}
               </a>
             ))}
-            <div className="mt-2 flex gap-2">
+            <div className="mt-3 flex flex-col gap-2">
               <Link
                 to="/auth"
                 onClick={() => setOpen(false)}
-                className="flex-1 rounded-xl border-2 border-[#a78bfa] px-4 py-2.5 text-center text-sm font-semibold text-[#6d28d9]"
+                className="btn-secondary w-full py-3.5"
               >
                 Sign in
               </Link>
-              <Link to="/auth" onClick={() => setOpen(false)} className="btn-primary flex-1 text-sm">
+              <Link
+                to="/auth"
+                onClick={() => setOpen(false)}
+                className="btn-primary w-full py-3.5"
+              >
                 Get started
               </Link>
             </div>
