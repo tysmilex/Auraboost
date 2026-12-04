@@ -1,0 +1,154 @@
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Instagram, Youtube, Twitter, Facebook, Linkedin, Send, Music2, Camera, Hash,
+  Sparkles, ChevronRight, Loader2, MessageSquareQuote, ArrowRight,
+} from "lucide-react";
+import { getPublicCatalog } from "@/lib/public-catalog.functions";
+
+const PLATFORM_META: Record<string, { icon: any; color: string }> = {
+  Instagram: { icon: Instagram, color: "#E4405F" },
+  TikTok: { icon: Music2, color: "#111111" },
+  YouTube: { icon: Youtube, color: "#FF0000" },
+  "Twitter / X": { icon: Twitter, color: "#1DA1F2" },
+  X: { icon: Twitter, color: "#111111" },
+  Facebook: { icon: Facebook, color: "#1877F2" },
+  LinkedIn: { icon: Linkedin, color: "#0A66C2" },
+  Telegram: { icon: Send, color: "#26A5E4" },
+  Pinterest: { icon: Hash, color: "#E60023" },
+  Snapchat: { icon: Camera, color: "#E0B000" },
+  Reddit: { icon: MessageSquareQuote, color: "#FF4500" },
+};
+
+const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#7c3aed" };
+const money = (n: number) => `₦${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+export function ServicesShowcase() {
+  const catalogFn = useServerFn(getPublicCatalog);
+  const { data, isLoading } = useQuery({
+    queryKey: ["public-catalog"],
+    queryFn: () => catalogFn({}),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const platforms = data?.platforms ?? [];
+  const [active, setActive] = useState<string | null>(null);
+  const currentPlatform = active ?? platforms[0]?.platform ?? null;
+
+  const selected = useMemo(() => {
+    const all = data?.featured ?? [];
+    return currentPlatform ? all.filter((s) => s.platform === currentPlatform) : all;
+  }, [data, currentPlatform]);
+
+  return (
+    <section id="services" className="border-y border-border bg-gradient-to-b from-white to-[#faf7ff] py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Our services</span>
+            <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Every platform in one place
+            </h2>
+            <p className="mt-4 text-muted-foreground">
+              This section is generated from the live service catalog. Prices are per 1,000 units and
+              are shown exactly as they appear when you order.
+            </p>
+          </div>
+          <Link to="/auth" className="btn-secondary self-start md:self-auto">
+            Open the full catalog <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="mt-12 flex items-center justify-center gap-2 rounded-3xl border border-border bg-card p-12 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" /> Loading the live catalog…
+          </div>
+        ) : platforms.length === 0 ? (
+          <div className="mt-12 rounded-3xl border border-dashed border-[#c4b5fd] bg-white p-10 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary-light text-primary-dark">
+              <Sparkles className="h-6 w-6" />
+            </span>
+            <h3 className="mt-4 font-display text-lg font-bold">The catalog is being refreshed</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              No services are published at this moment. Rather than showing made-up prices, this
+              section stays empty until the live catalog is back. Create an account and we will let you
+              know as soon as ordering reopens.
+            </p>
+            <Link to="/contact" className="btn-secondary mt-5">
+              Ask about availability
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="mt-10 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+              {platforms.map((p) => {
+                const meta = platformMeta(p.platform);
+                const Icon = meta.icon;
+                const isActive = currentPlatform === p.platform;
+                return (
+                  <button
+                    key={p.platform}
+                    type="button"
+                    onClick={() => setActive(p.platform)}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      isActive
+                        ? "border-[#7c3aed] bg-[#7c3aed] text-white shadow-md shadow-primary/25"
+                        : "border-border bg-white hover:border-[#a78bfa]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {p.platform}
+                    <span className={`rounded-full px-1.5 text-[10px] ${isActive ? "bg-white/20" : "bg-muted"}`}>
+                      {p.serviceCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {selected.map((s) => {
+                const meta = platformMeta(s.platform);
+                const Icon = meta.icon;
+                return (
+                  <div key={s.id} className="flex flex-col rounded-2xl border border-border bg-white p-5 card-hover">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: `${meta.color}14`, color: meta.color }}>
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-muted-foreground">{s.platform}</div>
+                        <h3 className="truncate font-bold">{s.name}</h3>
+                      </div>
+                    </div>
+                    <p className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">
+                      {s.category ?? "Live service"} · min {s.minQuantity.toLocaleString()} · max{" "}
+                      {s.maxQuantity.toLocaleString()}
+                    </p>
+                    <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Per 1,000</div>
+                        <div className="text-lg font-black text-primary">{money(s.pricePerThousand)}</div>
+                      </div>
+                      <Link to="/auth" className="text-sm font-semibold text-foreground transition hover:text-primary">
+                        Order <ChevronRight className="inline h-4 w-4" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="mt-6 text-xs text-muted-foreground">
+              Showing {selected.length} of {data?.totalServices.toLocaleString()} live services across{" "}
+              {data?.totalPlatforms} platforms. Sign in for the complete list, minimum and maximum
+              quantities, and the exact link type each service needs.
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
