@@ -2,30 +2,21 @@ import { Link } from "@tanstack/react-router";
 import { site } from "@/config/site";
 
 /**
- * AuraBoost mark: a soft "aura" ring with an upward boost arrow.
- * Pure SVG so it stays crisp everywhere and needs no image asset.
+ * AuraBoost logo mark from the brand guide: the angled "A" stroke with the
+ * rounded counterweight. Drawn as SVG so it stays sharp at every size.
+ * Colour comes from `currentColor` — Aura Orange by default, white on dark.
  */
-export function BrandMark({ className = "h-9 w-9" }: { className?: string }) {
+export function BrandMark({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} role="img" aria-label={`${site.name} logo`}>
-      <defs>
-        <linearGradient id="aura-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#7c3aed" />
-          <stop offset="55%" stopColor="#4f46e5" />
-          <stop offset="100%" stopColor="#06b6d4" />
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="14" fill="url(#aura-grad)" />
-      <circle cx="24" cy="24" r="13" fill="none" stroke="white" strokeOpacity="0.35" strokeWidth="2" />
+    <svg viewBox="0 0 40 40" className={className} role="img" aria-label={`${site.name} logo`}>
       <path
-        d="M16 29.5c4.2-1.2 6.1-4.4 8-8.3 1.9 3.9 3.8 7.1 8 8.3"
+        d="M9.4 31.4 21 6.8"
         fill="none"
-        stroke="white"
-        strokeWidth="3"
+        stroke="currentColor"
+        strokeWidth="9.2"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <circle cx="24" cy="18.5" r="2.6" fill="white" />
+      <path d="M25.4 31.4c4.6 0 7.4-3 7.4-7.2s-2.8-7.2-7.4-7.2z" fill="currentColor" />
     </svg>
   );
 }
@@ -33,20 +24,32 @@ export function BrandMark({ className = "h-9 w-9" }: { className?: string }) {
 export function BrandLogo({
   className = "",
   onNavigate,
+  variant = "dark",
+  size = "md",
 }: {
   className?: string;
   onNavigate?: () => void;
+  /** "light" renders the reverse logo for dark or orange backgrounds. */
+  variant?: "dark" | "light";
+  size?: "md" | "lg";
 }) {
+  const light = variant === "light";
   return (
     <Link
       to="/"
       onClick={onNavigate}
-      className={`flex items-center gap-2.5 shrink-0 ${className}`}
+      className={`inline-flex shrink-0 items-center gap-2.5 ${className}`}
       aria-label={`${site.name} home`}
     >
-      <BrandMark />
-      <span className="font-display text-xl font-extrabold tracking-tight">
-        Aura<span className="aura-text">Boost</span>
+      <BrandMark
+        className={`${size === "lg" ? "h-10 w-10" : "h-8 w-8"} ${light ? "text-white" : "text-primary"}`}
+      />
+      <span
+        className={`font-display font-semibold tracking-[-0.03em] ${
+          size === "lg" ? "text-2xl" : "text-[22px]"
+        } ${light ? "text-white" : "text-charcoal"}`}
+      >
+        AuraBoost
       </span>
     </Link>
   );
