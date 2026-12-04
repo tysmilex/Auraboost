@@ -1,16 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Engageflow } from "@/components/engageflow/Engageflow";
+import { HomePage } from "@/components/site/HomePage";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Engageflow — Amplify Your Social Presence" },
-      { name: "description", content: "Africa's trusted SMM panel for Instagram, TikTok, YouTube, Twitter, Facebook & more. Authentic growth, instant delivery, cheapest prices." },
-      { property: "og:title", content: "Engageflow — Amplify Your Social Presence" },
-      { property: "og:description", content: "Africa's trusted SMM panel. Authentic followers, likes, views and engagement across every platform." },
+      { title: "AuraBoost — Social media growth, made simple" },
+      {
+        name: "description",
+        content:
+          "AuraBoost is a social media marketing panel for creators, brands and resellers. Choose a platform, see the price, place an order and track it from your dashboard.",
+      },
+      { property: "og:title", content: "AuraBoost — Social media growth, made simple" },
+      {
+        property: "og:description",
+        content:
+          "Followers, likes, views and engagement for Instagram, TikTok, YouTube, X, Facebook and more — ordered and tracked from one dashboard.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Engageflow,
+  component: HomePage,
 });
