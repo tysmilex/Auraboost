@@ -7,7 +7,7 @@ import { getPlatformOrderCount } from "@/lib/stats.functions";
 import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Engageflow" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — AuraBoost" }] }),
   component: Dashboard,
 });
 
@@ -65,7 +65,7 @@ function Dashboard() {
 
       <div className="rounded-3xl border border-border bg-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#ff6b35]/10 text-[#ff6b35]">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#FF6A00]/10 text-[#B34700]">
             <Activity className="h-5 w-5" />
           </span>
           <div>
@@ -82,21 +82,21 @@ function Dashboard() {
         </span>
       </div>
 
-      <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-6 text-emerald-900">
-        <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">Account summary</div>
+      <div className="rounded-3xl border border-primary-soft bg-primary-light p-6 text-charcoal">
+        <div className="text-xs font-bold uppercase tracking-wider text-primary-dark">Account summary</div>
         {lastOrder ? (
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700/80">Last service ordered</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Last service ordered</div>
               <div className="font-bold truncate">{lastOrder.services?.platform} — {lastOrder.services?.name}</div>
-              <div className="text-xs text-emerald-700/80">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
+              <div className="text-xs text-slate">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700/80">Amount deducted</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Amount deducted</div>
               <div className="text-xl font-black">−₦{Number(lastOrder.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700/80">Remaining balance</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Remaining balance</div>
               <div className="text-xl font-black">₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
             </div>
           </div>
@@ -109,7 +109,7 @@ function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Wallet Balance" value={`₦${(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} icon={Wallet} color="#ff6b35" />
+        <StatCard label="Wallet Balance" value={`₦${(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} icon={Wallet} color="#FF6A00" />
         <StatCard label="Total Orders" value={String(stats?.totalOrders ?? 0)} icon={ShoppingBag} color="#3b82f6" />
         <StatCard label="Completed" value={String(stats?.completed ?? 0)} icon={CheckCircle2} color="#10b981" />
         <StatCard label="In Progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#f59e0b" />
@@ -117,24 +117,26 @@ function Dashboard() {
 
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Link to="/services" className="card-hover rounded-3xl bg-gradient-to-br from-[#ff6b35] to-[#ff5722] text-white p-6 shadow-lg shadow-[#ff6b35]/30">
+        <Link to="/services" className="card-hover rounded-3xl bg-[#FF6A00] text-white p-6 shadow-lg shadow-[#FF6A00]/30">
           <div className="text-xs font-bold uppercase tracking-wider opacity-90">New order</div>
           <div className="mt-1 text-xl font-black">Browse services</div>
           <p className="mt-2 text-sm opacity-90">Pick a platform, paste your link, choose a quantity.</p>
           <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold">Start ordering <ArrowRight className="h-4 w-4" /></div>
         </Link>
         <Link to="/wallet" className="card-hover rounded-3xl bg-card border border-border p-6">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#ff6b35]">Fund wallet</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-[#B34700]">Fund wallet</div>
           <div className="mt-1 text-xl font-black">Top up your balance</div>
-          <p className="mt-2 text-sm text-muted-foreground">Paystack, Flutterwave, bank transfer, or USDT crypto.</p>
-          <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#ff6b35]">Add funds <ArrowRight className="h-4 w-4" /></div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Top up through Paystack when online funding is available, or ask support for help.
+          </p>
+          <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#B34700]">Add funds <ArrowRight className="h-4 w-4" /></div>
         </Link>
       </div>
 
       <div className="rounded-3xl bg-card border border-border overflow-hidden">
         <div className="p-5 border-b border-border flex items-center justify-between">
           <h2 className="font-bold">Recent orders</h2>
-          <Link to="/orders" className="text-sm font-semibold text-[#ff6b35]">View all</Link>
+          <Link to="/orders" className="text-sm font-semibold text-[#B34700]">View all</Link>
         </div>
         {stats?.recent.length ? (
           <div className="divide-y divide-border">
@@ -145,14 +147,14 @@ function Dashboard() {
                   <div className="text-xs text-muted-foreground truncate">{o.link}</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-black text-[#ff6b35]">₦{Number(o.price).toLocaleString()}</div>
+                  <div className="font-black text-[#B34700]">₦{Number(o.price).toLocaleString()}</div>
                   <StatusBadge status={o.status} />
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="p-8 text-center text-sm text-muted-foreground">No orders yet. <Link to="/services" className="font-bold text-[#ff6b35]">Place your first order</Link>.</div>
+          <div className="p-8 text-center text-sm text-muted-foreground">No orders yet. <Link to="/services" className="font-bold text-[#B34700]">Place your first order</Link>.</div>
         )}
       </div>
     </div>
