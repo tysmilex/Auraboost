@@ -4,14 +4,15 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { supabase, supabaseConfigError } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "@/components/site/Brand";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
-    { title: "Sign in or create an account — Engageflow" },
-    { name: "description", content: "Sign in to Engageflow or create an account with Google or a verified email address." },
-    { property: "og:title", content: "Sign in or create an account — Engageflow" },
-    { property: "og:description", content: "Access Engageflow securely with Google or a verified email address." },
+    { title: "Sign in or create an account — AuraBoost" },
+    { name: "description", content: "Sign in to AuraBoost or create an account with your email address and a password." },
+    { property: "og:title", content: "Sign in or create an account — AuraBoost" },
+    { property: "og:description", content: "Access AuraBoost securely with your email address and a password." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -106,7 +107,7 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "signup" });
       if (error) throw error;
-      toast.success("Email verified. Welcome to Engageflow!");
+      toast.success("Email verified. Welcome to AuraBoost!");
       navigate({ to: "/services", replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That code is invalid or expired.");
@@ -177,11 +178,13 @@ function AuthPage() {
             </div>
           )}
           <div className="mb-6 flex flex-col items-center text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground font-black text-xl shadow-lg">E</div>
+            <Link to="/" aria-label="AuraBoost home">
+              <BrandMark className="h-12 w-12 text-primary" />
+            </Link>
             <h1 className="mt-3 text-2xl font-black">{verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your Engageflow account" : "Use Google or verify your email address"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with your email and a password"}</p>
           </div>
-          <div className="rounded-lg border border-border bg-card p-6 sm:p-8 shadow-lg">
+          <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
             {verifying ? (
               <form onSubmit={handleVerify} className="space-y-5">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent text-primary"><Mail className="h-6 w-6" /></div>
@@ -212,7 +215,16 @@ function AuthPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 {!signingIn && <div><label htmlFor="display-name" className="text-sm font-semibold mb-1.5 block">Full name</label><input id="display-name" type="text" autoComplete="name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-4 py-3 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Your name" /></div>}
                 <div><label htmlFor="email" className="text-sm font-semibold mb-1.5 block">Email</label><input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-4 py-3 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="you@example.com" /></div>
-                <div><label htmlFor="password" className="text-sm font-semibold mb-1.5 block">Password</label><div className="relative"><input id="password" type={showPassword ? "text" : "password"} autoComplete={signingIn ? "current-password" : "new-password"} required minLength={signingIn ? 1 : 8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-4 py-3 pr-12 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder={signingIn ? "Your password" : "At least 8 characters"} /><Button type="button" variant="ghost" size="icon" className="absolute right-1.5 top-1.5" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff /> : <Eye />}</Button></div></div>
+                <div>
+                  <label htmlFor="password" className="text-sm font-semibold mb-1.5 block">
+                    Password {!signingIn && <span className="text-muted-foreground font-normal">(required)</span>}
+                  </label>
+                  <div className="relative">
+                    <input id="password" type={showPassword ? "text" : "password"} autoComplete={signingIn ? "current-password" : "new-password"} required aria-required="true" minLength={signingIn ? 1 : 8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-4 py-3 pr-12 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder={signingIn ? "Your password" : "Create a password (8+ characters)"} />
+                    <Button type="button" variant="ghost" size="icon" className="absolute right-1.5 top-1.5" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff /> : <Eye />}</Button>
+                  </div>
+                  {!signingIn && <p className="mt-1.5 text-xs text-muted-foreground">You need this password every time you sign in, so keep it safe.</p>}
+                </div>
                 {signingIn && <div className="flex items-center justify-between"><Button type="button" variant="link" className="h-auto p-0" onClick={() => setView("forgot")}>Forgot password?</Button><Link to="/support" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">Can't get in? Get help</Link></div>}
                 <Button type="submit" size="lg" disabled={loading} className="w-full">{loading && <Loader2 className="animate-spin" />} {signingIn ? "Sign in" : "Create account"}</Button>
               </form>
