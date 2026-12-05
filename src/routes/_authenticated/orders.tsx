@@ -1,15 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { StatusBadge } from "./dashboard";
 import { ExternalLink, RefreshCw, Loader2, Copy } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { syncOrderStatus } from "@/lib/smm.functions";
+import { listMyOrders } from "@/lib/customer-orders.functions";
 import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/orders")({
-  head: () => ({ meta: [{ title: "Orders — Engageflow" }] }),
+  head: () => ({ meta: [{ title: "Orders — AuraBoost" }] }),
   component: OrdersPage,
 });
 
@@ -17,19 +17,14 @@ function OrdersPage() {
   const { user } = Route.useRouteContext();
   const qc = useQueryClient();
   const sync = useServerFn(syncOrderStatus);
+  const listOrders = useServerFn(listMyOrders);
   const [syncing, setSyncing] = useState<string | null>(null);
 
-  const { data: orders = [] } = useQuery({
+  // `orders` is server-only (no browser SELECT grant), so the customer's own
+  // orders are fetched through an authenticated server function.
+  const { data: orders = [], error } = useQuery({
     queryKey: ["orders", user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, created_at, services(platform, name)")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: async () => (await listOrders({})).orders,
   });
 
   async function refresh(id: string) {
@@ -51,6 +46,12 @@ function OrdersPage() {
         <h1 className="text-2xl sm:text-3xl font-black">My Orders</h1>
         <p className="text-muted-foreground mt-1">Track every order you've placed. Tap refresh to sync live delivery status.</p>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          We could not load your orders just now. Please refresh the page.
+        </div>
+      )}
 
       <div className="rounded-3xl bg-card border border-border overflow-hidden">
         {orders.length ? (
