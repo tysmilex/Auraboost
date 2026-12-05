@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CreditCard, LifeBuoy, ListOrdered, ShieldAlert } from "lucide-react";
 import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
 import { AccessDoctor } from "@/components/engageflow/AccessDoctor";
 
