@@ -13,10 +13,26 @@ import { BrandMark } from "@/components/site/Brand";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
+    const rememberDestination = () => {
+      // Remember the page the visitor wanted so sign-in can return them there.
+      if (typeof window === "undefined") return;
+      if (location.pathname === "/" || location.pathname.startsWith("/auth")) return;
+      try {
+        window.sessionStorage.setItem("auraboost:post-auth", location.href);
+      } catch {
+        // Storage can be blocked; the visitor then lands on the default page.
+      }
+    };
+
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
-    if (!data.user.email_confirmed_at) {
+    if (error || !data.user) {
+      rememberDestination();
+      throw redirect({ to: "/auth" });
+    }
+    // Google already verified the address, so only email accounts wait for a code.
+    const provider = data.user.app_metadata?.provider ?? "email";
+    if (provider === "email" && !data.user.email_confirmed_at) {
       await supabase.auth.signOut();
       throw redirect({ to: "/auth" });
     }
