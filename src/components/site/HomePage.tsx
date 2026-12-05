@@ -1,7 +1,8 @@
 import { PublicLayout } from "./PublicLayout";
 import { HeroSection, AccountAccess } from "./home/HeroSection";
 import { ServicesShowcase } from "./home/ServicesShowcase";
-import { HowItWorks, Testimonials, WhyAuraBoost } from "./home/HomeSections";
+import { HowItWorks, WhyAuraBoost } from "./home/HomeSections";
+import { ReviewsSection } from "./home/ReviewsSection";
 import { FaqTeaser, FinalCta, SupportSection } from "./home/HomeClosing";
 
 export function HomePage() {
@@ -12,7 +13,7 @@ export function HomePage() {
       <ServicesShowcase />
       <HowItWorks />
       <WhyAuraBoost />
-      <Testimonials />
+      <ReviewsSection />
       <FaqTeaser />
       <SupportSection />
       <FinalCta />
