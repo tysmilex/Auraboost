@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlatformOrderCount } from "@/lib/stats.functions";
+import { getMyDashboard } from "@/lib/customer-orders.functions";
 import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -15,6 +16,7 @@ function Dashboard() {
   const { user } = Route.useRouteContext();
   const qc = useQueryClient();
   const countFn = useServerFn(getPlatformOrderCount);
+  const dashboardFn = useServerFn(getMyDashboard);
 
   const { data: liveCount } = useQuery({
     queryKey: ["platformOrderCount"],
@@ -25,22 +27,9 @@ function Dashboard() {
 
   const { data: stats } = useQuery({
     queryKey: ["dashboardStats", user.id],
-    queryFn: async () => {
-      const [wallet, orders, recent] = await Promise.all([
-        supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle(),
-        supabase.from("orders").select("status").eq("user_id", user.id),
-        supabase.from("orders").select("id, link, quantity, price, status, created_at, services(platform, name)")
-          .eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
-      ]);
-      const all = orders.data ?? [];
-      return {
-        balance: Number(wallet.data?.balance ?? 0),
-        totalOrders: all.length,
-        completed: all.filter((o) => o.status === "completed").length,
-        pending: all.filter((o) => o.status === "pending" || o.status === "processing").length,
-        recent: recent.data ?? [],
-      };
-    },
+    // `orders` is server-only (no browser SELECT grant): read it through an
+    // authenticated server function scoped to this user.
+    queryFn: () => dashboardFn({}),
   });
 
   useEffect(() => {
