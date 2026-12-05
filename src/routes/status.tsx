@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CircleCheck, Clock3, CreditCard, ListChecks } from "lucide-react";
 import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
 
 export const Route = createFileRoute("/status")({
