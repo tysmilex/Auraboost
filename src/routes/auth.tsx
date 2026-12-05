@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -10,9 +10,9 @@ import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-reac
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
     { title: "Sign in or create an account — AuraBoost" },
-    { name: "description", content: "Sign in to AuraBoost or create an account with your email address and a password." },
+    { name: "description", content: "Create an AuraBoost account with Google or with your email address and a password, then track every order from your dashboard." },
     { property: "og:title", content: "Sign in or create an account — AuraBoost" },
-    { property: "og:description", content: "Access AuraBoost securely with your email address and a password." },
+    { property: "og:description", content: "Access AuraBoost with Google or with your email address and a password." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -28,8 +28,79 @@ const signUpSchema = z.object({
 });
 type View = "signin" | "signup" | "verify" | "forgot";
 
+/** Where a visitor was headed before they were asked to sign in. */
+const POST_AUTH_KEY = "auraboost:post-auth";
+const DEFAULT_DESTINATION = "/dashboard";
+
+/** Only same-origin paths are accepted, so the stored value cannot become an open redirect. */
+function safeDestination(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.origin !== window.location.origin) return null;
+    if (!url.pathname || url.pathname === "/auth") return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
+function readDestination(): string {
+  try {
+    const stored = safeDestination(window.sessionStorage.getItem(POST_AUTH_KEY));
+    if (stored) return stored;
+  } catch {
+    // Private mode or blocked storage: fall through to the default destination.
+  }
+  const fromQuery = safeDestination(new URLSearchParams(window.location.search).get("redirect"));
+  return fromQuery ?? DEFAULT_DESTINATION;
+}
+
+function rememberDestination(value: string) {
+  try {
+    window.sessionStorage.setItem(POST_AUTH_KEY, value);
+  } catch {
+    // Non-fatal: the visitor simply lands on the default destination.
+  }
+}
+
+/** Full navigation so the new session is picked up by the authenticated shell. */
+function enterApp() {
+  const destination = readDestination();
+  try {
+    window.sessionStorage.removeItem(POST_AUTH_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+  window.location.replace(destination);
+}
+
+type AuthUserShape = {
+  app_metadata?: { provider?: string } | null;
+  email_confirmed_at?: string | null;
+  confirmed_at?: string | null;
+} | null | undefined;
+
+function canEnterApp(user: AuthUserShape): boolean {
+  if (!user) return false;
+  const provider = user.app_metadata?.provider ?? "email";
+  // Google has already verified the address, so there is no email step to wait for.
+  if (provider !== "email") return true;
+  return Boolean(user.email_confirmed_at || user.confirmed_at);
+}
+
+function GoogleIcon() {
+  return (
+    <svg className="h-[18px] w-[18px]" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.77 24c0-1.59.27-3.14.76-4.59l-7.98-6.19A23.94 23.94 0 0 0 0 24c0 3.88.93 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
 function AuthPage() {
-  const navigate = useNavigate();
   const [view, setView] = useState<View>("signin");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,29 +111,50 @@ function AuthPage() {
   // A configuration/problem notice. Shown inline so a Supabase setup problem
   // reads as "sign-up unavailable" instead of taking the page down entirely.
   const [initError, setInitError] = useState<string | null>(supabaseConfigError);
+  // Feedback left over from a cancelled or rejected Google attempt.
+  const [oauthError, setOauthError] = useState<string | null>(null);
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Google (or Supabase) returns errors in the query string or the URL fragment.
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const providerError = params.get("error") ?? fragment.get("error");
+    const description = (params.get("error_description") ?? fragment.get("error_description")) || "";
+    if (providerError) {
+      const cancelled = providerError === "access_denied" || /cancel|denied/i.test(description);
+      const message = cancelled
+        ? "Google sign-in was cancelled. Try again, or create an account with your email and a password."
+        : description.replace(/\+/g, " ") || "Google sign-in could not be completed. Please try again.";
+      setOauthError(message);
+      toast.error(message);
+      for (const key of ["error", "error_code", "error_description"]) params.delete(key);
+      if (fragment.get("error")) url.hash = "";
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+
     if (supabaseConfigError) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
     try {
-      supabase.auth.getUser()
+      supabase.auth
+        .getSession()
         .then(({ data }) => {
-          if (active && data.user?.email_confirmed_at) navigate({ to: "/services", replace: true });
+          if (active && canEnterApp(data.session?.user)) enterApp();
         })
         .catch((error: unknown) => {
           if (active) setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
         });
       const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.user.email_confirmed_at) navigate({ to: "/services", replace: true });
+        if (canEnterApp(session?.user)) enterApp();
       });
       unsubscribe = () => sub.subscription.unsubscribe();
     } catch (error) {
       setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
     }
     return () => { active = false; unsubscribe?.(); };
-  }, [navigate]);
+  }, []);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -80,8 +172,8 @@ function AuthPage() {
           options: { emailRedirectTo: window.location.origin + "/auth", data: { display_name: name } },
         });
         if (error) throw error;
-        if (data.session?.user.email_confirmed_at) {
-          navigate({ to: "/services", replace: true });
+        if (canEnterApp(data.session?.user)) {
+          enterApp();
           return;
         }
         setEmail(parsed.data.email);
@@ -94,6 +186,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword(parsed.data);
         if (error) throw error;
         toast.success("Welcome back!");
+        enterApp();
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Authentication failed.");
@@ -108,7 +201,7 @@ function AuthPage() {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "signup" });
       if (error) throw error;
       toast.success("Email verified. Welcome to AuraBoost!");
-      navigate({ to: "/services", replace: true });
+      enterApp();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That code is invalid or expired.");
     } finally { setLoading(false); }
@@ -144,10 +237,14 @@ function AuthPage() {
   }
 
   async function handleGoogle() {
+    if (initError) { toast.error(initError); return; }
+    setOauthError(null);
     setLoading(true);
+    // Remember the page the visitor wanted before the browser leaves for Google.
+    rememberDestination(readDestination());
     try {
-      // Supabase's own Google sign-in. The browser leaves for Google and comes back to /auth,
-      // where the session listener above sends the signed-in user to /services.
+      // Supabase's Google OAuth. The browser leaves for Google and returns to /auth with a
+      // session, and the listener above then forwards the visitor to their destination.
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -157,8 +254,11 @@ function AuthPage() {
       });
       if (error) throw error;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Google sign-in was not completed.");
-    } finally { setLoading(false); }
+      setLoading(false);
+      const message = error instanceof Error ? error.message : "Google sign-in was not completed.";
+      setOauthError(message);
+      toast.error(message);
+    }
   }
 
   const verifying = view === "verify";
@@ -182,7 +282,7 @@ function AuthPage() {
               <BrandMark className="h-12 w-12 text-primary" />
             </Link>
             <h1 className="mt-3 text-2xl font-black">{verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with your email and a password"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with Google, or with your email and a password"}</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
             {verifying ? (
@@ -207,11 +307,31 @@ function AuthPage() {
                 <Button type="button" variant="link" className="w-full" onClick={() => setView("signin")}>Back to sign in</Button>
               </form>
             ) : <>
-              <Button type="button" variant="outline" size="lg" onClick={handleGoogle} disabled={loading} className="w-full">
-                <svg className="h-5 w-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={handleGoogle}
+                disabled={loading || Boolean(initError)}
+                aria-label={signingIn ? "Sign in with Google" : "Sign up with Google"}
+                className="h-12 w-full justify-center gap-3 bg-white text-charcoal border-border font-medium hover:bg-secondary"
+              >
+                {loading ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <GoogleIcon />}
                 Continue with Google
               </Button>
-              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><div className="flex-1 h-px bg-border" /> OR <div className="flex-1 h-px bg-border" /></div>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                You&apos;ll choose a Google account and come straight back here to your dashboard.
+              </p>
+              {oauthError && (
+                <p role="alert" className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {oauthError}
+                </p>
+              )}
+              <div className="my-5 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <div className="h-px flex-1 bg-border" />
+                Or continue with email
+                <div className="h-px flex-1 bg-border" />
+              </div>
               <form onSubmit={handleSubmit} className="space-y-4">
                 {!signingIn && <div><label htmlFor="display-name" className="text-sm font-semibold mb-1.5 block">Full name</label><input id="display-name" type="text" autoComplete="name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-4 py-3 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Your name" /></div>}
                 <div><label htmlFor="email" className="text-sm font-semibold mb-1.5 block">Email</label><input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-4 py-3 rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="you@example.com" /></div>
