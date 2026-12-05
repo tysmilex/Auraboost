@@ -1,182 +1,140 @@
 /**
  * Customer feedback shown on the homepage.
  *
- * IMPORTANT — these entries are SAMPLE CONTENT written to show the three social
- * formats (WhatsApp, X, Instagram) while real feedback is being collected.
- * They are labelled as illustrative in the UI and must never be presented as
- * verified customer endorsements.
+ * DEMO / PREVIEW CONTENT — the eight entries below are fictional examples
+ * written to demonstrate the WhatsApp, Instagram, X and Facebook layouts.
+ * They are labelled as demo content in the UI and must never be presented as
+ * genuine customer testimonials. No follower counts, results or engagement
+ * numbers are attached to them.
  *
- * To publish real reviews: replace the array below with feedback a customer has
- * given permission to quote, keep `kind` to choose the presentation, and set
- * `SAMPLE_REVIEWS` to false so the illustrative notice disappears.
+ * To publish real feedback: replace `REVIEWS` with quotes a customer has given
+ * permission to use (keeping two per platform keeps the grid balanced), then set
+ * `SAMPLE_REVIEWS` to false so the demo notice disappears.
  */
 
 export const SAMPLE_REVIEWS = true;
 
-export type ReviewKind = "whatsapp" | "x" | "instagram";
+export type ReviewKind = "whatsapp" | "instagram" | "x" | "facebook";
 
-export type WhatsAppMessage = {
-  from: "customer" | "team";
-  text: string;
-  time?: string;
-};
-
-type BaseReview = {
+export type Review = {
   id: string;
+  /** Chooses which platform layout renders the review. */
   kind: ReviewKind;
-  /** Country the customer writes from — shown as a small indicator. */
-  country: string;
+  /** Customer's full name. */
   name: string;
-  /** Two initials used for the avatar. */
+  /** Public username / handle. */
+  handle: string;
+  country: string;
+  /** Country flag emoji, shown next to the country name. */
+  flag: string;
+  /** Two initials used when no profile photo is supplied. */
   initials: string;
   /** Stable avatar tint (solid colour, no gradients). */
   tint: string;
-  handle?: string;
-  time?: string;
-};
-
-export type WhatsAppReview = BaseReview & {
-  kind: "whatsapp";
-  messages: WhatsAppMessage[];
-};
-
-export type PostReview = BaseReview & {
-  kind: "x" | "instagram";
+  /** Optional profile photo URL. Falls back to an initials avatar. */
+  avatar?: string;
+  time: string;
   text: string;
 };
 
-export type Review = WhatsAppReview | PostReview;
-
 export const REVIEWS: Review[] = [
   {
-    id: "ng-chinedu",
+    id: "wa-chinedu-okafor",
     kind: "whatsapp",
+    name: "Chinedu Okafor",
+    handle: "@chinedu.okafor",
     country: "Nigeria",
-    name: "Chinedu O.",
+    flag: "🇳🇬",
     initials: "CO",
     tint: "#FF6A00",
-    time: "14:02",
-    messages: [
-      { from: "customer", text: "Guy I just placed my first order on AuraBoost", time: "14:01" },
-      { from: "customer", text: "The price showed before I paid, that's what made me try am", time: "14:02" },
-      { from: "customer", text: "Let me see how the delivery goes, I'll come and report 😅", time: "14:02" },
-    ],
+    time: "09:14",
+    text: "I've been using AuraBoost for my Instagram page and honestly, the experience has been good. Ordering is straightforward and I like how easy it is to navigate the website. No unnecessary stress.",
   },
   {
-    id: "ng-blessing",
+    id: "wa-ama-mensah",
     kind: "whatsapp",
-    country: "Nigeria",
-    name: "Blessing E.",
-    initials: "BE",
-    tint: "#B34700",
-    time: "19:44",
-    messages: [
-      { from: "customer", text: "My order took longer than the time wey dem write o", time: "19:40" },
-      { from: "customer", text: "But I opened a ticket and they replied same day", time: "19:42" },
-      { from: "customer", text: "E don finish now, so no wahala", time: "19:44" },
-    ],
-  },
-  {
-    id: "gh-kwame",
-    kind: "whatsapp",
+    name: "Ama Mensah",
+    handle: "@ama.mensah",
     country: "Ghana",
-    name: "Kwame A.",
-    initials: "KA",
+    flag: "🇬🇭",
+    initials: "AM",
     tint: "#1F7A5C",
-    time: "09:18",
-    messages: [
-      { from: "customer", text: "The wallet top up worked first try, which is honestly rare for me 😂", time: "09:16" },
-      { from: "customer", text: "Order started small so I can see how it goes", time: "09:18" },
-    ],
+    time: "17:26",
+    text: "I like how simple the platform is. You can easily find what you're looking for without getting confused. The ordering process is also quite straightforward.",
   },
   {
-    id: "uk-daniel",
-    kind: "whatsapp",
-    country: "United Kingdom",
-    name: "Daniel R.",
-    initials: "DR",
-    tint: "#2F5D8A",
-    time: "21:07",
-    messages: [
-      { from: "customer", text: "Ordered from London, paid in naira, everything tracked in the dashboard", time: "21:05" },
-      { from: "customer", text: "Took a bit longer than the estimate, but support kept me posted", time: "21:07" },
-    ],
-  },
-  {
-    id: "ng-tolu",
-    kind: "x",
-    country: "Nigeria",
-    name: "Tolu A.",
-    handle: "toluade_",
-    initials: "TA",
-    tint: "#111111",
-    time: "2 Mar",
-    text: "ordered tiktok views around 1am and it was already on processing before i slept. the dashboard actually shows what's happening instead of guessing",
-  },
-  {
-    id: "ng-seyi",
-    kind: "x",
-    country: "Nigeria",
-    name: "Seyi",
-    handle: "seyi_dev",
-    initials: "S",
-    tint: "#333333",
-    time: "18 Feb",
-    text: "clean ui, ordering flow is straightforward. delivery on my weekend order was slower than the estimate shown but it did complete. would use again",
-  },
-  {
-    id: "za-lerato",
-    kind: "x",
-    country: "South Africa",
-    name: "Lerato M.",
-    handle: "lerato_sa",
-    initials: "LM",
-    tint: "#7A3E8A",
-    time: "5 Mar",
-    text: "what i appreciate is seeing the price per 1k before checkout. no surprise charge at the end",
-  },
-  {
-    id: "ca-marcus",
-    kind: "x",
-    country: "Canada",
-    name: "Marcus D.",
-    handle: "marcus_to",
-    initials: "MD",
-    tint: "#8A3B3B",
-    time: "27 Feb",
-    text: "support answered my ticket within a day when an order stalled. got it completed, no back and forth",
-  },
-  {
-    id: "ng-amaka",
+    id: "ig-esther-okonkwo",
     kind: "instagram",
+    name: "Esther Okonkwo",
+    handle: "@esther.creates",
     country: "Nigeria",
-    name: "amaka.builds",
-    initials: "AB",
+    flag: "🇳🇬",
+    initials: "EO",
     tint: "#C2410C",
-    time: "3d",
-    text: "the mass order form is a lifesaver. dropped 6 links in one go. only thing i'd change is letting me save favourite services",
+    time: "2d",
+    text: "Finally, a website where I can easily find different social media services without jumping between multiple platforms. Love the simple layout! ❤️",
   },
   {
-    id: "cm-mike",
+    id: "ig-lerato-nkosi",
     kind: "instagram",
-    country: "Cameroon",
-    name: "yaounde.mike",
-    initials: "YM",
-    tint: "#0F6B6B",
+    name: "Lerato Nkosi",
+    handle: "@lerato.nkosi",
+    country: "South Africa",
+    flag: "🇿🇦",
+    initials: "LN",
+    tint: "#7A3E8A",
     time: "5d",
-    text: "even on a small phone the dashboard is easy to use. ordered twice this month, both went through fine",
+    text: "Clean website, easy ordering process and a good selection of services. Would definitely like to see more features in the future.",
   },
   {
-    id: "us-jae",
-    kind: "instagram",
-    country: "United States",
-    name: "jae.streams",
-    initials: "JS",
+    id: "x-daniel-adebayo",
+    kind: "x",
+    name: "Daniel Adebayo",
+    handle: "@danielbuilds",
+    country: "Nigeria",
+    flag: "🇳🇬",
+    initials: "DA",
+    tint: "#111111",
+    time: "4 Mar",
+    text: "Been checking out AuraBoost. The website is actually easy to use. You can find the services, place your order and monitor things without too much hassle. Pretty straightforward.",
+  },
+  {
+    id: "x-james-richardson",
+    kind: "x",
+    name: "James Richardson",
+    handle: "@jrichardson",
+    country: "United Kingdom",
+    flag: "🇬🇧",
+    initials: "JR",
+    tint: "#2F5D8A",
+    time: "1 Mar",
+    text: "Had a look at AuraBoost recently. The range of social media services is interesting, and the website is relatively easy to navigate.",
+  },
+  {
+    id: "fb-precious-eze",
+    kind: "facebook",
+    name: "Precious Eze",
+    handle: "@precious.eze",
+    country: "Nigeria",
+    flag: "🇳🇬",
+    initials: "PE",
     tint: "#3B4FA8",
-    time: "1w",
-    text: "the order page is nicer than most panels i've used. would love a dark mode toggle on mobile though",
+    time: "22 Feb",
+    text: "My first order wasn't as fast as I expected, but I eventually got assistance. I think the platform has potential. Hopefully, they keep improving the service.",
+  },
+  {
+    id: "fb-michael-carter",
+    kind: "facebook",
+    name: "Michael Carter",
+    handle: "@mikecreates",
+    country: "United States",
+    flag: "🇺🇸",
+    initials: "MC",
+    tint: "#0F6B6B",
+    time: "19 Feb",
+    text: "I like platforms that keep things simple. AuraBoost has a clean layout and makes it easy to browse different social media services.",
   },
 ];
 
 export const REVIEW_NOTICE =
-  "These are illustrative sample reviews showing the layout. They are not real customer endorsements — verified feedback replaces them as customers share it.";
+  "Demo content: these eight entries are fictional examples showing the layout for WhatsApp, Instagram, X and Facebook. They are not real customers, and no review here is a verified testimonial or a promise of results.";
