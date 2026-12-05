@@ -11,7 +11,7 @@ import {
 import { photos } from "@/config/media";
 
 const TRUST = [
-  "No passwords ever asked for",
+  "Secure sign-up with email and password",
   "Prices shown before you order",
   "Every order tracked in your dashboard",
 ];
@@ -113,7 +113,7 @@ export function AccountAccess() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-slate">
               {[
-                "Sign up with Google or a verified email address",
+                "Create an account with your email and a password",
                 "See the full catalog and every price",
                 "Place, track and review your orders",
               ].map((line) => (
@@ -157,7 +157,8 @@ export function AccountAccess() {
 
         <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-slate">
           <ShieldCheck className="h-4 w-4 text-primary" />
-          AuraBoost never asks for your social media password or two-factor codes.
+          Your AuraBoost account is protected by your own password. We never ask for your social
+          media login.
         </p>
       </div>
     </section>
