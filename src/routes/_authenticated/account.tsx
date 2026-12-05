@@ -11,10 +11,10 @@ import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({ meta: [
-    { title: "Account settings — Engageflow" },
-    { name: "description", content: "Manage your Engageflow profile, email, and password." },
-    { property: "og:title", content: "Account settings — Engageflow" },
-    { property: "og:description", content: "Manage your Engageflow profile, email, and password." },
+    { title: "Account settings — AuraBoost" },
+    { name: "description", content: "Manage your AuraBoost profile, email, and password." },
+    { property: "og:title", content: "Account settings — AuraBoost" },
+    { property: "og:description", content: "Manage your AuraBoost profile, email, and password." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
