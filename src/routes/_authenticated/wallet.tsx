@@ -9,14 +9,12 @@ import { StatusBadge } from "./dashboard";
 import { initPaystack, verifyPaystack } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
-  head: () => ({ meta: [{ title: "Add Funds — Engageflow" }] }),
+  head: () => ({ meta: [{ title: "Add Funds — AuraBoost" }] }),
   component: WalletPage,
 });
 
 type Method = "paystack";
-const METHODS: { id: Method; label: string }[] = [
-  { id: "paystack", label: "Paystack — Card / Bank / USSD / Transfer" },
-];
+const METHODS: { id: Method; label: string }[] = [{ id: "paystack", label: "Paystack" }];
 const QUICK_AMOUNTS = [1000, 5000, 10000, 20000, 50000, 100000];
 
 function WalletPage() {
@@ -96,7 +94,7 @@ function WalletPage() {
         <p className="text-muted-foreground mt-1">Top up your wallet to place orders.</p>
       </div>
 
-      <div className="rounded-3xl bg-gradient-to-br from-[#ff6b35] to-[#ff5722] p-6 sm:p-8 text-white shadow-xl shadow-[#ff6b35]/30">
+      <div className="rounded-3xl bg-[#FF6A00] p-6 sm:p-8 text-white shadow-xl shadow-[#FF6A00]/30">
         <div className="flex items-center gap-3">
           <Wallet className="h-5 w-5" />
           <span className="text-sm font-bold uppercase tracking-wider opacity-90">Current Balance</span>
@@ -112,7 +110,7 @@ function WalletPage() {
           <select
             value={method}
             onChange={(e) => setMethod(e.target.value as Method)}
-            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#ff6b35]"
+            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
           >
             {METHODS.map((m) => (
               <option key={m.id} value={m.id}>{m.label}</option>
@@ -131,7 +129,7 @@ function WalletPage() {
                   type="button"
                   onClick={() => setAmount(String(a))}
                   className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition ${
-                    active ? "bg-[#ff6b35] text-white border-[#ff6b35]" : "bg-background border-border hover:border-[#ff6b35]"
+                    active ? "bg-[#FF6A00] text-white border-[#FF6A00]" : "bg-background border-border hover:border-[#FF6A00]"
                   }`}
                 >
                   ₦{a.toLocaleString()}
@@ -147,17 +145,22 @@ function WalletPage() {
             type="number" min={100} step={100} value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="Enter amount in Naira"
-            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#ff6b35]"
+            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
           />
         </div>
 
         <button
           onClick={pay}
           disabled={loading}
-          className="w-full px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#ff6b35] to-[#ff5722] text-white font-bold shadow-lg shadow-[#ff6b35]/30 disabled:opacity-60 transition hover:shadow-xl inline-flex items-center justify-center gap-2"
+          className="w-full px-6 py-3.5 rounded-2xl bg-[#FF6A00] text-white font-bold shadow-lg shadow-[#FF6A00]/30 disabled:opacity-60 transition hover:shadow-xl inline-flex items-center justify-center gap-2"
         >
           {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting…</> : "Pay"}
         </button>
+
+        <p className="text-xs leading-5 text-muted-foreground">
+          Payments are handled by Paystack. If the payment window does not open, send a message
+          through the contact form and support will help you fund your account.
+        </p>
       </div>
 
       <div className="rounded-3xl bg-card border border-border overflow-hidden">
