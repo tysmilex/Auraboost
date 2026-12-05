@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Clock, Headphones, HelpCircle, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
+import { Clock, Headphones, HelpCircle, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { FAQ_CATEGORIES } from "@/content/faq";
 import { businessDefaults, site } from "@/config/site";
 
@@ -125,39 +125,6 @@ export function SupportSection() {
               </div>
             );
           })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function FinalCta() {
-  return (
-    <section className="bg-white py-16 sm:py-24">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-[26px] bg-primary px-6 py-10 text-white sm:px-12 sm:py-14">
-          <h2 className="max-w-xl font-display text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">
-            Ready to grow on your own terms?
-          </h2>
-          <p className="mt-4 max-w-xl text-[17px] leading-8 text-white/90">
-            Create an account, look through the live catalog and place your first order when you are
-            ready. Nothing is charged until you confirm an order.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              to="/auth"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-charcoal transition-colors hover:bg-primary-light"
-            >
-              Create a free account
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/contact"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/40 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-            >
-              Talk to support
-            </Link>
-          </div>
         </div>
       </div>
     </section>

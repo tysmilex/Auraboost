@@ -3,7 +3,7 @@ import { HeroSection, AccountAccess } from "./home/HeroSection";
 import { ServicesShowcase } from "./home/ServicesShowcase";
 import { HowItWorks, WhyAuraBoost } from "./home/HomeSections";
 import { ReviewsSection } from "./home/ReviewsSection";
-import { FaqTeaser, FinalCta, SupportSection } from "./home/HomeClosing";
+import { FaqTeaser, SupportSection } from "./home/HomeClosing";
 
 export function HomePage() {
   return (
@@ -16,7 +16,6 @@ export function HomePage() {
       <ReviewsSection />
       <FaqTeaser />
       <SupportSection />
-      <FinalCta />
     </PublicLayout>
   );
 }
