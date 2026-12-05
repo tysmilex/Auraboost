@@ -135,7 +135,7 @@ function AuthenticatedShell() {
     <div className="min-h-screen flex bg-secondary dark:bg-background">
       {/* Sidebar */}
       <aside className={`fixed inset-y-0 left-0 z-40 w-60 bg-charcoal text-white flex flex-col transition-transform ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
-        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
+        <div className="h-14 lg:h-16 px-5 flex items-center justify-between border-b border-white/10">
           <Link to="/services" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
             <BrandMark className="h-7 w-7 text-primary" />
             <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">AuraBoost</span>
@@ -184,35 +184,37 @@ function AuthenticatedShell() {
 
       {/* Main */}
       <div className="flex-1 lg:ml-60 min-w-0 flex flex-col">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 h-16 bg-white dark:bg-card border-b border-border flex items-center justify-between px-4 sm:px-6 gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden p-2 rounded-lg hover:bg-secondary">
+        {/* Top bar — icon-only wallet action on phones so nothing wraps */}
+        <header className="sticky top-0 z-20 h-14 sm:h-16 bg-white dark:bg-card border-b border-border flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
               <Menu className="h-5 w-5" />
             </button>
-            <Link to="/services" className="flex items-center gap-2 lg:hidden">
-              <BrandMark className="h-6 w-6 text-primary" />
-              <span className="font-display font-semibold">AuraBoost</span>
+            <Link to="/services" className="flex items-center gap-2 min-w-0 lg:hidden">
+              <BrandMark className="h-6 w-6 shrink-0 text-primary" />
+              <span className="truncate font-display text-[15px] font-semibold">AuraBoost</span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <div className="hidden sm:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
               <Wallet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold">
+              <span className="text-sm font-semibold whitespace-nowrap">
                 ₦{Number(wallet?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </span>
             </div>
             <Link
               to="/wallet"
-              className="h-10 inline-flex items-center gap-1.5 px-4 rounded-full bg-primary text-white text-sm font-semibold transition-colors hover:bg-primary-hover"
+              aria-label={`Fund wallet, balance ₦${Number(wallet?.balance ?? 0).toLocaleString()}`}
+              className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-primary px-2.5 sm:px-4 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-primary-hover"
             >
-              <PlusCircle className="h-4 w-4" /> Fund Wallet
+              <PlusCircle className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Fund Wallet</span>
             </Link>
             <button
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="h-10 w-10 grid place-items-center rounded-full border border-border hover:bg-secondary transition-colors"
+              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-border hover:bg-secondary transition-colors"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -220,7 +222,7 @@ function AuthenticatedShell() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 w-full max-w-7xl mx-auto p-3 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
@@ -240,24 +242,25 @@ function ProfileMenu({ username, email, onSignOut }: { username: string; email: 
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative shrink-0" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="h-10 inline-flex items-center gap-2 pl-2 pr-3 rounded-full border border-border hover:bg-secondary transition-colors"
+        aria-label="Account menu"
+        className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-full border border-border pl-1.5 pr-1.5 sm:pr-3 hover:bg-secondary transition-colors"
       >
         <div className="relative">
-          <div className="grid h-7 w-7 place-items-center rounded-full bg-primary text-white font-semibold text-xs">
+          <div className="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-full bg-primary text-xs font-semibold text-white">
             {username.slice(0, 1).toUpperCase()}
           </div>
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-card" />
         </div>
         <span className="hidden sm:inline text-sm font-semibold">@{username}</span>
-        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+        <ChevronDown className="hidden sm:block h-3.5 w-3.5 opacity-60" />
       </button>
       {open && (
-        <div className="absolute right-0 top-12 w-64 rounded-2xl border border-border bg-popover shadow-xl p-2 z-40">
+        <div className="absolute right-0 top-11 sm:top-12 w-64 rounded-2xl border border-border bg-popover shadow-xl p-2 z-40">
           <div className="px-3 py-2">
-            <div className="text-sm font-semibold">@{username}</div>
+            <div className="text-sm font-semibold truncate">@{username}</div>
             <div className="text-xs text-muted-foreground truncate">{email}</div>
             <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
