@@ -1,20 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  BarChart3,
-  Headphones,
-  Layers,
-  ShieldCheck,
-  Smartphone,
-  Star,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, BarChart3, Layers, ShieldCheck, Smartphone, TrendingUp, Zap } from "lucide-react";
 
 const STEPS = [
   {
     title: "Create your account",
-    body: "Sign up with Google or a verified email address. Your dashboard, wallet and order history are ready immediately.",
+    body: "Create an account with your email and a password. Your dashboard, wallet and order history are ready immediately.",
   },
   {
     title: "Choose a service",
@@ -48,8 +38,8 @@ const BENEFITS = [
   },
   {
     icon: ShieldCheck,
-    title: "No passwords, ever",
-    body: "Services work from public links only. AuraBoost never asks for your social media password or two-factor codes.",
+    title: "No social logins needed",
+    body: "Ordering uses the public link you paste, so there is no need to hand over access to your social account.",
   },
   {
     icon: BarChart3,
@@ -138,45 +128,6 @@ export function WhyAuraBoost() {
               </div>
             );
           })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Testimonials() {
-  return (
-    <section className="bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-dark">
-            Customer stories
-          </span>
-          <h2 className="mt-3 font-display text-3xl font-semibold tracking-[-0.03em] text-charcoal sm:text-4xl">
-            Real reviews only
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-8 text-slate">
-            A review is published only when a customer gives us permission to quote them. There are
-            no placeholder faces, invented names or made-up star ratings here.
-          </p>
-        </div>
-
-        <div className="mt-10 rounded-2xl border border-dashed border-primary-soft bg-primary-light p-8 text-center sm:p-12">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-white text-primary">
-            <Star className="h-7 w-7" />
-          </span>
-          <h3 className="mt-4 font-display text-lg font-semibold text-charcoal">
-            No published reviews yet
-          </h3>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate">
-            This space is ready for genuine customer feedback. If you have used AuraBoost and would
-            like to share your experience, send it through the contact form and tell us you are
-            happy for it to be quoted.
-          </p>
-          <Link to="/contact" className="btn-secondary mt-6">
-            <Headphones className="h-4 w-4" />
-            Share your experience
-          </Link>
         </div>
       </div>
     </section>
