@@ -57,104 +57,103 @@ function Dashboard() {
   const lastOrder: any = stats?.recent?.[0] ?? null;
 
   return (
-    <div className="space-y-8 animate-float-up">
+    <div className="space-y-5 sm:space-y-8 animate-float-up">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black">Welcome back 👋</h1>
-        <p className="text-muted-foreground mt-1">Here's an overview of your account.</p>
+        <h1 className="text-xl font-black sm:text-3xl">Welcome back 👋</h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">Here's an overview of your account.</p>
       </div>
 
-      <div className="rounded-3xl border border-border bg-card p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#FF6A00]/10 text-[#B34700]">
-            <Activity className="h-5 w-5" />
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#FF6A00]/10 text-[#B34700] sm:h-11 sm:w-11 sm:rounded-2xl">
+            <Activity className="h-4 w-4 sm:h-5 sm:w-5" />
           </span>
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total orders placed</div>
-            <div className="text-3xl font-black tabular-nums">{(liveCount?.count ?? 0).toLocaleString()}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground sm:text-xs">Total orders placed</div>
+            <div className="text-2xl font-black tabular-nums sm:text-3xl">{(liveCount?.count ?? 0).toLocaleString()}</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-600">
-          <span className="relative flex h-2.5 w-2.5">
+        <span className="inline-flex items-center gap-2 text-[11px] font-bold text-emerald-600 sm:text-xs">
+          <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 sm:h-2.5 sm:w-2.5" />
           </span>
           Live
         </span>
       </div>
 
-      <div className="rounded-3xl border border-primary-soft bg-primary-light p-6 text-charcoal">
-        <div className="text-xs font-bold uppercase tracking-wider text-primary-dark">Account summary</div>
+      <div className="rounded-2xl border border-primary-soft bg-primary-light p-4 text-foreground sm:rounded-3xl sm:p-6">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-primary-dark sm:text-xs">Account summary</div>
         {lastOrder ? (
-          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Last service ordered</div>
-              <div className="font-bold truncate">{lastOrder.services?.platform} — {lastOrder.services?.name}</div>
-              <div className="text-xs text-slate">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Last service ordered</div>
+              <div className="truncate text-sm font-bold sm:text-base">{lastOrder.services?.platform} — {lastOrder.services?.name}</div>
+              <div className="text-xs text-muted-foreground">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Amount deducted</div>
-              <div className="text-xl font-black">−₦{Number(lastOrder.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Amount deducted</div>
+              <div className="text-lg font-black sm:text-xl">−₦{Number(lastOrder.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate">Remaining balance</div>
-              <div className="text-xl font-black">₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Remaining balance</div>
+              <div className="text-lg font-black sm:text-xl">₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
             </div>
           </div>
         ) : (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">No purchases yet — your balance is ₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}.</p>
             <Link to="/services" className="text-sm font-bold underline">Place your first order</Link>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Wallet Balance" value={`₦${(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} icon={Wallet} color="#FF6A00" />
         <StatCard label="Total Orders" value={String(stats?.totalOrders ?? 0)} icon={ShoppingBag} color="#3b82f6" />
         <StatCard label="Completed" value={String(stats?.completed ?? 0)} icon={CheckCircle2} color="#10b981" />
         <StatCard label="In Progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#f59e0b" />
       </div>
 
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Link to="/services" className="card-hover rounded-3xl bg-[#FF6A00] text-white p-6 shadow-lg shadow-[#FF6A00]/30">
-          <div className="text-xs font-bold uppercase tracking-wider opacity-90">New order</div>
-          <div className="mt-1 text-xl font-black">Browse services</div>
-          <p className="mt-2 text-sm opacity-90">Pick a platform, paste your link, choose a quantity.</p>
-          <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold">Start ordering <ArrowRight className="h-4 w-4" /></div>
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
+        <Link to="/services" className="card-hover rounded-2xl bg-[#FF6A00] p-4 text-white shadow-lg shadow-[#FF6A00]/30 sm:rounded-3xl sm:p-6">
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-90 sm:text-xs">New order</div>
+          <div className="mt-1 text-lg font-black sm:text-xl">Browse services</div>
+          <p className="mt-1.5 text-sm opacity-90">Pick a platform, paste your link, choose a quantity.</p>
+          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold">Start ordering <ArrowRight className="h-4 w-4" /></div>
         </Link>
-        <Link to="/wallet" className="card-hover rounded-3xl bg-card border border-border p-6">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#B34700]">Fund wallet</div>
-          <div className="mt-1 text-xl font-black">Top up your balance</div>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <Link to="/wallet" className="card-hover rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-6">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#B34700] sm:text-xs">Fund wallet</div>
+          <div className="mt-1 text-lg font-black sm:text-xl">Top up your balance</div>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Top up through Paystack when online funding is available, or ask support for help.
           </p>
-          <div className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#B34700]">Add funds <ArrowRight className="h-4 w-4" /></div>
+          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[#B34700]">Add funds <ArrowRight className="h-4 w-4" /></div>
         </Link>
       </div>
 
-      <div className="rounded-3xl bg-card border border-border overflow-hidden">
-        <div className="p-5 border-b border-border flex items-center justify-between">
-          <h2 className="font-bold">Recent orders</h2>
+      <div className="overflow-hidden rounded-2xl border border-border bg-card sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-border p-4 sm:p-5">
+          <h2 className="text-sm font-bold sm:text-base">Recent orders</h2>
           <Link to="/orders" className="text-sm font-semibold text-[#B34700]">View all</Link>
         </div>
         {stats?.recent.length ? (
           <div className="divide-y divide-border">
             {stats.recent.map((o: any) => (
-              <div key={o.id} className="p-4 sm:p-5 grid grid-cols-[minmax(0,1fr)_auto] gap-4 items-center">
+              <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3.5 sm:p-5">
                 <div className="min-w-0">
-                  <div className="text-sm font-bold truncate">{o.services?.platform} — {o.services?.name} × {o.quantity}</div>
-                  <div className="text-xs text-muted-foreground truncate">{o.link}</div>
+                  <div className="truncate text-sm font-bold">{o.services?.platform} — {o.services?.name} × {o.quantity}</div>
+                  <div className="truncate text-xs text-muted-foreground">{o.link}</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-black text-[#B34700]">₦{Number(o.price).toLocaleString()}</div>
+                  <div className="text-sm font-black text-[#B34700] sm:text-base">₦{Number(o.price).toLocaleString()}</div>
                   <StatusBadge status={o.status} />
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="p-8 text-center text-sm text-muted-foreground">No orders yet. <Link to="/services" className="font-bold text-[#B34700]">Place your first order</Link>.</div>
+          <div className="p-6 text-center text-sm text-muted-foreground">No orders yet. <Link to="/services" className="font-bold text-[#B34700]">Place your first order</Link>.</div>
         )}
       </div>
     </div>
@@ -163,14 +162,14 @@ function Dashboard() {
 
 function StatCard({ label, value, icon: Icon, color }: { label: string; value: string; icon: any; color: string }) {
   return (
-    <div className="card-hover p-5 rounded-2xl bg-card border border-border">
-      <div className="flex items-center justify-between">
-        <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-        <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: `${color}15`, color }}>
+    <div className="card-hover rounded-2xl border border-border bg-card p-3.5 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[10px] font-bold uppercase leading-tight tracking-wider text-muted-foreground sm:text-xs">{label}</div>
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl" style={{ background: `${color}15`, color }}>
           <Icon className="h-4 w-4" />
         </div>
       </div>
-      <div className="mt-3 text-2xl font-black">{value}</div>
+      <div className="mt-2 text-lg font-black tabular-nums sm:mt-3 sm:text-2xl">{value}</div>
     </div>
   );
 }
@@ -185,5 +184,5 @@ export function StatusBadge({ status }: { status: string }) {
     approved: "bg-emerald-100 text-emerald-700",
     rejected: "bg-red-100 text-red-700",
   };
-  return <span className={`mt-1 inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${map[status] ?? "bg-gray-100"}`}>{status}</span>;
+  return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${map[status] ?? "bg-gray-100"}`}>{status}</span>;
 }
