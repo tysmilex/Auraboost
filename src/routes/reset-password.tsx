@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -8,10 +8,10 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
-    { title: "Reset your password — Engageflow" },
-    { name: "description", content: "Securely set a new password for your Engageflow account." },
-    { property: "og:title", content: "Reset your password — Engageflow" },
-    { property: "og:description", content: "Set a new password for your Engageflow account." },
+    { title: "Reset your password — AuraBoost" },
+    { name: "description", content: "Securely set a new password for your AuraBoost account." },
+    { property: "og:title", content: "Reset your password — AuraBoost" },
+    { property: "og:description", content: "Set a new password for your AuraBoost account." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
