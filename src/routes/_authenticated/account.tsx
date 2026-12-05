@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BadgeCheck, Camera, KeyRound, Loader2, Mail, Save, ShieldCheck, UserRound } from "lucide-react";
+import { BadgeCheck, KeyRound, Loader2, Mail, Save, ShieldCheck, UserRound } from "lucide-react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -23,15 +23,6 @@ export const Route = createFileRoute("/_authenticated/account")({
 
 const profileSchema = z.object({
   displayName: z.string().trim().max(60, "Name must be 60 characters or fewer"),
-  avatarUrl: z.string().trim().max(2048).refine((value) => {
-    if (!value) return true;
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" || url.protocol === "http:";
-    } catch {
-      return false;
-    }
-  }, "Enter a valid image URL"),
 });
 
 const passwordSchema = z.string().min(8, "Use at least 8 characters").max(72);
@@ -39,11 +30,11 @@ const passwordSchema = z.string().min(8, "Use at least 8 characters").max(72);
 function AccountPage() {
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const accountQuery = useQuery({
     queryKey: ["account-profile"],
@@ -63,18 +54,16 @@ function AccountPage() {
   useEffect(() => {
     if (!accountQuery.data) return;
     setDisplayName(accountQuery.data.profile?.display_name ?? String(accountQuery.data.user.user_metadata.display_name ?? ""));
-    setAvatarUrl(accountQuery.data.profile?.avatar_url ?? String(accountQuery.data.user.user_metadata.avatar_url ?? accountQuery.data.user.user_metadata.picture ?? ""));
   }, [accountQuery.data]);
 
   const profileMutation = useMutation({
     mutationFn: async () => {
       const user = accountQuery.data?.user;
       if (!user) throw new Error("Your account could not be found. Please sign in again.");
-      const parsed = profileSchema.safeParse({ displayName, avatarUrl });
+      const parsed = profileSchema.safeParse({ displayName });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Check your profile details.");
       const { error } = await supabase.from("customer_profiles").update({
         display_name: parsed.data.displayName || null,
-        avatar_url: parsed.data.avatarUrl || null,
       }).eq("user_id", user.id);
       if (error) throw new Error(error.message);
       return parsed.data;
@@ -82,7 +71,7 @@ function AccountPage() {
     onSuccess: (profile) => {
       toast.success("Profile saved.");
       queryClient.setQueryData(["account-profile"], (current: typeof accountQuery.data) => current
-        ? { ...current, profile: { ...current.profile, display_name: profile.displayName || null, avatar_url: profile.avatarUrl || null, status: current.profile?.status ?? "active" } }
+        ? { ...current, profile: { ...current.profile, display_name: profile.displayName || null, status: current.profile?.status ?? "active" } }
         : current);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save your profile."),
@@ -109,8 +98,15 @@ function AccountPage() {
   const user = accountQuery.data?.user;
   const profile = accountQuery.data?.profile;
   const email = user?.email ?? "";
-  const initials = (displayName || email || "E").trim().slice(0, 1).toUpperCase();
-  const hasEmailProvider = Array.isArray(user?.app_metadata.providers) && user.app_metadata.providers.includes("email");
+  const metadata = user?.user_metadata ?? {};
+  const displayNameValue = (displayName || String(metadata.full_name ?? metadata.name ?? "")).trim();
+  const initials = (displayNameValue || email || "A").trim().slice(0, 1).toUpperCase();
+  const providers: string[] = Array.isArray(user?.app_metadata.providers) ? user.app_metadata.providers : [];
+  const hasEmailProvider = providers.includes("email");
+  const googleConnected = providers.includes("google");
+  const emailVerified = Boolean(user?.email_confirmed_at ?? user?.confirmed_at);
+  const avatarUrl = String(profile?.avatar_url ?? metadata.avatar_url ?? metadata.picture ?? "");
+  const showAvatar = Boolean(avatarUrl) && !avatarFailed;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -133,21 +129,26 @@ function AccountPage() {
             </div>
 
             <div className="mb-6 flex items-center gap-4">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="Profile" className="h-16 w-16 rounded-full border border-border object-cover" onError={(event) => { event.currentTarget.hidden = true; }} />
+              {showAvatar ? (
+                <img
+                  src={avatarUrl}
+                  alt="Your profile picture"
+                  className="h-16 w-16 shrink-0 rounded-full border border-border object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                />
               ) : (
-                <div className="grid h-16 w-16 place-items-center rounded-full bg-muted text-xl font-semibold text-muted-foreground">{initials}</div>
+                <div aria-hidden className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-muted text-xl font-semibold text-muted-foreground">{initials}</div>
               )}
               <div className="min-w-0">
-                <div className="truncate font-semibold">{displayName || email}</div>
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Mail className="h-3.5 w-3.5" /> <span className="truncate">{email}</span></div>
+                <div className="truncate font-semibold">{displayNameValue || email}</div>
+                <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{email}</span></div>
               </div>
             </div>
 
             <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); profileMutation.mutate(); }}>
-              <div className="space-y-2"><Label htmlFor="account-name">Display name</Label><Input id="account-name" autoComplete="name" maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Your name" /></div>
-              <div className="space-y-2"><Label htmlFor="account-email">Email address</Label><Input id="account-email" type="email" value={email} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email is verified and cannot be changed here.</p></div>
-              <div className="space-y-2"><Label htmlFor="avatar-url">Profile image URL</Label><div className="relative"><Camera className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input id="avatar-url" type="url" className="pl-9" value={avatarUrl} onChange={(event) => setAvatarUrl(event.target.value)} placeholder="https://example.com/photo.jpg" /></div></div>
+              <div className="space-y-2"><Label htmlFor="account-name">Display name</Label><Input id="account-name" autoComplete="name" maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={displayNameValue || "Your name"} /></div>
+              <div className="space-y-2"><Label htmlFor="account-email">Email address</Label><Input id="account-email" type="email" value={email} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email cannot be changed here.</p></div>
               <Button type="submit" disabled={profileMutation.isPending}>
                 {profileMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save profile
               </Button>
@@ -160,9 +161,21 @@ function AccountPage() {
               <div><h2 id="security-heading" className="font-semibold">Sign-in & security</h2><p className="text-sm text-muted-foreground">Your email and password settings.</p></div>
             </div>
 
-            <div className="mb-7 flex items-start gap-3 border-b border-border pb-6">
-              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-              <div className="min-w-0"><div className="font-medium">Email verified</div><p className="break-all text-sm text-muted-foreground">{email}</p></div>
+            <div className="mb-7 space-y-5 border-b border-border pb-6">
+              <div className="flex items-start gap-3">
+                <BadgeCheck className={`mt-0.5 h-5 w-5 shrink-0 ${emailVerified ? "text-primary" : "text-muted-foreground"}`} />
+                <div className="min-w-0">
+                  <div className="font-medium">{emailVerified ? "Email verified" : "Email not verified"}</div>
+                  <p className="break-all text-sm text-muted-foreground">{email}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${googleConnected ? "text-primary" : "text-muted-foreground"}`} />
+                <div className="min-w-0">
+                  <div className="font-medium">{googleConnected ? "Google account connected" : "Google account not connected"}</div>
+                  <p className="text-sm text-muted-foreground">{googleConnected ? "You can sign in with Google using this email." : "Sign in with Google using this email to connect it."}</p>
+                </div>
+              </div>
             </div>
 
             {hasEmailProvider ? (
