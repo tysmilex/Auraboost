@@ -76,7 +76,26 @@ export const Route = createFileRoute("/api/contact")({
 
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data, error } = await supabaseAdmin
+          // `contact_messages` exists in the database but is missing from the
+          // generated Supabase types, so the client is narrowed for this one
+          // table (regenerate `types.ts` when the schema is next pulled).
+          type ContactRow = { id: string; created_at: string };
+          const messages = supabaseAdmin as unknown as {
+            from(table: "contact_messages"): {
+              insert(row: {
+                name: string;
+                email: string;
+                subject: string;
+                message: string;
+                order_reference: string | null;
+              }): {
+                select(columns: "id, created_at"): {
+                  single(): Promise<{ data: ContactRow; error: { message: string } | null }>;
+                };
+              };
+            };
+          };
+          const { data, error } = await messages
             .from("contact_messages")
             .insert({ name, email, subject, message, order_reference: orderReference })
             .select("id, created_at")
