@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getDashboardStats, refreshProviderBalance } from "@/lib/admin/admin.functions";
+import { getDashboardStats } from "@/lib/admin/admin.functions";
 import { listProviders, refreshProviderBalance as refreshOne } from "@/lib/providers/providers.functions";
-import { RefreshCw, TrendingUp, TrendingDown, DollarSign, Users, ShoppingCart, AlertTriangle, Loader2 } from "lucide-react";
+import { RefreshCw, TrendingUp, TrendingDown, DollarSign, Users, ShoppingCart, AlertTriangle, Loader2, Plug } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { toast } from "sonner";
 import { ProviderBadge } from "@/components/ProviderBadge";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/control-panel/")({
   head: () => ({ meta: [{ title: "Admin Dashboard" }, { name: "robots", content: "noindex" }] }),
@@ -17,43 +18,55 @@ const money = (n: number) => `₦${Number(n || 0).toLocaleString(undefined, { mi
 
 function AdminDashboard() {
   const stats = useServerFn(getDashboardStats);
-  const refresh = useServerFn(refreshProviderBalance);
-  const { data, refetch, isLoading } = useQuery({ queryKey: ["admin-stats"], queryFn: () => stats({}) });
-
-  const refreshMut = useMutation({
-    mutationFn: () => refresh({}),
-    onSuccess: () => { toast.success("Provider balance refreshed"); refetch(); },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const list = useServerFn(listProviders);
+  const { data, isLoading } = useQuery({ queryKey: ["admin-stats"], queryFn: () => stats({}) });
+  const providers = useQuery({ queryKey: ["providers-dashboard"], queryFn: () => list({}) });
 
   if (isLoading || !data) return <div className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
 
-  const { totals, statusBreakdown, topByRevenue, topByVolume, newUsers, series, balance, settings } = data;
-  const lowBalance = balance && Number(balance.balance_ngn ?? 0) < Number(settings?.low_balance_threshold_ngn ?? 5000);
+  const { totals, statusBreakdown, topByRevenue, topByVolume, newUsers, series } = data;
+  const providerRows = (providers.data ?? []) as any[];
+  // Balances come from the providers table only. With no provider connected there is
+  // nothing to warn about — an empty panel is a setup state, not a low-balance alert.
+  const lowProviders = providerRows.filter(
+    (p) => p.is_active && p.balance != null && p.low_balance_threshold != null && Number(p.balance) < Number(p.low_balance_threshold),
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <button onClick={() => refreshMut.mutate()} disabled={refreshMut.isPending} className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-md text-sm">
-          {refreshMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh provider balance
-        </button>
       </div>
 
-      {lowBalance && (
-        <div className="flex items-start gap-3 p-4 bg-amber-950/40 border border-amber-800/60 rounded-lg">
-          <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5" />
-          <div>
-            <div className="font-medium text-amber-200">Provider balance is low</div>
-            <div className="text-sm text-amber-300/80">TheKclaut balance {money(Number(balance!.balance_ngn ?? 0))} is below your threshold ({money(Number(settings?.low_balance_threshold_ngn ?? 0))}). Top up soon or orders will fail.</div>
+      {providerRows.length === 0 && (
+        <div className="flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-900 p-4">
+          <Plug className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <div className="font-medium text-slate-100">No SMM provider connected yet</div>
+            <div className="text-sm text-slate-400">
+              Customers cannot order until you connect a provider and publish its services.{" "}
+              <Link to="/control-panel/providers" className="font-medium text-primary hover:underline">Add a provider →</Link>
+            </div>
           </div>
         </div>
       )}
 
-      <ProvidersRow />
+      {lowProviders.map((p) => (
+        <div key={p.id} className="flex items-start gap-3 rounded-lg border border-amber-800/60 bg-amber-950/40 p-4">
+          <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-500" />
+          <div>
+            <div className="font-medium text-amber-200">{p.name} balance is low</div>
+            <div className="text-sm text-amber-300/80">
+              {Number(p.balance)} {p.balance_currency ?? ""} is below the {Number(p.low_balance_threshold)}{" "}
+              {p.balance_currency ?? ""} threshold. Top up soon or orders will fail.
+            </div>
+          </div>
+        </div>
+      ))}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <BalanceCard balance={balance} />
+      <ProvidersRow rows={providerRows} loading={providers.isLoading} onRefresh={() => providers.refetch()} />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <SignupsCard newUsers={newUsers} />
         <StatusCard breakdown={statusBreakdown} />
         <TotalOrdersCard totals={totals} />
@@ -99,17 +112,6 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
       <div className="text-sm font-medium text-slate-300 mb-3">{title}</div>
       {children}
-    </div>
-  );
-}
-
-function BalanceCard({ balance }: { balance: any }) {
-  return (
-    <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
-      <div className="text-xs text-slate-500 uppercase tracking-wide">Provider balance</div>
-      <div className="text-2xl font-semibold mt-2">{balance ? `$${Number(balance.balance_usd ?? 0).toFixed(2)}` : "—"}</div>
-      <div className="text-xs text-slate-500 mt-1">{balance ? money(Number(balance.balance_ngn ?? 0)) : "Never fetched"}</div>
-      {balance?.error && <div className="text-xs text-red-400 mt-1">{balance.error}</div>}
     </div>
   );
 }
@@ -196,36 +198,35 @@ function TopTable({ rows, valueLabel, format, field }: { rows: any[]; valueLabel
   );
 }
 
-function ProvidersRow() {
-  const list = useServerFn(listProviders);
+function ProvidersRow({ rows, loading, onRefresh }: { rows: any[]; loading: boolean; onRefresh: () => void }) {
   const refresh = useServerFn(refreshOne);
-  const { data, refetch } = useQuery({ queryKey: ["providers-dashboard"], queryFn: () => list({}) });
   const mut = useMutation({
     mutationFn: (code: string) => refresh({ data: { code } }),
-    onSuccess: (_r, code) => { toast.success(`${code} balance refreshed`); refetch(); },
+    onSuccess: (_r, code) => { toast.success(`${code} balance refreshed`); onRefresh(); },
     onError: (e: any) => toast.error(e.message),
   });
-  const rows = data ?? [];
+
+  if (loading) return null;
   if (rows.length === 0) return null;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {rows.map((p: any) => {
-        const low = Number(p.balance ?? 0) < Number(p.low_balance_threshold ?? 0);
+        const low = p.balance != null && Number(p.balance) < Number(p.low_balance_threshold ?? 0);
         return (
-          <div key={p.code} className="bg-slate-900 border border-slate-800 rounded-lg p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+          <div key={p.id} className="min-w-0 bg-slate-900 border border-slate-800 rounded-lg p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <ProviderBadge provider={p.code} />
                 <span className={`text-xs px-2 py-0.5 rounded ${p.is_active ? "bg-emerald-950 text-emerald-300" : "bg-slate-800 text-slate-400"}`}>{p.is_active ? "active" : "disabled"}</span>
-                {!p.api_key_present && <span className="text-xs px-2 py-0.5 rounded bg-red-950 text-red-300">no API key</span>}
+                {!p.has_api_key && <span className="text-xs px-2 py-0.5 rounded bg-red-950 text-red-300">no API key</span>}
               </div>
               <button onClick={() => mut.mutate(p.code)} disabled={mut.isPending && mut.variables === p.code}
-                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100">
+                className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-400 hover:text-slate-100">
                 {mut.isPending && mut.variables === p.code ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} refresh
               </button>
             </div>
             <div className="mt-3 text-2xl font-semibold">
-              {Number(p.balance ?? 0).toFixed(2)} <span className="text-sm text-slate-500">{p.balance_currency || ""}</span>
+              {p.balance != null ? Number(p.balance).toFixed(2) : "—"} <span className="text-sm text-slate-500">{p.balance_currency || ""}</span>
             </div>
             <div className="text-xs text-slate-500 mt-1">
               {p.service_count ?? 0} services synced · {p.product_count ?? 0} products mapped
@@ -238,4 +239,3 @@ function ProvidersRow() {
     </div>
   );
 }
-
