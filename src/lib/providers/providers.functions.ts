@@ -1,135 +1,380 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function assertAdmin(ctx: { supabase: any; userId: string }) {
+type Ctx = { supabase: any; userId: string };
+
+async function assertAdmin(ctx: Ctx) {
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
   if (!data) throw new Error("Admin only");
 }
 
-/** Admin: list providers with secret-presence flag. */
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // The generated Database types lag behind new provider columns/tables; this
+  // module owns those tables, so it works through an untyped handle.
+  return supabaseAdmin as any;
+}
+
+async function audit(ctx: Ctx, action: string, entityId: string | null, details: Record<string, any> = {}) {
+  const db = await admin();
+  await db.from("admin_audit_log").insert({
+    admin_id: ctx.userId,
+    action,
+    entity_type: "provider",
+    entity_id: entityId,
+    details,
+  });
+}
+
+function slugify(value: string): string {
+  const base = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return base || "provider";
+}
+
+/** Admin: every provider with its non-secret status. API keys are never returned. */
 export const listProviders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.from("providers").select("*").order("code");
+    const db = await admin();
+    const { data, error } = await db.from("providers").select("*").order("created_at");
     if (error) throw new Error(error.message);
-    const rows = (data ?? []).map((p: any) => ({
-      ...p,
-      api_key_present: Boolean(process.env[p.api_key_env]),
+
+    const [{ data: creds }, { data: services }, { data: products }] = await Promise.all([
+      db.from("provider_credentials").select("provider_id"),
+      db.from("provider_services").select("provider"),
+      db.from("products").select("provider"),
+    ]);
+    const withKey = new Set((creds ?? []).map((c: any) => c.provider_id));
+    const serviceCount: Record<string, number> = {};
+    for (const row of services ?? []) serviceCount[row.provider] = (serviceCount[row.provider] ?? 0) + 1;
+    const productCount: Record<string, number> = {};
+    for (const row of products ?? []) productCount[row.provider] = (productCount[row.provider] ?? 0) + 1;
+
+    return (data ?? []).map((p: any) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      api_url: p.api_url,
+      notes: p.notes,
+      is_active: p.is_active,
+      currency: p.currency,
+      balance: p.balance,
+      balance_currency: p.balance_currency,
+      balance_updated_at: p.balance_updated_at,
+      low_balance_threshold: p.low_balance_threshold,
+      last_error: p.last_error,
+      last_error_at: p.last_error_at,
+      last_tested_at: p.last_tested_at,
+      last_test_ok: p.last_test_ok,
+      last_test_message: p.last_test_message,
+      services_synced_at: p.services_synced_at,
+      has_api_key: withKey.has(p.id) || Boolean(p.api_key_env && process.env[p.api_key_env]),
+      service_count: serviceCount[p.code] ?? 0,
+      product_count: productCount[p.code] ?? 0,
+      created_at: p.created_at,
     }));
-    // service-count per provider
-    const { data: counts } = await supabaseAdmin
-      .from("provider_services").select("provider");
-    const productCounts: Record<string, number> = {};
-    for (const r of counts ?? []) productCounts[r.provider] = (productCounts[r.provider] ?? 0) + 1;
-    const { data: pcounts } = await supabaseAdmin.from("products").select("provider");
-    const mapped: Record<string, number> = {};
-    for (const r of pcounts ?? []) mapped[r.provider] = (mapped[r.provider] ?? 0) + 1;
-    return rows.map((r) => ({ ...r, service_count: productCounts[r.code] ?? 0, product_count: mapped[r.code] ?? 0 }));
   });
 
-/** Admin: update provider config (active, threshold, api_url only — key stays in env). */
-export const updateProvider = createServerFn({ method: "POST" })
+/**
+ * Admin: add a provider. The connection is tested first and the row is only
+ * written when the provider genuinely answers, so the UI never shows a
+ * "connected" provider that was never contacted.
+ */
+export const createProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; patch: Partial<{ is_active: boolean; api_url: string; low_balance_threshold: number; name: string }> }) => d)
+  .inputValidator((input: { name: string; apiUrl: string; apiKey: string; notes?: string; currency?: string }) => {
+    const name = String(input?.name ?? "").trim();
+    const apiUrl = String(input?.apiUrl ?? "").trim();
+    const apiKey = String(input?.apiKey ?? "").trim();
+    if (name.length < 2) throw new Error("Enter the provider's name.");
+    if (name.length > 80) throw new Error("Keep the provider name under 80 characters.");
+    if (!apiUrl) throw new Error("Enter the provider's API URL.");
+    if (apiKey.length < 6) throw new Error("Enter the API key the provider gave you.");
+    if (String(input?.notes ?? "").length > 500) throw new Error("Keep the note under 500 characters.");
+    return { name, apiUrl, apiKey, notes: String(input?.notes ?? "").trim() || null, currency: input?.currency };
+  })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("providers").update(data.patch as any).eq("id", data.id);
+    const db = await admin();
+    const { probeProvider, validateProviderUrl, recordProbe } = await import("./provider.server");
+
+    const apiUrl = validateProviderUrl(data.apiUrl);
+    const probe = await probeProvider({ name: data.name, apiUrl, apiKey: data.apiKey });
+    if (!probe.ok) {
+      throw new Error(`Connection failed, so the provider was not saved. ${probe.message}`);
+    }
+
+    // Unique, human-readable code.
+    let code = slugify(data.name);
+    for (let i = 2; i < 50; i++) {
+      const { data: clash } = await db.from("providers").select("id").eq("code", code).maybeSingle();
+      if (!clash) break;
+      code = `${slugify(data.name)}-${i}`;
+    }
+
+    const { data: inserted, error } = await db
+      .from("providers")
+      .insert({
+        code,
+        name: data.name,
+        api_url: apiUrl,
+        api_key_env: null,
+        is_active: true,
+        notes: data.notes,
+        currency: (data.currency || probe.currency || "NGN").toUpperCase(),
+        balance: probe.balance ?? null,
+        balance_currency: probe.currency ?? null,
+        balance_updated_at: probe.balance != null ? new Date().toISOString() : null,
+      })
+      .select("id, code")
+      .single();
     if (error) throw new Error(error.message);
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_id: context.userId, action: "provider_update", entity_type: "provider", entity_id: data.id, details: data.patch,
-    });
+
+    const { error: credError } = await db
+      .from("provider_credentials")
+      .insert({ provider_id: inserted.id, api_key: data.apiKey });
+    if (credError) {
+      await db.from("providers").delete().eq("id", inserted.id);
+      throw new Error(`Could not store the API key: ${credError.message}`);
+    }
+
+    await recordProbe(inserted.id, probe);
+    await audit(context, "provider_created", inserted.id, { name: data.name, api_url: apiUrl, code });
+    return { ok: true, id: inserted.id, code: inserted.code, probe };
+  });
+
+/** Admin: re-test an existing provider's stored credentials. */
+export const testProviderConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { probeProvider, recordProbe } = await import("./provider.server");
+    const { data: provider, error } = await db.from("providers").select("*").eq("id", data.id).maybeSingle();
+    if (error || !provider) throw new Error("Provider not found");
+
+    const { data: cred } = await db
+      .from("provider_credentials")
+      .select("api_key")
+      .eq("provider_id", provider.id)
+      .maybeSingle();
+    const apiKey = String(cred?.api_key ?? (provider.api_key_env ? process.env[provider.api_key_env] : "") ?? "");
+
+    const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey });
+    await recordProbe(provider.id, probe);
+    await audit(context, "provider_tested", provider.id, { ok: probe.ok, message: probe.message.slice(0, 200) });
+    return probe;
+  });
+
+/** Admin: edit non-secret provider settings. */
+export const updateProvider = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      id: string;
+      patch: Partial<{ is_active: boolean; api_url: string; low_balance_threshold: number; name: string; notes: string | null }>;
+    }) => input,
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const patch: Record<string, any> = {};
+    if (typeof data.patch.is_active === "boolean") patch.is_active = data.patch.is_active;
+    if (typeof data.patch.name === "string" && data.patch.name.trim()) patch.name = data.patch.name.trim().slice(0, 80);
+    if (typeof data.patch.notes === "string" || data.patch.notes === null) patch.notes = data.patch.notes;
+    if (data.patch.api_url) {
+      const { validateProviderUrl } = await import("./provider.server");
+      patch.api_url = validateProviderUrl(data.patch.api_url);
+    }
+    if (typeof data.patch.low_balance_threshold === "number" && Number.isFinite(data.patch.low_balance_threshold)) {
+      patch.low_balance_threshold = Math.max(0, data.patch.low_balance_threshold);
+    }
+    if (Object.keys(patch).length === 0) throw new Error("Nothing to update");
+    const { error } = await db.from("providers").update(patch as any).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await audit(context, "provider_updated", data.id, patch);
     return { ok: true };
   });
 
-/** Admin: fetch balance from provider and cache it. */
-export const refreshProviderBalance = createServerFn({ method: "POST" })
+/** Admin: replace the stored API key, after verifying it works. */
+export const updateProviderKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string }) => d)
+  .inputValidator((input: { id: string; apiKey: string }) => {
+    if (String(input?.apiKey ?? "").trim().length < 6) throw new Error("Enter the new API key.");
+    return input;
+  })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const db = await admin();
+    const { probeProvider, recordProbe } = await import("./provider.server");
+    const { data: provider } = await db.from("providers").select("*").eq("id", data.id).maybeSingle();
+    if (!provider) throw new Error("Provider not found");
+
+    const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey: data.apiKey.trim() });
+    if (!probe.ok) throw new Error(`The new key did not work, so it was not saved. ${probe.message}`);
+
+    const { error } = await db
+      .from("provider_credentials")
+      .upsert({ provider_id: provider.id, api_key: data.apiKey.trim(), updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    await recordProbe(provider.id, probe);
+    await audit(context, "provider_key_rotated", provider.id);
+    return probe;
+  });
+
+/** Admin: remove a provider together with its imported, unpublished services. */
+export const deleteProvider = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data: provider } = await db.from("providers").select("*").eq("id", data.id).maybeSingle();
+    if (!provider) throw new Error("Provider not found");
+
+    const { count: published } = await db
+      .from("provider_services")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", provider.code)
+      .eq("is_published", true);
+    if ((published ?? 0) > 0) {
+      throw new Error(
+        `Unpublish this provider's ${published} live service(s) before removing it, so customers never see services without a provider.`,
+      );
+    }
+
+    await db.from("provider_services").delete().eq("provider", provider.code);
+    await db.from("provider_credentials").delete().eq("provider_id", provider.id);
+    const { error } = await db.from("providers").delete().eq("id", provider.id);
+    if (error) throw new Error(error.message);
+    await audit(context, "provider_deleted", provider.id, { code: provider.code, name: provider.name });
+    return { ok: true };
+  });
+
+/** Admin: fetch the live balance and cache it. */
+export const refreshProviderBalance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { code: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
     const { callProvider } = await import("./provider.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const res = await callProvider(data.code, { action: "balance" });
     const balance = Number(res?.balance ?? 0);
-    const currency = String(res?.currency ?? "");
-    await supabaseAdmin.from("providers").update({
-      balance, balance_currency: currency, balance_updated_at: new Date().toISOString(),
-      last_error: null, last_error_at: null,
-    }).eq("code", data.code);
+    const currency = String(res?.currency ?? "").toUpperCase();
+    await db
+      .from("providers")
+      .update({
+        balance,
+        balance_currency: currency || null,
+        balance_updated_at: new Date().toISOString(),
+        last_error: null,
+        last_error_at: null,
+      })
+      .eq("code", data.code);
     return { balance, currency };
   });
 
-/** Admin: fetch full services catalog from a provider and upsert into provider_services. */
+/**
+ * Admin: fetch the provider's full service list into `provider_services`.
+ * Nothing is published to customers here — services arrive with is_published=false.
+ */
 export const syncProviderServices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string }) => d)
+  .inputValidator((input: { code: string }) => input)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const db = await admin();
     const { callProvider, detectPlatform } = await import("./provider.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const services = await callProvider(data.code, { action: "services" });
-    if (!Array.isArray(services)) throw new Error("Provider did not return an array");
+    if (!Array.isArray(services)) {
+      throw new Error("The provider did not return a service list. Check that the API key has catalogue access.");
+    }
 
-    const rows = services.map((s: any) => {
-      const service_id = String(s.service ?? s.id ?? "").trim();
-      const name = String(s.name ?? "").trim() || `Service ${service_id}`;
-      const category = String(s.category ?? "").trim();
-      return {
-        provider: data.code, service_id, name,
-        category: category || null,
-        platform: detectPlatform(category, name),
-        service_type: s.type ? String(s.type) : null,
-        cost_per_1k: Number(s.rate ?? 0),
-        min_order: Math.max(1, Number(s.min ?? 1)),
-        max_order: Math.max(1, Number(s.max ?? 100000)),
-        refill: Boolean(s.refill),
-        cancellable: Boolean(s.cancel),
-        raw: s,
-        last_synced_at: new Date().toISOString(),
-      };
-    }).filter((r) => r.service_id);
+    const rows = services
+      .map((s: any) => {
+        const service_id = String(s.service ?? s.id ?? "").trim();
+        const name = String(s.name ?? "").trim() || `Service ${service_id}`;
+        const category = String(s.category ?? "").trim();
+        return {
+          provider: data.code,
+          service_id,
+          name,
+          category: category || null,
+          platform: detectPlatform(category, name),
+          service_type: s.type ? String(s.type) : null,
+          description: s.description ? String(s.description).slice(0, 2000) : null,
+          cost_per_1k: Number(s.rate ?? 0),
+          min_order: Math.max(1, Number(s.min ?? 1)),
+          max_order: Math.max(1, Number(s.max ?? 100000)),
+          refill: Boolean(s.refill),
+          cancellable: Boolean(s.cancel),
+          raw: s,
+          last_synced_at: new Date().toISOString(),
+        };
+      })
+      .filter((r) => r.service_id);
+    if (rows.length === 0) throw new Error("The provider returned an empty service list.");
+
+    // Keep the publish decision when a service already exists.
+    const { data: existing } = await db
+      .from("provider_services")
+      .select("service_id, is_published")
+      .eq("provider", data.code);
+    const published = new Set(
+      (existing ?? []).filter((r: any) => r.is_published).map((r: any) => String(r.service_id)),
+    );
+    const payload = rows.map((r) => ({ ...r, is_published: published.has(r.service_id) }));
 
     let upserted = 0;
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
-      const { error } = await supabaseAdmin.from("provider_services").upsert(chunk as any, { onConflict: "provider,service_id" });
+    for (let i = 0; i < payload.length; i += 500) {
+      const chunk = payload.slice(i, i + 500);
+      const { error } = await db
+        .from("provider_services")
+        .upsert(chunk as any, { onConflict: "provider,service_id" });
       if (error) throw new Error(error.message);
       upserted += chunk.length;
     }
 
-    // Flag stale rows (upstream removed them) — do not delete; disable orphaned products.
-    const seen = new Set(rows.map((r) => r.service_id));
-    const { data: existing } = await supabaseAdmin
-      .from("provider_services").select("id, service_id").eq("provider", data.code);
-    const staleIds: string[] = [];
-    for (const e of existing ?? []) if (!seen.has(String(e.service_id))) staleIds.push(String(e.service_id));
-
-    if (staleIds.length) {
-      await supabaseAdmin.from("products")
-        .update({ is_active: false, disabled_reason: `Provider ${data.code} removed this service` })
-        .eq("provider", data.code).in("provider_service_id", staleIds);
+    const seen = new Set(payload.map((r) => r.service_id));
+    const stale = (existing ?? []).map((r: any) => String(r.service_id)).filter((id: string) => !seen.has(id));
+    if (stale.length) {
+      await db
+        .from("products")
+        .update({ is_active: false, disabled_reason: `${data.code} removed this service upstream` })
+        .eq("provider", data.code)
+        .in("provider_service_id", stale);
+      await db.from("provider_services").delete().eq("provider", data.code).in("service_id", stale);
     }
 
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_id: context.userId, action: "provider_services_sync", entity_type: "provider", entity_id: data.code,
-      details: { upserted, upstream: services.length, stale: staleIds.length },
+    await db.from("providers").update({ services_synced_at: new Date().toISOString() }).eq("code", data.code);
+    await audit(context, "provider_services_sync", data.code, {
+      upstream: services.length,
+      upserted,
+      removed: stale.length,
     });
-
-    return { upserted, upstream: services.length, stale: staleIds.length };
+    return { upstream: services.length, upserted, removed: stale.length };
   });
 
-/** Admin: list provider_services for a specific provider (search + paginate). */
+/** Admin: browse imported services (search + paginate). */
 export const listProviderServicesFor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string; search?: string; limit?: number; offset?: number }) => d)
+  .inputValidator((input: { code: string; search?: string; limit?: number; offset?: number }) => input)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let q = supabaseAdmin.from("provider_services").select("*", { count: "exact" })
-      .eq("provider", data.code).order("platform").order("name");
+    const db = await admin();
+    let q = db
+      .from("provider_services")
+      .select("*", { count: "exact" })
+      .eq("provider", data.code)
+      .order("platform")
+      .order("name");
     if (data.search) q = q.ilike("name", `%${data.search}%`);
     q = q.range(data.offset ?? 0, (data.offset ?? 0) + (data.limit ?? 100) - 1);
     const { data: rows, count, error } = await q;
@@ -137,113 +382,139 @@ export const listProviderServicesFor = createServerFn({ method: "POST" })
     return { rows: rows ?? [], count: count ?? 0 };
   });
 
-/** Admin: import selected provider services as products with a default markup. */
-export const importProviderServicesAsProducts = createServerFn({ method: "POST" })
+/**
+ * Admin: publish or unpublish an imported service for customers.
+ * Publishing creates (or re-activates) the customer-facing product row.
+ */
+export const setProviderServicePublished = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string; serviceIds: string[]; markupPercent?: number; activate?: boolean }) => {
-    if (!Array.isArray(d.serviceIds) || d.serviceIds.length === 0) throw new Error("serviceIds required");
-    return d;
+  .inputValidator((input: { ids: string[]; publish: boolean }) => {
+    if (!Array.isArray(input?.ids) || input.ids.length === 0) throw new Error("Select at least one service.");
+    return input;
   })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: ps, error } = await supabaseAdmin.from("provider_services")
-      .select("*").eq("provider", data.code).in("service_id", data.serviceIds);
+    const db = await admin();
+    const { data: services, error } = await db.from("provider_services").select("*").in("id", data.ids);
     if (error) throw new Error(error.message);
-    if (!ps?.length) return { imported: 0 };
+    if (!services?.length) throw new Error("Services not found");
 
-    const rows = ps.map((s: any) => ({
-      provider: data.code,
-      provider_service_id: s.service_id,
-      platform: s.platform ?? "Other",
-      category: s.category,
-      display_name: s.name,
-      description: null,
-      is_active: data.activate ?? true,
-      sort_order: 0,
-      // Never freeze a price here: the price follows the provider's pricing rules (and the daily dollar rate).
-      price_override_per_1k: null,
-    }));
+    const { data: existing } = await db
+      .from("products")
+      .select("id, provider, provider_service_id")
+      .in(
+        "provider_service_id",
+        services.map((s: any) => String(s.service_id)),
+      );
+    const productKey = (provider: string, serviceId: string) => `${provider}::${serviceId}`;
+    const existingMap = new Map<string, string>(
+      (existing ?? []).map((p: any) => [productKey(p.provider, String(p.provider_service_id)), p.id]),
+    );
 
-    const { error: insErr } = await supabaseAdmin.from("products").insert(rows);
-    if (insErr) throw new Error(insErr.message);
+    let changed = 0;
+    for (const s of services) {
+      const key = productKey(s.provider, String(s.service_id));
+      const productId = existingMap.get(key);
+      if (data.publish) {
+        if (productId) {
+          await db.from("products").update({ is_active: true, disabled_reason: null }).eq("id", productId);
+        } else {
+          const { error: insertError } = await db.from("products").insert({
+            provider: s.provider,
+            provider_service_id: String(s.service_id),
+            platform: s.platform ?? "Other",
+            category: s.category,
+            display_name: s.name,
+            description: s.description,
+            is_active: true,
+            sort_order: 0,
+          });
+          if (insertError) throw new Error(insertError.message);
+        }
+      } else if (productId) {
+        await db.from("products").update({ is_active: false }).eq("id", productId);
+      }
+      await db.from("provider_services").update({ is_published: data.publish }).eq("id", s.id);
+      changed += 1;
+    }
 
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_id: context.userId, action: "products_import_from_provider", entity_type: "provider",
-      entity_id: data.code, details: { count: rows.length, markupPercent: data.markupPercent ?? null },
+    await audit(context, data.publish ? "provider_services_published" : "provider_services_unpublished", null, {
+      count: changed,
     });
-    return { imported: rows.length };
+    return { changed };
+  });
+
+/** Admin: publish selected imported services (kept for the import dialog). */
+export const importProviderServicesAsProducts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { code: string; serviceIds: string[]; activate?: boolean }) => {
+    if (!Array.isArray(input?.serviceIds) || input.serviceIds.length === 0) throw new Error("serviceIds required");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data: services, error } = await db
+      .from("provider_services")
+      .select("id")
+      .eq("provider", data.code)
+      .in("service_id", data.serviceIds);
+    if (error) throw new Error(error.message);
+    const ids = (services ?? []).map((s: any) => s.id);
+    if (ids.length === 0) return { changed: 0 };
+    const publish = data.activate ?? false;
+    // Reuse the publish path so product rows stay consistent.
+    const { data: rows } = await db.from("provider_services").select("*").in("id", ids);
+    for (const s of rows ?? []) {
+      const { data: product } = await db
+        .from("products")
+        .select("id")
+        .eq("provider", s.provider)
+        .eq("provider_service_id", String(s.service_id))
+        .maybeSingle();
+      if (product) {
+        await db.from("products").update({ is_active: publish }).eq("id", product.id);
+      } else if (publish) {
+        await db.from("products").insert({
+          provider: s.provider,
+          provider_service_id: String(s.service_id),
+          platform: s.platform ?? "Other",
+          category: s.category,
+          display_name: s.name,
+          description: s.description,
+          is_active: true,
+          sort_order: 0,
+        });
+      }
+      await db.from("provider_services").update({ is_published: publish }).eq("id", s.id);
+    }
+    await audit(context, "provider_services_import", data.code, { count: ids.length, published: publish });
+    return { changed: ids.length };
   });
 
 /** Admin: set/clear failover backup provider on a product. */
 export const setProductBackup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { productId: string; backup_provider: string | null; backup_provider_service_id: string | null }) => d)
+  .inputValidator((input: { productId: string; backup_provider: string | null; backup_provider_service_id: string | null }) => input)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await admin();
     if (data.backup_provider && data.backup_provider_service_id) {
-      const { data: ps } = await supabaseAdmin.from("provider_services")
-        .select("service_id").eq("provider", data.backup_provider)
-        .eq("service_id", data.backup_provider_service_id).maybeSingle();
+      const { data: ps } = await db
+        .from("provider_services")
+        .select("service_id")
+        .eq("provider", data.backup_provider)
+        .eq("service_id", data.backup_provider_service_id)
+        .maybeSingle();
       if (!ps) throw new Error("Backup service not found for that provider");
     }
-    const { error } = await supabaseAdmin.from("products").update({
-      backup_provider: data.backup_provider,
-      backup_provider_service_id: data.backup_provider_service_id,
-    }).eq("id", data.productId);
+    const { error } = await db
+      .from("products")
+      .update({
+        backup_provider: data.backup_provider,
+        backup_provider_service_id: data.backup_provider_service_id,
+      })
+      .eq("id", data.productId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
-
-/** Admin: bulk-import EVERY synced provider_service for a provider that has no product yet. */
-export const importAllProviderServices = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string; markupPercent?: number; activate?: boolean }) => d)
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: existing } = await supabaseAdmin
-      .from("products").select("provider_service_id").eq("provider", data.code);
-    const have = new Set((existing ?? []).map((r: any) => String(r.provider_service_id)));
-
-    const all: any[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data: page, error } = await supabaseAdmin
-        .from("provider_services").select("*").eq("provider", data.code).range(from, from + 999);
-      if (error) throw new Error(error.message);
-      if (!page?.length) break;
-      all.push(...page);
-      if (page.length < 1000) break;
-    }
-
-    const rows = all
-      .filter((s) => !have.has(String(s.service_id)))
-      .map((s) => ({
-        provider: data.code,
-        provider_service_id: String(s.service_id),
-        platform: s.platform ?? "Other",
-        category: s.category,
-        display_name: s.name,
-        description: null,
-        is_active: data.activate ?? true,
-        sort_order: 0,
-        // Never freeze a price here: the price follows the provider's pricing rules (and the daily dollar rate).
-        price_override_per_1k: null,
-      }));
-
-    let imported = 0;
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
-      const { error } = await supabaseAdmin.from("products").insert(chunk as any);
-      if (error) throw new Error(error.message);
-      imported += chunk.length;
-    }
-
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_id: context.userId, action: "products_import_all_from_provider", entity_type: "provider",
-      entity_id: data.code, details: { imported, available: all.length, skipped_existing: all.length - rows.length },
-    });
-    return { imported, available: all.length, skippedExisting: all.length - rows.length };
   });
