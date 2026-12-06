@@ -47,12 +47,18 @@ function SettingsPage() {
           <label className="block text-xs text-slate-400 mb-1">Large-order flag threshold (₦)</label>
           <input value={large} onChange={(e) => setLarge(e.target.value)} type="number" className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-sm" />
         </div>
-        <button disabled={mut.isPending} onClick={() => mut.mutate()} className="px-4 py-2 bg-slate-100 text-slate-900 rounded text-sm font-medium disabled:opacity-50">Save</button>
+        <button disabled={mut.isPending} onClick={() => mut.mutate()} className="px-4 py-2 bg-primary text-primary-foreground rounded text-sm font-medium hover:bg-primary-hover disabled:opacity-50">Save</button>
       </div>
 
       <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
-        <div className="text-sm font-medium mb-3">Provider API</div>
-        <div className="text-sm text-slate-400">TheKclaut API key: <span className="text-emerald-400">configured</span> (stored as backend secret; never displayed).</div>
+        <div className="text-sm font-medium mb-1">SMM providers</div>
+        <p className="text-sm text-slate-400">
+          Provider names, API URLs and API keys are managed on the Providers page. Keys are stored server-side and are
+          never shown in this dashboard.
+        </p>
+        <a href="/control-panel/providers" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
+          Open provider management →
+        </a>
       </div>
     </div>
   );
