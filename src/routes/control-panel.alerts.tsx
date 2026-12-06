@@ -30,7 +30,7 @@ function AlertsPage() {
 
       {data.lowBalance && (
         <Section title="Low provider balance" tone="amber">
-          <div className="text-sm">TheKclaut balance: {money(Number(data.balance?.balance_ngn ?? 0))} (below {money(Number(data.settings?.low_balance_threshold_ngn ?? 0))})</div>
+          <div className="text-sm">Provider balance: {money(Number(data.balance?.balance_ngn ?? 0))} (below {money(Number(data.settings?.low_balance_threshold_ngn ?? 0))})</div>
         </Section>
       )}
 
