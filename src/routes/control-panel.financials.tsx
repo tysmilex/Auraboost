@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getFinancials } from "@/lib/admin/admin.functions";
+import { approveFunding, rejectFunding } from "@/lib/funding.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
-import { Loader2, Download } from "lucide-react";
+import { toast } from "sonner";
+import { Loader2, Download, Check, X, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/control-panel/financials")({
   head: () => ({ meta: [{ title: "Financials — Admin" }, { name: "robots", content: "noindex" }] }),
@@ -48,12 +51,14 @@ function FinancialsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <Kpi label="Revenue" value={money(data.revenue)} />
         <Kpi label="Cost" value={money(data.cost)} tone="amber" />
         <Kpi label="Profit" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
         <Kpi label="Margin" value={`${data.margin.toFixed(1)}%`} />
       </div>
+
+      <PendingDeposits />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
@@ -132,12 +137,100 @@ function FinancialsPage() {
   );
 }
 
+function PendingDeposits() {
+  const qc = useQueryClient();
+  const approve = useServerFn(approveFunding);
+  const reject = useServerFn(rejectFunding);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["admin-pending-funding"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("funding_requests")
+        .select("id, amount, method, reference, notes, created_at, status, user_id")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+  });
+
+  async function run(id: string, action: "approve" | "reject") {
+    setBusy(id);
+    try {
+      if (action === "approve") await approve({ data: { fundingId: id } });
+      else await reject({ data: { fundingId: id, reason: "Rejected by admin" } });
+      toast.success(action === "approve" ? "Deposit approved" : "Deposit rejected");
+      await refetch();
+      qc.invalidateQueries();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update the deposit");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const rows = data ?? [];
+
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-slate-800">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Wallet className="h-4 w-4 text-slate-400" /> Pending deposits ({rows.length})
+        </div>
+        <span className="text-xs text-slate-500">Approve only after the payment is confirmed.</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-950/50 text-xs uppercase text-slate-500">
+            <tr>{["Requested", "Amount", "Method", "Reference", "Customer", ""].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {isLoading && <tr><td colSpan={6} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
+            {!isLoading && rows.length === 0 && (
+              <tr><td colSpan={6} className="p-6 text-center text-slate-500">No deposits waiting for approval.</td></tr>
+            )}
+            {rows.map((r: any) => (
+              <tr key={r.id} className="border-t border-slate-800">
+                <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
+                <td className="px-3 py-2 font-medium">{money(r.amount)}</td>
+                <td className="px-3 py-2 capitalize text-slate-300">{String(r.method).replace("_", " ")}</td>
+                <td className="px-3 py-2 font-mono text-xs text-slate-400">{r.reference ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs text-slate-500">{String(r.user_id).slice(0, 8)}</td>
+                <td className="px-3 py-2">
+                  <div className="flex gap-1">
+                    <button
+                      disabled={busy === r.id}
+                      onClick={() => run(r.id, "approve")}
+                      className="inline-flex items-center gap-1 rounded border border-emerald-800 bg-emerald-950/50 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-900/50 disabled:opacity-40"
+                    >
+                      {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Approve
+                    </button>
+                    <button
+                      disabled={busy === r.id}
+                      onClick={() => run(r.id, "reject")}
+                      className="inline-flex items-center gap-1 rounded border border-red-800 bg-red-950/50 px-2 py-1 text-xs text-red-300 hover:bg-red-900/50 disabled:opacity-40"
+                    >
+                      <X className="h-3 w-3" /> Reject
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function Kpi({ label, value, tone, sub }: { label: string; value: string; tone?: "amber" | "green" | "red"; sub?: string }) {
   const color = tone === "amber" ? "text-amber-400" : tone === "green" ? "text-emerald-400" : tone === "red" ? "text-red-400" : "text-slate-100";
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
+    <div className="bg-slate-900 border border-slate-800 rounded-lg p-4 sm:p-5">
       <div className="text-xs uppercase text-slate-500">{label}</div>
-      <div className={`text-2xl font-semibold mt-2 ${color}`}>{value}</div>
+      <div className={`text-xl sm:text-2xl font-semibold mt-2 ${color}`}>{value}</div>
       {sub && <div className="text-xs text-slate-500 mt-1">{sub}</div>}
     </div>
   );
