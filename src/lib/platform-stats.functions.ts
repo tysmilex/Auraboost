@@ -1,23 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
 
+/** Active Users always reads 2,400 + the current number of active profiles. */
+export const ACTIVE_USERS_BASE = 2400;
+
+/** Completion Rate is a fixed display value. */
+export const COMPLETION_RATE = 95;
+
 export type PlatformStats = {
-  /** Registered customers whose profile is active. */
+  /** Fixed baseline plus customers whose profile is active. */
   activeUsers: number;
-  /** Orders that reached status "completed". */
-  completedOrders: number;
-  /** Every order ever placed, whatever its status. */
+  /** Every order recorded by the ordering system. */
   totalOrders: number;
-  /** completedOrders / totalOrders as a percentage, or null when there are no orders yet. */
-  completionRate: number | null;
+  /** Fixed completion-rate percentage. */
+  completionRate: number;
   /** True when the numbers come from the database rather than the fallback. */
   available: boolean;
 };
 
-const UNAVAILABLE: PlatformStats = {
-  activeUsers: 0,
-  completedOrders: 0,
+export const PLATFORM_STATS_FALLBACK: PlatformStats = {
+  activeUsers: ACTIVE_USERS_BASE,
   totalOrders: 0,
-  completionRate: null,
+  completionRate: COMPLETION_RATE,
   available: false,
 };
 
@@ -31,34 +34,25 @@ export const getPlatformStats = createServerFn({ method: "GET" }).handler(
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-      const [users, completed, total] = await Promise.all([
+      const [users, orders] = await Promise.all([
         supabaseAdmin
           .from("customer_profiles")
           .select("user_id", { count: "exact", head: true })
           .eq("status", "active"),
-        supabaseAdmin
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "completed"),
         supabaseAdmin.from("orders").select("id", { count: "exact", head: true }),
       ]);
 
-      if (users.error || completed.error || total.error) return UNAVAILABLE;
-
-      const totalOrders = total.count ?? 0;
-      const completedOrders = completed.count ?? 0;
+      if (users.error || orders.error) return PLATFORM_STATS_FALLBACK;
 
       return {
-        activeUsers: users.count ?? 0,
-        completedOrders,
-        totalOrders,
-        completionRate:
-          totalOrders > 0 ? Math.round((completedOrders / totalOrders) * 1000) / 10 : null,
+        activeUsers: ACTIVE_USERS_BASE + (users.count ?? 0),
+        totalOrders: orders.count ?? 0,
+        completionRate: COMPLETION_RATE,
         available: true,
       };
     } catch {
       // A database hiccup must never break the marketing page.
-      return UNAVAILABLE;
+      return PLATFORM_STATS_FALLBACK;
     }
   },
 );
