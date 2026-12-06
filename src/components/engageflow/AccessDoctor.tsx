@@ -112,7 +112,7 @@ export function AccessDoctor() {
             </span>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            This guidance is generated automatically and is general, not account-specific. Engageflow support will never ask for your password or a one-time code.
+            This guidance is generated automatically and is general, not account-specific. AuraBoost support will never ask for your password or a one-time code.
           </p>
         </div>
       )}
