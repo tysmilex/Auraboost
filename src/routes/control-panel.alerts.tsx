@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAlerts, reconcileWebhook } from "@/lib/admin/admin.functions";
+import { listProviders } from "@/lib/providers/providers.functions";
 import { Loader2, AlertTriangle, Bell } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,7 +16,9 @@ const money = (n: any) => `₦${Number(n || 0).toLocaleString(undefined, { minim
 function AlertsPage() {
   const fn = useServerFn(getAlerts);
   const rec = useServerFn(reconcileWebhook);
+  const list = useServerFn(listProviders);
   const { data, isLoading, refetch } = useQuery({ queryKey: ["admin-alerts"], queryFn: () => fn({}) });
+  const providers = useQuery({ queryKey: ["providers-alerts"], queryFn: () => list({}) });
   const mut = useMutation({
     mutationFn: (id: string) => rec({ data: { id } }),
     onSuccess: () => { toast.success("Reconciled"); refetch(); },
@@ -24,13 +27,33 @@ function AlertsPage() {
 
   if (isLoading || !data) return <div className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
 
+  const providerRows = (providers.data ?? []) as any[];
+  const lowProviders = providerRows.filter(
+    (p) => p.is_active && p.balance != null && p.low_balance_threshold != null && Number(p.balance) < Number(p.low_balance_threshold),
+  );
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold flex items-center gap-2"><Bell className="h-6 w-6" /> Alerts</h1>
 
-      {data.lowBalance && (
+      {lowProviders.length > 0 ? (
         <Section title="Low provider balance" tone="amber">
-          <div className="text-sm">Provider balance: {money(Number(data.balance?.balance_ngn ?? 0))} (below {money(Number(data.settings?.low_balance_threshold_ngn ?? 0))})</div>
+          <div className="space-y-1 text-sm">
+            {lowProviders.map((p) => (
+              <div key={p.id} className="py-1 border-b border-amber-900/40">
+                <span className="font-medium">{p.name}</span>: {Number(p.balance)} {p.balance_currency ?? ""} (below{" "}
+                {Number(p.low_balance_threshold)} {p.balance_currency ?? ""})
+              </div>
+            ))}
+          </div>
+        </Section>
+      ) : (
+        <Section title="Provider balance" tone="neutral">
+          <div className="text-sm text-slate-500">
+            {providerRows.length === 0
+              ? "No provider connected — nothing to monitor yet."
+              : "Every connected provider is above its low-balance threshold."}
+          </div>
         </Section>
       )}
 
