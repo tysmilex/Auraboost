@@ -10,7 +10,7 @@ import { BrandIcon } from "@/components/BrandIcon";
 
 
 export const Route = createFileRoute("/_authenticated/services")({
-  head: () => ({ meta: [{ title: "New Order — Engageflow" }] }),
+  head: () => ({ meta: [{ title: "New Order — AuraBoost" }] }),
   component: NewOrderPage,
 });
 
