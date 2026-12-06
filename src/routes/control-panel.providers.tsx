@@ -1,192 +1,631 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { listProviders, updateProvider, refreshProviderBalance, syncProviderServices, listProviderServicesFor, importProviderServicesAsProducts, importAllProviderServices } from "@/lib/providers/providers.functions";
-import { Loader2, RefreshCw, Download, Search, AlertTriangle, CheckCircle2 } from "lucide-react";
+import {
+  listProviders,
+  createProvider,
+  testProviderConnection,
+  updateProvider,
+  updateProviderKey,
+  deleteProvider,
+  refreshProviderBalance,
+  syncProviderServices,
+  listProviderServicesFor,
+  setProviderServicePublished,
+} from "@/lib/providers/providers.functions";
+import {
+  Loader2,
+  Plus,
+  RefreshCw,
+  Plug,
+  CheckCircle2,
+  AlertCircle,
+  CircleDashed,
+  Download,
+  Trash2,
+  X,
+  Search,
+  KeyRound,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/control-panel/providers")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Providers · Control Panel" }] }),
+  head: () => ({ meta: [{ title: "Providers — AuraBoost Admin" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: ProvidersPage,
 });
+
+const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(" ");
+const money = (value: any, currency?: string | null) =>
+  `${Number(value ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${
+    currency ? ` ${currency}` : ""
+  }`;
+
+const inputClass =
+  "w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 function ProvidersPage() {
   const list = useServerFn(listProviders);
   const { data, isLoading, refetch } = useQuery({ queryKey: ["providers"], queryFn: () => list({}) });
-  const [browse, setBrowse] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [browse, setBrowse] = useState<{ code: string; name: string } | null>(null);
+  const [keyFor, setKeyFor] = useState<any | null>(null);
+  const providers = data ?? [];
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Providers</h1>
-          <p className="text-sm text-slate-500">Upstream SMM panels — API keys are set as environment secrets.</p>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Providers</h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Upstream SMM panels that deliver your orders. API keys are stored server-side and are never displayed again.
+          </p>
         </div>
-        <button onClick={() => refetch()} className="px-3 py-1.5 text-sm border border-slate-700 rounded hover:bg-slate-800">Refresh</button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refetch()}
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800"
+          >
+            <RefreshCw className="h-4 w-4" /> Refresh
+          </button>
+          <button
+            onClick={() => setAdding(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+          >
+            <Plus className="h-4 w-4" /> Add provider
+          </button>
+        </div>
       </header>
 
-      {isLoading ? <div className="text-slate-500 flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> : (
-        <div className="grid gap-4">
-          {(data ?? []).map((p: any) => (
-            <ProviderCard key={p.id} p={p} onBrowse={() => setBrowse(p.code)} onChanged={refetch} />
+      {isLoading ? (
+        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 p-6 text-sm text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading providers…
+        </div>
+      ) : providers.length === 0 ? (
+        <EmptyProviders onAdd={() => setAdding(true)} />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {providers.map((p: any) => (
+            <ProviderCard
+              key={p.id}
+              provider={p}
+              onBrowse={() => setBrowse({ code: p.code, name: p.name })}
+              onRotateKey={() => setKeyFor(p)}
+              onChanged={() => refetch()}
+            />
           ))}
         </div>
       )}
 
-      {browse && <BrowseServicesModal code={browse} onClose={() => { setBrowse(null); refetch(); }} />}
+      {adding && <AddProviderDialog onClose={() => setAdding(false)} onCreated={() => refetch()} />}
+      {browse && <ImportDialog code={browse.code} name={browse.name} onClose={() => { setBrowse(null); refetch(); }} />}
+      {keyFor && <RotateKeyDialog provider={keyFor} onClose={() => setKeyFor(null)} onDone={() => refetch()} />}
     </div>
   );
 }
 
-function ProviderCard({ p, onBrowse, onChanged }: { p: any; onBrowse: () => void; onChanged: () => void }) {
-  const upd = useServerFn(updateProvider);
-  const refresh = useServerFn(refreshProviderBalance);
+function EmptyProviders({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="rounded-lg border border-dashed border-slate-700 bg-slate-900 px-6 py-12 text-center">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/15 text-primary">
+        <Plug className="h-6 w-6" />
+      </div>
+      <h2 className="mt-4 text-base font-semibold text-slate-100">No providers connected</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
+        AuraBoost has no supplier yet, so no services are available to customers. Add the API URL and API key from your
+        SMM panel to import its services.
+      </p>
+      <button
+        onClick={onAdd}
+        className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+      >
+        <Plus className="h-4 w-4" /> Add your first provider
+      </button>
+      <p className="mt-4 text-xs text-slate-500">
+        The key is sent to the provider once to verify it, then stored server-side. It is never returned to the browser.
+      </p>
+    </div>
+  );
+}
+
+function StatusPill({ provider }: { provider: any }) {
+  if (!provider.has_api_key) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-800 bg-amber-950 px-2 py-0.5 text-xs font-medium text-amber-300">
+        <AlertCircle className="h-3 w-3" /> No key
+      </span>
+    );
+  }
+  if (provider.last_test_ok === true) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-800 bg-emerald-950 px-2 py-0.5 text-xs font-medium text-emerald-300">
+        <CheckCircle2 className="h-3 w-3" /> Connected
+      </span>
+    );
+  }
+  if (provider.last_test_ok === false) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-red-800 bg-red-950 px-2 py-0.5 text-xs font-medium text-red-300">
+        <AlertCircle className="h-3 w-3" /> Failed
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
+      <CircleDashed className="h-3 w-3" /> Not tested
+    </span>
+  );
+}
+
+function ProviderCard({
+  provider,
+  onBrowse,
+  onRotateKey,
+  onChanged,
+}: {
+  provider: any;
+  onBrowse: () => void;
+  onRotateKey: () => void;
+  onChanged: () => void;
+}) {
+  const test = useServerFn(testProviderConnection);
+  const balanceFn = useServerFn(refreshProviderBalance);
   const sync = useServerFn(syncProviderServices);
-  const importAll = useServerFn(importAllProviderServices);
+  const update = useServerFn(updateProvider);
+  const remove = useServerFn(deleteProvider);
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string>("");
-  const [threshold, setThreshold] = useState<string>(String(p.low_balance_threshold ?? ""));
 
-  async function run(name: string, fn: () => Promise<any>) {
-    setBusy(name); setMsg("");
-    try { const r = await fn(); setMsg(typeof r === "object" ? JSON.stringify(r) : String(r)); }
-    catch (e: any) { setMsg(`Error: ${e.message}`); }
-    finally { setBusy(null); qc.invalidateQueries({ queryKey: ["providers"] }); onChanged(); }
+  async function run(name: string, fn: () => Promise<any>, success?: string) {
+    setBusy(name);
+    try {
+      const result = await fn();
+      if (success) toast.success(success);
+      if (name === "test" && result) {
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.message);
+      }
+      if (name === "sync" && result) {
+        toast.success(`${result.upserted} services imported. Review them before publishing.`);
+        setTimeout(onBrowse, 300);
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Something went wrong");
+    } finally {
+      setBusy(null);
+      qc.invalidateQueries({ queryKey: ["providers"] });
+      onChanged();
+    }
   }
 
-  const low = p.balance != null && p.low_balance_threshold != null && Number(p.balance) < Number(p.low_balance_threshold);
+  const low =
+    provider.balance != null &&
+    provider.low_balance_threshold != null &&
+    Number(provider.balance) < Number(provider.low_balance_threshold);
 
   return (
-    <div className="border border-slate-800 bg-slate-900 rounded-lg p-5">
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold">{p.name}</h2>
-            <code className="text-xs text-slate-500">{p.code}</code>
-            {p.api_key_present ? (
-              <span className="text-xs text-emerald-400 flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> {p.api_key_env} set</span>
-            ) : (
-              <span className="text-xs text-red-400 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> {p.api_key_env} missing</span>
+    <section className="min-w-0 rounded-lg border border-slate-800 bg-slate-900 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="truncate text-base font-semibold text-slate-100">{provider.name}</h2>
+            <StatusPill provider={provider} />
+            {!provider.is_active && (
+              <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-300">Disabled</span>
             )}
           </div>
-          <div className="text-xs text-slate-500 mt-1">{p.api_url}</div>
+          <p className="mt-1 break-all text-xs text-slate-500">{provider.api_url}</p>
+          {provider.notes && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{provider.notes}</p>}
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={p.is_active} onChange={(e) => run("toggle", () => upd({ data: { id: p.id, patch: { is_active: e.target.checked } } }))} />
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-300">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[#ff6a00]"
+            checked={provider.is_active}
+            onChange={(e) =>
+              run("active", () => update({ data: { id: provider.id, patch: { is_active: e.target.checked } } }))
+            }
+          />
           Active
         </label>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-        <div><div className="text-xs text-slate-500">Balance</div><div className="font-mono">{p.balance != null ? `${p.balance} ${p.balance_currency ?? ""}` : "—"}</div></div>
-        <div><div className="text-xs text-slate-500">Updated</div><div>{p.balance_updated_at ? new Date(p.balance_updated_at).toLocaleString() : "—"}</div></div>
-        <div><div className="text-xs text-slate-500">Services synced</div><div>{p.service_count}</div></div>
-        <div><div className="text-xs text-slate-500">Products mapped</div><div>{p.product_count}</div></div>
-      </div>
-
-      {low && <div className="mt-3 text-xs text-amber-400 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Balance below threshold — top up.</div>}
-      {p.last_error && <div className="mt-2 text-xs text-red-400">Last error: {p.last_error}</div>}
-
-      <div className="flex flex-wrap items-center gap-2 mt-4">
-        <button disabled={!!busy || !p.api_key_present} onClick={() => run("bal", () => refresh({ data: { code: p.code } }))}
-          className="px-3 py-1.5 text-sm border border-slate-700 rounded hover:bg-slate-800 disabled:opacity-40 flex items-center gap-1">
-          {busy === "bal" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Refresh balance
-        </button>
-        <button disabled={!!busy || !p.api_key_present} onClick={() => run("sync", () => sync({ data: { code: p.code } }))}
-          className="px-3 py-1.5 text-sm border border-slate-700 rounded hover:bg-slate-800 disabled:opacity-40 flex items-center gap-1">
-          {busy === "sync" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Sync services
-        </button>
-        <button disabled={!!busy} onClick={() => run("importall", () => importAll({ data: { code: p.code, activate: true } }))}
-          className="px-3 py-1.5 text-sm border border-emerald-700 text-emerald-300 rounded hover:bg-slate-800 disabled:opacity-40 flex items-center gap-1">
-          {busy === "importall" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Import all as products
-        </button>
-        <button disabled={!p.api_key_present} onClick={onBrowse}
-          className="px-3 py-1.5 text-sm border border-slate-700 rounded hover:bg-slate-800 disabled:opacity-40">
-          Browse / import services
-        </button>
-        <div className="flex items-center gap-1 ml-auto">
-          <label className="text-xs text-slate-500">Low-balance alert &lt;</label>
-          <input value={threshold} onChange={(e) => setThreshold(e.target.value)}
-            onBlur={() => run("thr", () => upd({ data: { id: p.id, patch: { low_balance_threshold: Number(threshold) || 0 } } }))}
-            className="w-20 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-sm" />
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-slate-500">Balance</dt>
+          <dd className={cx("mt-0.5 font-semibold tabular-nums", low ? "text-amber-300" : "text-slate-100")}>
+            {provider.balance != null ? money(provider.balance, provider.balance_currency) : "—"}
+          </dd>
         </div>
-      </div>
+        <div>
+          <dt className="text-xs text-slate-500">Services</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{provider.service_count}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Live products</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{provider.product_count}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Last test</dt>
+          <dd className="mt-0.5 text-slate-300">
+            {provider.last_tested_at ? new Date(provider.last_tested_at).toLocaleDateString() : "Never"}
+          </dd>
+        </div>
+      </dl>
 
-      {msg && <div className="mt-3 text-xs text-slate-400 font-mono break-all">{msg}</div>}
+      {(provider.last_test_message || provider.last_error) && (
+        <p
+          className={cx(
+            "mt-3 rounded-md border px-3 py-2 text-xs",
+            provider.last_test_ok === false || provider.last_error
+              ? "border-red-800/60 bg-red-950/40 text-red-300"
+              : "border-slate-800 bg-slate-950/60 text-slate-400",
+          )}
+        >
+          {provider.last_test_message || provider.last_error}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {[
+          { key: "test", label: "Test connection", icon: Plug, fn: () => test({ data: { id: provider.id } }) },
+          { key: "bal", label: "Refresh balance", icon: RefreshCw, fn: () => balanceFn({ data: { code: provider.code } }) },
+          { key: "sync", label: "Import services", icon: Download, fn: () => sync({ data: { code: provider.code } }) },
+        ].map(({ key, label, icon: Icon, fn }) => (
+          <button
+            key={key}
+            disabled={!!busy || !provider.has_api_key}
+            onClick={() => run(key, fn)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
+            {label}
+          </button>
+        ))}
+        <button
+          disabled={!provider.has_api_key}
+          onClick={onBrowse}
+          className="inline-flex h-9 items-center rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+        >
+          Review services
+        </button>
+        <button
+          onClick={onRotateKey}
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800"
+        >
+          <KeyRound className="h-3.5 w-3.5" /> Replace key
+        </button>
+        <button
+          onClick={() => {
+            if (!confirm(`Remove ${provider.name}? Its imported, unpublished services will be deleted.`)) return;
+            run("delete", () => remove({ data: { id: provider.id } }), "Provider removed");
+          }}
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md border border-red-900 bg-slate-900 px-3 text-sm font-medium text-red-400 hover:bg-red-950/40"
+        >
+          {busy === "delete" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          Remove
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-medium text-slate-200">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+function Modal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  wide,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        className={cx(
+          "flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-900 shadow-xl sm:rounded-lg",
+          wide ? "sm:max-w-4xl" : "sm:max-w-lg",
+        )}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </div>
     </div>
   );
 }
 
-function BrowseServicesModal({ code, onClose }: { code: string; onClose: () => void }) {
-  const list = useServerFn(listProviderServicesFor);
-  const importFn = useServerFn(importProviderServicesAsProducts);
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
-    queryKey: ["provider-services", code, search],
-    queryFn: () => list({ data: { code, search: search || undefined, limit: 200 } }),
-  });
-  const mut = useMutation({
-    mutationFn: () => importFn({ data: { code, serviceIds: Array.from(selected), activate: true } }),
-    onSuccess: () => { qc.invalidateQueries(); onClose(); },
-  });
+function AddProviderDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const create = useServerFn(createProvider);
+  const [name, setName] = useState("");
+  const [apiUrl, setApiUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  function toggle(id: string) {
-    const s = new Set(selected);
-    if (s.has(id)) s.delete(id); else s.add(id);
-    setSelected(s);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const result = await create({ data: { name, apiUrl, apiKey, notes } });
+      toast.success(result?.probe?.message ?? "Provider connected");
+      onCreated();
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Could not add the provider");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={onClose}>
-      <div className="bg-slate-900 border border-slate-800 rounded-lg w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="font-semibold">Import services from {code}</h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-200">✕</button>
-        </div>
-        <div className="p-4 border-b border-slate-800 flex items-center gap-3">
-          <div className="flex-1 relative">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search services…"
-              className="w-full bg-slate-950 border border-slate-800 rounded pl-8 pr-3 py-2 text-sm" />
-          </div>
-          <div className="text-xs text-slate-500 max-w-[16rem]">
-            Prices follow this provider's pricing rules automatically (including the daily dollar rate). Change them under Catalog → Markup.
-          </div>
-          <button disabled={selected.size === 0 || mut.isPending} onClick={() => mut.mutate()}
-            className="px-3 py-1.5 text-sm bg-emerald-600 rounded hover:bg-emerald-500 disabled:opacity-40 flex items-center gap-1">
-            {mut.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Import {selected.size} selected
+    <Modal title="Add provider" subtitle="AuraBoost tests the connection before saving anything." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4 px-5 py-5">
+        <Field label="Provider name">
+          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My SMM Panel" required />
+        </Field>
+        <Field label="API URL" hint="The panel's v2 API endpoint, for example https://panel.com/api/v2.">
+          <input
+            className={inputClass}
+            value={apiUrl}
+            onChange={(e) => setApiUrl(e.target.value)}
+            placeholder="https://panel.example.com/api/v2"
+            inputMode="url"
+            required
+          />
+        </Field>
+        <Field label="API key" hint="Sent once to verify the connection. Stored server-side and never displayed again.">
+          <input
+            className={inputClass}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="Paste the key from the provider"
+            autoComplete="off"
+            spellCheck={false}
+            required
+          />
+        </Field>
+        <Field label="Internal note (optional)">
+          <textarea
+            className={cx(inputClass, "min-h-20 resize-y")}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={500}
+            placeholder="What this provider is used for, pricing notes, account owner…"
+          />
+        </Field>
+        {error && (
+          <p role="alert" className="rounded-md border border-red-800/60 bg-red-950/40 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className="h-10 rounded-md border border-slate-700 px-4 text-sm font-medium text-slate-300 hover:bg-slate-800">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Test &amp; save
           </button>
         </div>
-        <div className="overflow-auto flex-1">
-          {isLoading ? <div className="p-6 text-slate-500 flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> :
-            <table className="w-full text-sm">
-              <thead className="bg-slate-950 sticky top-0">
-                <tr className="text-left text-xs text-slate-500">
-                  <th className="p-2 w-8"></th><th className="p-2">Code</th><th className="p-2">Name</th><th className="p-2">Platform</th>
-                  <th className="p-2 text-right">Cost/1k</th><th className="p-2 text-right">Min</th><th className="p-2 text-right">Max</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.rows ?? []).map((r: any) => (
-                  <tr key={r.id} className="border-t border-slate-800 hover:bg-slate-800/40">
-                    <td className="p-2"><input type="checkbox" checked={selected.has(r.service_id)} onChange={() => toggle(r.service_id)} /></td>
-                    <td className="p-2 font-mono text-xs">{r.service_id}</td>
-                    <td className="p-2">{r.name}</td>
-                    <td className="p-2 text-slate-400">{r.platform}</td>
-                    <td className="p-2 text-right font-mono">{r.cost_per_1k}</td>
-                    <td className="p-2 text-right">{r.min_order}</td>
-                    <td className="p-2 text-right">{r.max_order}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          }
+      </form>
+    </Modal>
+  );
+}
+
+function RotateKeyDialog({ provider, onClose, onDone }: { provider: any; onClose: () => void; onDone: () => void }) {
+  const update = useServerFn(updateProviderKey);
+  const [apiKey, setApiKey] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const probe = await update({ data: { id: provider.id, apiKey } });
+      toast.success(probe?.message ?? "Key updated");
+      onDone();
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Could not update the key");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={`Replace API key — ${provider.name}`} subtitle="The new key is tested before it replaces the old one." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4 px-5 py-5">
+        <Field label="New API key">
+          <input className={inputClass} value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" spellCheck={false} required />
+        </Field>
+        {error && (
+          <p role="alert" className="rounded-md border border-red-800/60 bg-red-950/40 px-3 py-2 text-sm text-red-300">{error}</p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className="h-10 rounded-md border border-slate-700 px-4 text-sm font-medium text-slate-300 hover:bg-slate-800">Cancel</button>
+          <button type="submit" disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Test &amp; replace
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ImportDialog({ code, name, onClose }: { code: string; name: string; onClose: () => void }) {
+  const list = useServerFn(listProviderServicesFor);
+  const publish = useServerFn(setProviderServicePublished);
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<"publish" | "unpublish" | null>(null);
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["provider-services", code, search],
+    queryFn: () => list({ data: { code, search: search || undefined, limit: 300 } }),
+  });
+
+  function toggle(id: string) {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  }
+
+  async function apply(publishValue: boolean) {
+    setBusy(publishValue ? "publish" : "unpublish");
+    try {
+      const result = await publish({ data: { ids: Array.from(selected), publish: publishValue } });
+      toast.success(`${result.changed} service(s) ${publishValue ? "published" : "unpublished"}.`);
+      setSelected(new Set());
+      await refetch();
+      qc.invalidateQueries();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update services");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const rows = data?.rows ?? [];
+
+  return (
+    <Modal
+      title={`Services from ${name}`}
+      subtitle="Imported services stay hidden from customers until you publish them."
+      onClose={onClose}
+      wide
+    >
+      <div className="sticky top-0 z-10 space-y-3 border-b border-slate-800 bg-slate-900 px-5 py-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={`Search ${data?.count ?? 0} imported services…`}
+            className={cx(inputClass, "pl-9")}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">{selected.size} selected</span>
+          <button
+            disabled={selected.size === 0}
+            onClick={() => setSelected(new Set(rows.map((r: any) => r.id)))}
+            className="text-xs font-medium text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline disabled:opacity-40"
+          >
+            Select all on this page
+          </button>
+          <div className="ml-auto flex gap-2">
+            <button
+              disabled={selected.size === 0 || !!busy}
+              onClick={() => apply(false)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-700 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              {busy === "unpublish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Unpublish
+            </button>
+            <button
+              disabled={selected.size === 0 || !!busy}
+              onClick={() => apply(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-40"
+            >
+              {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Publish {selected.size || ""}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {isLoading ? (
+        <div className="flex items-center gap-2 px-5 py-8 text-sm text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading services…
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="px-5 py-10 text-center text-sm text-slate-400">
+          No services imported yet. Use <span className="font-medium text-slate-200">Import services</span> on the provider card first.
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="bg-slate-950/60 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="w-10 px-3 py-2"></th>
+                <th className="px-3 py-2">ID</th>
+                <th className="px-3 py-2">Service</th>
+                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2 text-right">Rate / 1k</th>
+                <th className="px-3 py-2 text-right">Min</th>
+                <th className="px-3 py-2 text-right">Max</th>
+                <th className="px-3 py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r: any) => (
+                <tr key={r.id} className="border-t border-slate-800 hover:bg-slate-800/40">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#ff6a00]"
+                      checked={selected.has(r.id)}
+                      onChange={() => toggle(r.id)}
+                      aria-label={`Select ${r.name}`}
+                    />
+                  </td>
+                  <td className="px-3 py-2 font-mono text-xs text-slate-500">{r.service_id}</td>
+                  <td className="max-w-[260px] px-3 py-2">
+                    <div className="truncate font-medium text-slate-200" title={r.name}>{r.name}</div>
+                    <div className="truncate text-xs text-slate-500">{r.platform}</div>
+                  </td>
+                  <td className="max-w-[180px] truncate px-3 py-2 text-xs text-slate-500" title={r.category ?? ""}>{r.category ?? "—"}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-300">{Number(r.cost_per_1k).toFixed(2)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-400">{r.min_order}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-400">{r.max_order}</td>
+                  <td className="px-3 py-2">
+                    {r.is_published ? (
+                      <span className="rounded-full border border-emerald-800 bg-emerald-950 px-2 py-0.5 text-xs font-medium text-emerald-300">Live</span>
+                    ) : (
+                      <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-300">Hidden</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
   );
 }
