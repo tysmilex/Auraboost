@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { deriveUsername } from "@/lib/username";
 import { BrandMark } from "@/components/site/Brand";
+import { CurrencySelect } from "@/components/CurrencySelect";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -184,7 +185,7 @@ function AuthenticatedShell() {
 
       {/* Main */}
       <div className="flex-1 lg:ml-60 min-w-0 flex flex-col">
-        {/* Top bar — icon-only wallet action on phones so nothing wraps */}
+        {/* Top bar: icon-only wallet action on phones so nothing wraps */}
         <header className="sticky top-0 z-20 h-14 sm:h-16 bg-white dark:bg-card border-b border-border flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
@@ -197,6 +198,7 @@ function AuthenticatedShell() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3">
+            <CurrencySelect className="hidden sm:inline-flex h-10" />
             <div className="hidden sm:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
               <Wallet className="h-4 w-4 text-primary" />
               <span className="text-sm font-semibold whitespace-nowrap">
