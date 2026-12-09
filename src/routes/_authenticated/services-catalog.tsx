@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listProducts } from "@/lib/catalog/catalog.functions";
 import { Loader2, Search } from "lucide-react";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 export const Route = createFileRoute("/_authenticated/services-catalog")({
   head: () => ({ meta: [{ title: "Services | AuraBoost" }] }),
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/_authenticated/services-catalog")({
 });
 
 function ServicesCatalog() {
+  const { format } = useCurrency();
   const listFn = useServerFn(listProducts);
   const { data, isLoading } = useQuery({
     queryKey: ["products"],
@@ -66,9 +68,9 @@ function ServicesCatalog() {
                   <tr key={p.id} className="hover:bg-muted/30">
                     <td className="px-3 py-2.5 sm:px-4 sm:py-3">{p.platform}</td>
                     <td className="px-3 py-2.5 sm:px-4 sm:py-3">{p.display_name}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold sm:px-4 sm:py-3">₦{Number(p.selling_per_1k ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.min_order?.toLocaleString() ?? "Not set"}</td>
-                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.max_order?.toLocaleString() ?? "Not set"}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold sm:px-4 sm:py-3">{format(Number(p.selling_per_1k) || 0)}</td>
+                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.min_order?.toLocaleString() ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.max_order?.toLocaleString() ?? "—"}</td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (

@@ -19,6 +19,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { getPublicCatalog } from "@/lib/public-catalog.functions";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 const PLATFORM_META: Record<string, { icon: any; color: string }> = {
   Instagram: { icon: Instagram, color: "#E4405F" },
@@ -35,9 +36,9 @@ const PLATFORM_META: Record<string, { icon: any; color: string }> = {
 };
 
 const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#FF6A00" };
-const money = (n: number) => `₦${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 export function ServicesShowcase() {
+  const { format } = useCurrency();
   const catalogFn = useServerFn(getPublicCatalog);
   const { data, isLoading } = useQuery({
     queryKey: ["public-catalog"],
@@ -161,7 +162,7 @@ export function ServicesShowcase() {
                           Per 1,000
                         </div>
                         <div className="text-lg font-semibold text-charcoal">
-                          {money(s.pricePerThousand)}
+                          {format(s.pricePerThousand)}
                         </div>
                       </div>
                       <Link
