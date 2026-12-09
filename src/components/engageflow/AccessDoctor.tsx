@@ -43,8 +43,8 @@ export function AccessDoctor() {
         <div>
           <h2 className="text-xl font-bold">Account access troubleshooter</h2>
           <p className="mt-2 leading-7 text-muted-foreground">
-            Describe what happens when you try to reach your account — a wrong-password message, a verification code that
-            never arrives, a locked account — and the assistant will identify the likely cause with steps to fix it.
+            Describe what happens when you try to reach your account, for example a wrong-password message, a verification code that
+            never arrives, or a locked account. The assistant will identify the likely cause with steps to fix it.
           </p>
         </div>
       </div>

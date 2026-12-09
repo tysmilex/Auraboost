@@ -245,8 +245,8 @@ export function ReviewsSection() {
             Where our customers talk about us
           </h2>
           <p className="mt-4 text-[17px] leading-8 text-slate">
-            Two conversations from each platform we are active on — WhatsApp, Instagram, X and
-            Facebook — from customers in Nigeria, Ghana, South Africa, the UK and the US.
+            Two conversations from each platform we are active on, such as WhatsApp, Instagram, X and
+            Facebook, from customers in Nigeria, Ghana, South Africa, the UK and the US.
           </p>
 
           {SAMPLE_REVIEWS && (
@@ -268,7 +268,7 @@ export function ReviewsSection() {
 
         <p className="mt-10 text-center text-xs text-muted-foreground">
           Real reviews are published only with the customer&apos;s permission. Nothing on this page
-          is a performance guarantee — results depend on the service you choose and the platform it
+          is a performance guarantee. Results depend on the service you choose and the platform it
           runs on.
         </p>
       </div>
