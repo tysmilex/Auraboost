@@ -73,18 +73,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AuraBoost — Social media growth, made simple" },
+      { title: "AuraBoost | Social media growth, made simple" },
       {
         name: "description",
         content:
           "AuraBoost is a social media marketing panel for creators, brands and resellers. Choose a platform, see the price, place an order and track it from your dashboard.",
       },
       { name: "author", content: "AuraBoost" },
-      { property: "og:title", content: "AuraBoost — Social media growth, made simple" },
+      { property: "og:title", content: "AuraBoost | Social media growth, made simple" },
       {
         property: "og:description",
         content:
-          "Followers, likes, views and engagement for the platforms you use — ordered and tracked from one dashboard.",
+          "Followers, likes, views and engagement for the platforms you use, ordered and tracked from one dashboard.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -94,8 +94,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: FONT_CSS },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "alternate icon", href: "/favicon.ico" },
+      { rel: "icon", href: "/favicon.ico?v=2", sizes: "any" },
+      { rel: "icon", href: "/favicon.svg?v=2", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon-32x32.png?v=2", type: "image/png", sizes: "32x32" },
+      { rel: "icon", href: "/favicon-16x16.png?v=2", type: "image/png", sizes: "16x16" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2", sizes: "180x180" },
+      { rel: "manifest", href: "/site.webmanifest" },
       { name: "theme-color", content: "#FF6A00" },
     ],
   }),
