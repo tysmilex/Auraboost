@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Loader2, Download, Check, X, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/control-panel/financials")({
-  head: () => ({ meta: [{ title: "Financials — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Financials | Admin" }, { name: "robots", content: "noindex" }] }),
   component: FinancialsPage,
 });
 
