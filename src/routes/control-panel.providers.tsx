@@ -33,7 +33,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/control-panel/providers")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Providers — AuraBoost Admin" }, { name: "robots", content: "noindex, nofollow" }] }),
+  head: () => ({ meta: [{ title: "Providers | AuraBoost Admin" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: ProvidersPage,
 });
 
@@ -468,7 +468,7 @@ function RotateKeyDialog({ provider, onClose, onDone }: { provider: any; onClose
   }
 
   return (
-    <Modal title={`Replace API key — ${provider.name}`} subtitle="The new key is tested before it replaces the old one." onClose={onClose}>
+    <Modal title={`Replace API key for ${provider.name}`} subtitle="The new key is tested before it replaces the old one." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 px-5 py-5">
         <Field label="New API key">
           <input className={inputClass} value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" spellCheck={false} required />
