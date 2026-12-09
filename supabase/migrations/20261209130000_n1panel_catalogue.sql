@@ -78,10 +78,10 @@ alter table public.catalogue_alerts enable row level security;
 revoke all on table public.catalogue_alerts from anon, authenticated;
 grant all on table public.catalogue_alerts to service_role;
 
--- 8. The N1 Panel provider row. The API key is NOT stored here: it lives in
---    provider_credentials (service role only) and is added from the admin panel.
-insert into public.providers (code, name, api_url, is_active, currency, markup_percent, fx_auto)
-values ('n1panel', 'N1 Panel', 'https://n1panel.com/api/v2', true, 'USD', 0.25, false)
+-- 8. The N1 Panel provider row. The API key is never stored here. The server reads it
+--    from the N1PANEL_API_KEY environment variable (Render, or the chat secrets).
+insert into public.providers (code, name, api_url, is_active, currency, markup_percent, fx_auto, api_key_env)
+values ('n1panel', 'N1 Panel', 'https://n1panel.com/api/v2', true, 'USD', 0.25, false, 'N1PANEL_API_KEY')
 on conflict (code) do update
   set api_url = excluded.api_url,
       currency = excluded.currency,
@@ -89,6 +89,7 @@ on conflict (code) do update
       markup_percent = 0.25,
       markup_percent_high = null,
       markup_threshold_ngn = null,
+      api_key_env = 'N1PANEL_API_KEY',
       name = excluded.name;
 
 comment on column public.provider_services.customer_description is 'AuraBoost wording shown to customers. Never overwritten by a provider sync.';
