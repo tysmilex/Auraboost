@@ -7,7 +7,7 @@ import { Loader2, Search, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/control-panel/orders")({
-  head: () => ({ meta: [{ title: "Orders — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Orders | Admin" }, { name: "robots", content: "noindex" }] }),
   component: OrdersPage,
 });
 
@@ -128,7 +128,7 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
           <div className="space-y-4 text-sm">
             <Row label="Order ID" value={data.order.id} />
             <Row label="Customer" value={data.customer?.email ?? data.order.user_id} />
-            <Row label="Service" value={`${data.order.services?.platform} — ${data.order.services?.name}`} />
+            <Row label="Service" value={`${data.order.services?.platform} · ${data.order.services?.name}`} />
             <Row label="Link" value={data.order.link} />
             <Row label="Quantity" value={data.order.quantity} />
             <Row label="Price" value={money(data.order.price)} />
