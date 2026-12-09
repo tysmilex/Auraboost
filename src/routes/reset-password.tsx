@@ -8,9 +8,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
-    { title: "Reset your password — AuraBoost" },
+    { title: "Reset your password | AuraBoost" },
     { name: "description", content: "Securely set a new password for your AuraBoost account." },
-    { property: "og:title", content: "Reset your password — AuraBoost" },
+    { property: "og:title", content: "Reset your password | AuraBoost" },
     { property: "og:description", content: "Set a new password for your AuraBoost account." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

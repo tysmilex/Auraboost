@@ -4,7 +4,7 @@ import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
 
 export const Route = createFileRoute("/status")({
   head: () => ({ meta: [
-    { title: "Platform and Order Status — AuraBoost" },
+    { title: "Platform and Order Status | AuraBoost" },
     { name: "description", content: "Understand AuraBoost platform areas and the order statuses shown in your account." },
     { property: "og:title", content: "AuraBoost Status Guide" },
     { property: "og:description", content: "Understand platform areas, order processing states, and where to check account-specific updates." },

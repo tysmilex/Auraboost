@@ -98,7 +98,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "How do I fund my account?",
         answer:
-          "Your wallet balance is what pays for orders. Open Add Funds to see the funding options currently enabled for your account. Only options shown as available can be used — a method that is switched off will say so rather than failing silently.",
+          "Your wallet balance is what pays for orders. Open Add Funds to see the funding options currently enabled for your account. Only options shown as available can be used. A method that is switched off will say so rather than failing silently.",
       },
       {
         question: "Which payment methods are supported?",
@@ -114,7 +114,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "What happens if a payment is unsuccessful?",
         answer:
-          "If a payment is declined, no balance is added. If money left your account without your wallet balance changing, contact support with the payment reference and the amount — do not send card numbers or one-time codes.",
+          "If a payment is declined, no balance is added. If money left your account without your wallet balance changing, contact support with the payment reference and the amount. Do not send card numbers or one-time codes.",
       },
       {
         question: "Why is my balance not updating after a transfer?",
@@ -137,7 +137,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "When am I eligible for a refund?",
         answer:
-          "Eligibility depends on the service and on what went wrong — a cancelled order, a failed delivery or a short delivery are treated differently. The Refund & Cancellation Policy sets out the categories; this answer will be expanded once the final policy is confirmed.",
+          "Eligibility depends on the service and on what went wrong. A cancelled order, a failed delivery and a short delivery are treated differently. The Refund & Cancellation Policy sets out the categories; this answer will be expanded once the final policy is confirmed.",
         pending: true,
       },
       {

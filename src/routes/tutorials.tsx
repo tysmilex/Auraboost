@@ -4,7 +4,7 @@ import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
 
 export const Route = createFileRoute("/tutorials")({
   head: () => ({ meta: [
-    { title: "Tutorials — AuraBoost Help" },
+    { title: "Tutorials | AuraBoost Help" },
     { name: "description", content: "Step-by-step guidance for funding your AuraBoost wallet, choosing a service, placing an order, and tracking progress." },
     { property: "og:title", content: "AuraBoost Tutorials" },
     { property: "og:description", content: "Learn how to fund your wallet, place social media orders, and track delivery." },

@@ -4,7 +4,7 @@ import { PolicyPage } from "@/components/site/PolicyPage";
 export const Route = createFileRoute("/acceptable-use-policy")({
   head: () => ({
     meta: [
-      { title: "Acceptable Use Policy — AuraBoost" },
+      { title: "Acceptable Use Policy | AuraBoost" },
       { name: "description", content: "The content, links and behaviour that are not permitted when using AuraBoost." },
       { property: "og:type", content: "website" },
     ],

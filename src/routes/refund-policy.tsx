@@ -4,7 +4,7 @@ import { PolicyPage } from "@/components/site/PolicyPage";
 export const Route = createFileRoute("/refund-policy")({
   head: () => ({
     meta: [
-      { title: "Refund & Cancellation Policy — AuraBoost" },
+      { title: "Refund & Cancellation Policy | AuraBoost" },
       { name: "description", content: "How cancellations and refunds are handled for AuraBoost orders and wallet balances." },
       { property: "og:type", content: "website" },
     ],

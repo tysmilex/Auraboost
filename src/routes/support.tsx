@@ -5,10 +5,10 @@ import { AccessDoctor } from "@/components/engageflow/AccessDoctor";
 
 export const Route = createFileRoute("/support")({
   head: () => ({ meta: [
-    { title: "Support — AuraBoost" },
-    { name: "description", content: "Get help with AuraBoost orders, wallet funding, account access, and service questions — including an AI troubleshooter for account access problems." },
+    { title: "Support | AuraBoost" },
+    { name: "description", content: "Get help with AuraBoost orders, wallet funding, account access, and service questions, including an AI troubleshooter for account access problems." },
     { property: "og:title", content: "AuraBoost Support" },
-    { property: "og:description", content: "Get help with orders, payments, account access, and service questions — with AI-powered account access troubleshooting." },
+    { property: "og:description", content: "Get help with orders, payments, account access, and service questions, with AI-powered account access troubleshooting." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),

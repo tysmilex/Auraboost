@@ -4,11 +4,11 @@ import { HelpCentre } from "@/components/site/HelpCentre";
 export const Route = createFileRoute("/faq")({
   head: () => ({
     meta: [
-      { title: "Help centre — AuraBoost" },
+      { title: "Help centre | AuraBoost" },
       {
         name: "description",
         content:
-          "Answers about AuraBoost accounts, ordering, payments, wallet funding, refunds and support — organised by topic and searchable.",
+          "Answers about AuraBoost accounts, ordering, payments, wallet funding, refunds and support, organised by topic and searchable.",
       },
       { property: "og:title", content: "AuraBoost help centre" },
       {
