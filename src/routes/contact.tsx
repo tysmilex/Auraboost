@@ -17,7 +17,7 @@ import {
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact AuraBoost — Support and enquiries" },
+      { title: "Contact AuraBoost | Support and enquiries" },
       {
         name: "description",
         content:
@@ -110,7 +110,7 @@ function ContactPage() {
       <PageHero
         eyebrow="Contact"
         title="Talk to AuraBoost support"
-        intro="Send a message about your account, an order, a payment or anything else. Every enquiry is stored with a reference so the conversation can be followed up — we do not use a fake “agent online” indicator."
+        intro="Send a message about your account, an order, a payment or anything else. Every enquiry is stored with a reference so the conversation can be followed up. We do not use a fake “agent online” indicator."
       />
 
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_22rem] lg:px-8">
@@ -122,7 +122,7 @@ function ContactPage() {
               </span>
               <h2 className="mt-4 font-display text-2xl font-extrabold">Message received</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                Your message is in the support queue. Keep the reference below — quoting it makes any
+                Your message is in the support queue. Keep the reference below, because quoting it makes any
                 follow-up faster.
               </p>
               {reference && (
