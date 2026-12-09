@@ -8,7 +8,7 @@ import { getMyDashboard } from "@/lib/customer-orders.functions";
 import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "Dashboard | AuraBoost" }] }),
   component: Dashboard,
 });
 
@@ -77,7 +77,7 @@ function Dashboard() {
           <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4">
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Last service ordered</div>
-              <div className="truncate text-sm font-bold sm:text-base">{lastOrder.services?.platform} — {lastOrder.services?.name}</div>
+              <div className="truncate text-sm font-bold sm:text-base">{lastOrder.services?.platform} · {lastOrder.services?.name}</div>
               <div className="text-xs text-muted-foreground">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
             </div>
             <div>
@@ -91,7 +91,7 @@ function Dashboard() {
           </div>
         ) : (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm">No purchases yet — your balance is ₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}.</p>
+            <p className="text-sm">No purchases yet. Your balance is ₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}.</p>
             <Link to="/services" className="text-sm font-bold underline">Place your first order</Link>
           </div>
         )}
@@ -131,7 +131,7 @@ function Dashboard() {
             {stats.recent.map((o: any) => (
               <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3.5 sm:p-5">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">{o.services?.platform} — {o.services?.name} × {o.quantity}</div>
+                  <div className="truncate text-sm font-bold">{o.services?.platform} · {o.services?.name} × {o.quantity}</div>
                   <div className="truncate text-xs text-muted-foreground">{o.link}</div>
                 </div>
                 <div className="text-right">

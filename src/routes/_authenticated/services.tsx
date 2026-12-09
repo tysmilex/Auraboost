@@ -10,7 +10,7 @@ import { BrandIcon } from "@/components/BrandIcon";
 
 
 export const Route = createFileRoute("/_authenticated/services")({
-  head: () => ({ meta: [{ title: "New Order — AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "New Order | AuraBoost" }] }),
   component: NewOrderPage,
 });
 
@@ -130,7 +130,7 @@ function NewOrderPage() {
     <div className="space-y-6 animate-float-up">
       <div>
         <h1 className="text-2xl sm:text-3xl font-black">New Order</h1>
-        <p className="text-muted-foreground mt-1">Pick a platform, category, and service — then paste your link and submit.</p>
+        <p className="text-muted-foreground mt-1">Pick a platform, category, and service, then paste your link and submit.</p>
       </div>
 
       <div className="rounded-3xl bg-card border border-border p-5 sm:p-6 space-y-5">
@@ -277,7 +277,7 @@ function ServicePicker({
         onClick={() => setOpen((o) => !o)}
         className="w-full px-4 py-3 rounded-xl border border-input bg-background text-left flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-[#ff6b35]">
         <span className={`truncate text-sm ${selected ? "" : "text-muted-foreground"}`}>
-          {selected ? `${selected.display_name} — ${fmtPrice(selected)}` : "Select a service…"}
+          {selected ? `${selected.display_name}, ${fmtPrice(selected)}` : "Select a service…"}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${open ? "rotate-180" : ""}`} />
       </button>
@@ -328,7 +328,7 @@ function ProductDescription({ product }: { product: Product }) {
   if (refill) {
     items.push({
       label: "Refill",
-      value: isNoRefill ? "No refill guarantee" : `Yes — ${refill}`,
+      value: isNoRefill ? "No refill guarantee" : `Yes, ${refill}`,
     });
   }
   if (product.avg_time) {
@@ -337,13 +337,13 @@ function ProductDescription({ product }: { product: Product }) {
   if (product.min_order != null && product.max_order != null) {
     items.push({
       label: "Order limits",
-      value: `${product.min_order.toLocaleString()} – ${product.max_order.toLocaleString()} per order`,
+      value: `${product.min_order.toLocaleString()} to ${product.max_order.toLocaleString()} per order`,
     });
   }
 
   const blurb =
     product.description?.trim() ||
-    `${product.display_name} delivered to your ${plat(product)} link. Start is usually quick after the order is confirmed, and the quantity you choose is added to the exact link you submit. Make sure your account is public and the link is correct before ordering — orders cannot be changed once submitted.`;
+    `${product.display_name} delivered to your ${plat(product)} link. Start is usually quick after the order is confirmed, and the quantity you choose is added to the exact link you submit. Make sure your account is public and the link is correct before ordering, because orders cannot be changed once submitted.`;
 
   return (
     <div className="rounded-2xl border border-border bg-background/60 p-5 space-y-3">
@@ -385,7 +385,7 @@ function OrderForm({ product, balance }: { product: Product; balance: number }) 
   const inlineError =
     !linkOk ? "Paste a valid link to continue."
     : !qtyOk ? `Quantity must be between ${minQ.toLocaleString()} and ${maxQ.toLocaleString()}.`
-    : !fundsOk ? `Insufficient funds — you need ₦${charge.toLocaleString()} but your balance is ₦${balance.toLocaleString()}.`
+    : !fundsOk ? `Insufficient funds. You need ₦${charge.toLocaleString()} but your balance is ₦${balance.toLocaleString()}.`
     : "";
 
   async function paste() {
@@ -448,7 +448,7 @@ function OrderForm({ product, balance }: { product: Product; balance: number }) 
           onChange={(e) => setQty(Math.max(0, parseInt(e.target.value || "0", 10)))}
           className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#ff6b35]" />
         <div className="mt-2 inline-block text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md px-2.5 py-1">
-          Min: {minQ.toLocaleString()} — Max: {maxQ.toLocaleString()}
+          Min: {minQ.toLocaleString()} to Max: {maxQ.toLocaleString()}
         </div>
         <div className="mt-3 flex gap-2 flex-wrap">
           {QUICK_QTYS.filter((n) => n >= minQ && n <= maxQ).map((n) => (
