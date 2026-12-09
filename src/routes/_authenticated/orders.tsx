@@ -9,7 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/orders")({
-  head: () => ({ meta: [{ title: "Orders — AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "Orders | AuraBoost" }] }),
   component: OrdersPage,
 });
 

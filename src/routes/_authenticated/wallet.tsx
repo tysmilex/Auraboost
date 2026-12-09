@@ -9,7 +9,7 @@ import { StatusBadge } from "./dashboard";
 import { initPaystack, verifyPaystack } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
-  head: () => ({ meta: [{ title: "Add Funds — AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "Add Funds | AuraBoost" }] }),
   component: WalletPage,
 });
 

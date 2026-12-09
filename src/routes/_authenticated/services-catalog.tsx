@@ -6,7 +6,7 @@ import { listProducts } from "@/lib/catalog/catalog.functions";
 import { Loader2, Search } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/services-catalog")({
-  head: () => ({ meta: [{ title: "Services — AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "Services | AuraBoost" }] }),
   component: ServicesCatalog,
 });
 
@@ -67,8 +67,8 @@ function ServicesCatalog() {
                     <td className="px-3 py-2.5 sm:px-4 sm:py-3">{p.platform}</td>
                     <td className="px-3 py-2.5 sm:px-4 sm:py-3">{p.display_name}</td>
                     <td className="px-3 py-2.5 text-right font-semibold sm:px-4 sm:py-3">₦{Number(p.selling_per_1k ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.min_order?.toLocaleString() ?? "—"}</td>
-                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.max_order?.toLocaleString() ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.min_order?.toLocaleString() ?? "Not set"}</td>
+                    <td className="px-3 py-2.5 text-right sm:px-4 sm:py-3">{p.max_order?.toLocaleString() ?? "Not set"}</td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (

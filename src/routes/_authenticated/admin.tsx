@@ -7,7 +7,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
  * approvals, audit log, alerts and settings), so /admin forwards there.
  */
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — AuraBoost" }, { name: "robots", content: "noindex, nofollow" }] }),
+  head: () => ({ meta: [{ title: "Admin | AuraBoost" }, { name: "robots", content: "noindex, nofollow" }] }),
   beforeLoad: () => {
     throw redirect({ to: "/control-panel", replace: true });
   },
