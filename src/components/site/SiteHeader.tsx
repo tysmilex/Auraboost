@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { BrandLogo } from "./Brand";
+import { CurrencySelect } from "@/components/CurrencySelect";
 
 const LINKS = [
   { label: "Home", href: "/" },
@@ -53,6 +54,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          <CurrencySelect />
           <Link
             to="/auth"
             className="rounded-lg px-4 py-2.5 text-[15px] font-medium text-charcoal transition-colors hover:bg-secondary"
@@ -90,6 +92,7 @@ export function SiteHeader() {
               </a>
             ))}
             <div className="mt-3 flex flex-col gap-2">
+              <CurrencySelect className="w-full justify-between" />
               <Link
                 to="/auth"
                 onClick={() => setOpen(false)}

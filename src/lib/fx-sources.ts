@@ -13,7 +13,8 @@ export const FX_MAX = 20000; // ...and anything above this
 export const FX_MAX_DAILY_CHANGE = 0.15; // a jump bigger than 15% in one step is held back for a human to check
 
 export type FxFetchResult =
-  { ok: true; rate: number; source: string; date: string | null } | { ok: false; error: string };
+  | { ok: true; rate: number; source: string; date: string | null }
+  | { ok: false; error: string };
 
 const FILE = "v1/currencies/usd.json";
 export const FX_SOURCES = [
@@ -21,7 +22,10 @@ export const FX_SOURCES = [
     name: "currency-api (jsDelivr)",
     url: `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/${FILE}`,
   },
-  { name: "currency-api (Cloudflare)", url: `https://latest.currency-api.pages.dev/${FILE}` },
+  {
+    name: "currency-api (Cloudflare)",
+    url: `https://latest.currency-api.pages.dev/${FILE}`,
+  },
 ];
 
 export function parseUsdNgn(json: any): { rate: number; date: string | null } | null {
@@ -58,6 +62,72 @@ export async function fetchUsdNgn(
       errors.push(
         `${src.name}: ${e?.name === "AbortError" ? "timed out" : String(e?.message ?? e)}`,
       );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { ok: false, error: errors.join(" | ") || "no source answered" };
+}
+
+/**
+ * Display currencies. Each entry is the plausible band for 1 US dollar, so a broken
+ * or nonsense value never reaches the website.
+ */
+export const DISPLAY_CURRENCY_BANDS: Record<string, { min: number; max: number }> = {
+  NGN: { min: 100, max: 20000 },
+  EUR: { min: 0.4, max: 2.5 },
+};
+
+export type DisplayRatesResult =
+  | { ok: true; rates: Record<string, number>; source: string; date: string | null }
+  | { ok: false; error: string };
+
+function parseBand(json: any, code: string): number | null {
+  const band = DISPLAY_CURRENCY_BANDS[code];
+  const rate = Number(json?.usd?.[code.toLowerCase()]);
+  if (!band || !Number.isFinite(rate) || rate < band.min || rate > band.max) return null;
+  return rate;
+}
+
+/**
+ * Fetch every display currency in one request (the open dataset lists all of them).
+ * A currency that is missing or implausible is simply left out of the result.
+ */
+export async function fetchUsdDisplayRates(
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 10_000,
+): Promise<DisplayRatesResult> {
+  const errors: string[] = [];
+  for (const src of FX_SOURCES) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(src.url, {
+        signal: controller.signal,
+        headers: { accept: "application/json" },
+      });
+      if (!res.ok) {
+        errors.push(`${src.name}: HTTP ${res.status}`);
+        continue;
+      }
+      const json = await res.json();
+      const rates: Record<string, number> = {};
+      for (const code of Object.keys(DISPLAY_CURRENCY_BANDS)) {
+        const rate = parseBand(json, code);
+        if (rate != null) rates[code] = rate;
+      }
+      if (Object.keys(rates).length === 0) {
+        errors.push(`${src.name}: no usable currency value`);
+        continue;
+      }
+      return {
+        ok: true,
+        rates,
+        source: src.name,
+        date: typeof json?.date === "string" ? json.date : null,
+      };
+    } catch (e: any) {
+      errors.push(`${src.name}: ${e?.name === "AbortError" ? "timed out" : String(e?.message ?? e)}`);
     } finally {
       clearTimeout(timer);
     }
