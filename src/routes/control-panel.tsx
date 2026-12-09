@@ -9,12 +9,14 @@ import {
   Wrench,
   Package,
   LineChart,
+  Coins,
   ScrollText,
   Bell,
   Settings,
   LogOut,
   Loader2,
   Plug,
+  Boxes,
   Menu,
   X,
   Zap,
@@ -44,9 +46,16 @@ const NAV: NavGroup[] = [
       { to: "/control-panel/catalog", label: "Catalog", icon: Package },
       { to: "/control-panel/services", label: "Services", icon: Wrench },
       { to: "/control-panel/providers", label: "Providers", icon: Plug },
+      { to: "/control-panel/n1", label: "N1 Panel", icon: Boxes },
     ],
   },
-  { label: "Finance", items: [{ to: "/control-panel/financials", label: "Financials", icon: LineChart }] },
+  {
+    label: "Finance",
+    items: [
+      { to: "/control-panel/financials", label: "Financials", icon: LineChart },
+      { to: "/control-panel/currency", label: "Currencies", icon: Coins },
+    ],
+  },
   {
     label: "System",
     items: [
