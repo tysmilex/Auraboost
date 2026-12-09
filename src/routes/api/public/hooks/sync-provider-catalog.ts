@@ -3,7 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Daily cron: refresh `provider_services` for EVERY active provider from its live API,
  * and auto-create active products for any service that doesn't have one yet.
+ *
+ * Providers that are reviewed by hand first use their own sync and are skipped
+ * here. N1 Panel must never be published automatically: it has a catalogue sync
+ * that imports services with approved = false, and an admin chooses what to sell.
  */
+const REVIEWED_PROVIDERS = new Set(["n1panel"]);
+
 export const Route = createFileRoute("/api/public/hooks/sync-provider-catalog")({
   server: {
     handlers: {
@@ -21,6 +27,10 @@ export const Route = createFileRoute("/api/public/hooks/sync-provider-catalog")(
         const results: any[] = [];
         for (const p of providers ?? []) {
           const code = p.code as string;
+          if (REVIEWED_PROVIDERS.has(code)) {
+            results.push({ provider: code, skipped: "uses the review catalogue instead" });
+            continue;
+          }
           try {
             const services = await callProvider(code, { action: "services" });
             if (!Array.isArray(services)) throw new Error("unexpected response");
