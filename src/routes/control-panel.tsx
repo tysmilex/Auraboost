@@ -17,6 +17,7 @@ import {
   Loader2,
   Plug,
   Boxes,
+  BarChart3,
   Menu,
   X,
   Zap,
@@ -47,6 +48,7 @@ const NAV: NavGroup[] = [
       { to: "/control-panel/services", label: "Services", icon: Wrench },
       { to: "/control-panel/providers", label: "Providers", icon: Plug },
       { to: "/control-panel/n1", label: "N1 Panel", icon: Boxes },
+      { to: "/control-panel/n1-orders", label: "N1 Orders", icon: BarChart3 },
     ],
   },
   {
