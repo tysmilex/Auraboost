@@ -4,7 +4,7 @@ import { PolicyPage } from "@/components/site/PolicyPage";
 export const Route = createFileRoute("/terms-of-service")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — AuraBoost" },
+      { title: "Terms of Service | AuraBoost" },
       { name: "description", content: "The terms that apply when you create an AuraBoost account and place orders." },
       { property: "og:type", content: "website" },
     ],
@@ -19,7 +19,7 @@ function TermsPage() {
       title="Terms of Service"
       intro="These terms explain what you agree to when you create an AuraBoost account, add funds and place orders. They are written to be read, not to hide behind."
       updated="3 December 2026"
-      pendingNote="Some details — the contracting entity, the governing jurisdiction and the refund timetable — are still being finalised. Those points are marked in the relevant sections and this page will be updated when they are confirmed."
+      pendingNote="Some details are still being finalised: the contracting entity, the governing jurisdiction and the refund timetable. Those points are marked in the relevant sections and this page will be updated when they are confirmed."
       sections={[
         {
           heading: "Who these terms are between",

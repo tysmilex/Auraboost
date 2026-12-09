@@ -29,7 +29,7 @@ const PRINCIPLES = [
   {
     icon: Layers,
     title: "Keep everything in one place",
-    body: "One account holds your wallet, your orders, your support conversations and your history — on desktop and on a phone.",
+    body: "One account holds your wallet, your orders, your support conversations and your history, on desktop and on a phone.",
   },
   {
     icon: ShieldCheck,
@@ -131,7 +131,7 @@ function AboutPage() {
           <p className="mt-1.5 leading-6">
             Company history, founding date, team members, registered address and certifications are
             intentionally not shown because they have not been supplied and verified. When those
-            details are provided they will be published here and in the footer — never invented.
+            details are provided they will be published here and in the footer, never invented.
           </p>
         </div>
       </section>

@@ -4,7 +4,7 @@ import { PolicyPage } from "@/components/site/PolicyPage";
 export const Route = createFileRoute("/privacy-policy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — AuraBoost" },
+      { title: "Privacy Policy | AuraBoost" },
       { name: "description", content: "What data AuraBoost collects, why it is collected and how it is protected." },
       { property: "og:type", content: "website" },
     ],
@@ -17,7 +17,7 @@ function PrivacyPage() {
     <PolicyPage
       eyebrow="Legal"
       title="Privacy Policy"
-      intro="This policy describes the information AuraBoost actually collects to run your account, process orders and answer support messages — and nothing beyond that."
+      intro="This policy describes the information AuraBoost actually collects to run your account, process orders and answer support messages, and nothing beyond that."
       updated="3 December 2026"
       pendingNote="The data controller's registered details and the retention period for closed accounts are still to be confirmed. They are marked below and will be completed once verified."
       sections={[
@@ -59,7 +59,7 @@ function PrivacyPage() {
         {
           heading: "Who processes it",
           paragraphs: [
-            "AuraBoost uses service providers for hosting, database and authentication. Those providers process data on our instructions. Where an order is fulfilled through a supplier, only the link and quantity needed to deliver the order are shared — not your account credentials.",
+            "AuraBoost uses service providers for hosting, database and authentication. Those providers process data on our instructions. Where an order is fulfilled through a supplier, only the link and quantity needed to deliver the order are shared, never your account credentials.",
             "The specific providers in use are listed in the project's deployment documentation and can be confirmed on request through the contact form.",
           ],
         },
