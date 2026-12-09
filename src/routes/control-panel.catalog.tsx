@@ -10,7 +10,7 @@ import { ProviderBadge } from "@/components/ProviderBadge";
 import { ProviderMarkupEditor } from "@/components/ProviderMarkupEditor";
 
 export const Route = createFileRoute("/control-panel/catalog")({
-  head: () => ({ meta: [{ title: "Catalog — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Catalog | Admin" }, { name: "robots", content: "noindex" }] }),
   component: CatalogPage,
 });
 
@@ -127,7 +127,7 @@ function ProviderServicesTab() {
         <div className="overflow-x-auto border border-slate-800 rounded-lg">
           <table className="w-full text-sm">
             <thead className="bg-slate-900 text-slate-400 text-xs uppercase">
-              <tr><th className="text-left px-3 py-2">Provider</th><th className="text-left px-3 py-2">Service ID</th><th className="text-left px-3 py-2">Platform</th><th className="text-left px-3 py-2">Category</th><th className="text-left px-3 py-2">Name</th><th className="text-right px-3 py-2">Cost/1K</th><th className="text-right px-3 py-2">Min–Max</th><th className="text-center px-3 py-2">Refill</th><th className="text-right px-3 py-2">Action</th></tr>
+              <tr><th className="text-left px-3 py-2">Provider</th><th className="text-left px-3 py-2">Service ID</th><th className="text-left px-3 py-2">Platform</th><th className="text-left px-3 py-2">Category</th><th className="text-left px-3 py-2">Name</th><th className="text-right px-3 py-2">Cost/1K</th><th className="text-right px-3 py-2">Min to Max</th><th className="text-center px-3 py-2">Refill</th><th className="text-right px-3 py-2">Action</th></tr>
             </thead>
             <tbody>
               {(data?.rows ?? []).map((s: any) => (
@@ -138,7 +138,7 @@ function ProviderServicesTab() {
                   <td className="px-3 py-2 text-slate-400 text-xs">{s.category}</td>
                   <td className="px-3 py-2">{s.name}</td>
                   <td className="px-3 py-2 text-right">{COST(s.cost_per_1k, s.provider)}</td>
-                  <td className="px-3 py-2 text-right text-xs text-slate-400">{s.min_order}–{s.max_order}</td>
+                  <td className="px-3 py-2 text-right text-xs text-slate-400">{s.min_order} to {s.max_order}</td>
                   <td className="px-3 py-2 text-center text-xs">{s.refill ? "✓" : "—"}</td>
                   <td className="px-3 py-2 text-right">
                     <button disabled={importMut.isPending} onClick={() => importMut.mutate(s)}
