@@ -64,7 +64,7 @@ export function SupportSection() {
       title: "Operating hours",
       body:
         businessDefaults.hours ||
-        "Being confirmed — messages are still recorded 24/7 and answered when the team is available.",
+        "Being confirmed. Messages are still recorded 24/7 and answered when the team is available.",
     },
     {
       icon: Mail,
@@ -96,7 +96,7 @@ export function SupportSection() {
             Ask a question, get a written answer
           </h2>
           <p className="mt-4 max-w-lg text-[17px] leading-8 text-white/70">
-            {site.supportNote} We do not display a fake “agent online” badge — every message is
+            {site.supportNote} We do not display a fake “agent online” badge. Every message is
             recorded and answered in order of arrival.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">

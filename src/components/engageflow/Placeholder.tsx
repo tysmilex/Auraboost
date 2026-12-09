@@ -11,7 +11,7 @@ export function Placeholder({ title, description }: { title: string; description
         </div>
         <div className="font-bold">Coming soon</div>
         <div className="text-sm text-muted-foreground max-w-md">
-          We're building this out — check back shortly. In the meantime, everything else in
+          We're building this out. Check back shortly. In the meantime, everything else in
           your panel works as normal.
         </div>
       </div>

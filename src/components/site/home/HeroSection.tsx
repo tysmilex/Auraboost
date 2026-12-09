@@ -26,7 +26,7 @@ export function HeroSection() {
           </h1>
 
           <p className="mt-5 max-w-lg text-[17px] leading-8 text-slate sm:text-lg">
-            Get followers, engagement and social media growth with simple and affordable services —
+            Get followers, engagement and social media growth with simple and affordable services,
             priced up front and tracked from one clear dashboard.
           </p>
 
@@ -85,7 +85,7 @@ export function AccountAccess() {
           </h2>
           <p className="mt-4 text-[17px] leading-8 text-slate">
             One account holds your wallet balance, your order history and every support
-            conversation — so nothing gets lost between platforms.
+            conversation, so nothing gets lost between platforms.
           </p>
         </div>
 
@@ -126,7 +126,7 @@ export function AccountAccess() {
               Already have an account?
             </h3>
             <p className="mt-4 text-sm leading-6 text-slate">
-              Pick up where you left off — check an order, top up your wallet or open a support
+              Pick up where you left off. Check an order, top up your wallet or open a support
               ticket. Your dashboard is exactly as you left it.
             </p>
             <Link to="/auth" className="btn-secondary mt-6 w-full py-3.5">

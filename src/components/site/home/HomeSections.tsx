@@ -44,7 +44,7 @@ const BENEFITS = [
   {
     icon: BarChart3,
     title: "Prices and limits up front",
-    body: "Each service lists its price per 1,000, minimum and maximum quantity, and what kind of link it needs — before you order.",
+    body: "Each service lists its price per 1,000, minimum and maximum quantity, and what kind of link it needs before you order.",
   },
   {
     icon: Smartphone,

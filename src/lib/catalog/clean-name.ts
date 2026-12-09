@@ -149,5 +149,5 @@ export function cleanProductName(raw: string): string {
   if (!base) base = stripDecor(deFancy(String(raw))).replace(/\s+/g, " ").trim();
 
   const kept = dedupe(attrs).slice(0, 4);
-  return kept.length ? `${base} — ${kept.join(" · ")}` : base;
+  return kept.length ? `${base}, ${kept.join(" · ")}` : base;
 }
