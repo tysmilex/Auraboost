@@ -7,6 +7,7 @@ import { Loader2, Sparkles, Clipboard, Search, ChevronDown } from "lucide-react"
 import { useServerFn } from "@tanstack/react-start";
 import { listProducts, placeProductOrder } from "@/lib/catalog/catalog.functions";
 import { BrandIcon } from "@/components/BrandIcon";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 
 export const Route = createFileRoute("/_authenticated/services")({
@@ -47,6 +48,7 @@ function NewOrderPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const listFn = useServerFn(listProducts);
+  const fmtPrice = usePriceFormatter();
 
   const { data: productsData, isLoading } = useQuery({
     queryKey: ["products"],
@@ -235,13 +237,16 @@ function NewOrderPage() {
   );
 }
 
-function fmtPrice(p: Product) {
-  return `₦${Number(p.selling_per_1k ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}/1000`;
+/** Price per 1,000 units, converted to the currency the customer picked in the header. */
+function usePriceFormatter() {
+  const { format } = useCurrency();
+  return (p: Product) => `${format(Number(p.selling_per_1k) || 0)}/1000`;
 }
 
 function ServicePicker({
   products, value, onChange,
 }: { products: Product[]; value: string; onChange: (id: string) => void }) {
+  const fmtPrice = usePriceFormatter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -360,12 +365,12 @@ function ProductDescription({ product }: { product: Product }) {
       )}
     </div>
   );
-
 }
 
 function OrderForm({ product, balance }: { product: Product; balance: number }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { currency, format, formatNative } = useCurrency();
   const placeFn = useServerFn(placeProductOrder);
   const [link, setLink] = useState("");
   const minQ = product.min_order ?? 1;
@@ -385,7 +390,8 @@ function OrderForm({ product, balance }: { product: Product; balance: number }) 
   const inlineError =
     !linkOk ? "Paste a valid link to continue."
     : !qtyOk ? `Quantity must be between ${minQ.toLocaleString()} and ${maxQ.toLocaleString()}.`
-    : !fundsOk ? `Insufficient funds. You need ₦${charge.toLocaleString()} but your balance is ₦${balance.toLocaleString()}.`
+    : !fundsOk
+    ? `Insufficient funds. You need ${format(charge)} but your wallet has ${formatNative(balance)}. Orders are settled in Naira.`
     : "";
 
   async function paste() {
@@ -465,8 +471,11 @@ function OrderForm({ product, balance }: { product: Product; balance: number }) 
       <div className="p-4 rounded-2xl bg-gradient-to-br from-[#fff4ee] to-[#ffe0d3] border border-[#ff6b35]/20 flex items-center justify-between">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-[#ff5722]">Charge</div>
-          <div className="text-2xl font-black text-[#ff5722]">₦{charge.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-          <div className="text-[11px] text-[#ff5722]/80 mt-0.5">Wallet: ₦{balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+          <div className="text-2xl font-black text-[#ff5722]">{format(charge)}</div>
+          <div className="text-[11px] text-[#ff5722]/80 mt-0.5">
+            {currency === "NGN" ? "Charged from your wallet" : `Charged in Naira: ${formatNative(charge)}`}
+          </div>
+          <div className="text-[11px] text-[#ff5722]/80 mt-0.5">Wallet: {formatNative(balance)}</div>
         </div>
         <Sparkles className="h-8 w-8 text-[#ff6b35]" />
       </div>
