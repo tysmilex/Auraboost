@@ -5,7 +5,7 @@ import { listAuditLog } from "@/lib/admin/admin.functions";
 import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/control-panel/audit")({
-  head: () => ({ meta: [{ title: "Audit Log — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Audit Log | Admin" }, { name: "robots", content: "noindex" }] }),
   component: AuditPage,
 });
 

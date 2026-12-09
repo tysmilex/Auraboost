@@ -7,7 +7,7 @@ import { Loader2, AlertTriangle, Bell } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/control-panel/alerts")({
-  head: () => ({ meta: [{ title: "Alerts — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Alerts | Admin" }, { name: "robots", content: "noindex" }] }),
   component: AlertsPage,
 });
 
@@ -51,7 +51,7 @@ function AlertsPage() {
         <Section title="Provider balance" tone="neutral">
           <div className="text-sm text-slate-500">
             {providerRows.length === 0
-              ? "No provider connected — nothing to monitor yet."
+              ? "No provider connected, so there is nothing to monitor yet."
               : "Every connected provider is above its low-balance threshold."}
           </div>
         </Section>
