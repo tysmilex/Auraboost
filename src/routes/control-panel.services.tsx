@@ -12,7 +12,7 @@ import { ProviderBadge } from "@/components/ProviderBadge";
 import { ProviderMarkupEditor } from "@/components/ProviderMarkupEditor";
 
 export const Route = createFileRoute("/control-panel/services")({
-  head: () => ({ meta: [{ title: "Services — Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Services | Admin" }, { name: "robots", content: "noindex" }] }),
   component: ServicesPage,
 });
 
@@ -107,7 +107,7 @@ function ServicesPage() {
       {previewResult && (
         <div className="bg-slate-900 border border-emerald-800 rounded-lg p-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-sm font-semibold">Provider payload preview — <span className="text-emerald-400">{previewResult.product.display_name}</span></div>
+            <div className="text-sm font-semibold">Provider payload preview: <span className="text-emerald-400">{previewResult.product.display_name}</span></div>
             <button onClick={() => setPreviewResult(null)} className="text-xs text-slate-400 hover:text-white">Close</button>
           </div>
           <div className="text-xs text-slate-400 mb-2">POST {previewResult.endpoint} · {previewResult.contentType}</div>
