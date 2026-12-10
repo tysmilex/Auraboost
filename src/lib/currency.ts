@@ -90,7 +90,12 @@ export function formatAmount(amount: number, currency: string, opts: FormatOptio
   const code = String(currency).toUpperCase();
   const meta = CURRENCY_META[code as CurrencyCode];
   const rounded = roundMoney(amount, opts.rounding ?? "nearest_cent");
-  const decimals = opts.decimals ?? meta?.decimals ?? 2;
+  let decimals = opts.decimals ?? meta?.decimals ?? 2;
+  // A real but sub-cent price must never read as "0.00". Show enough decimals
+  // to make it visible, up to six. A true zero still shows "0.00".
+  if (opts.decimals == null && rounded === 0 && Number.isFinite(amount) && amount > 0) {
+    decimals = Math.min(6, Math.max(decimals + 1, Math.ceil(-Math.log10(amount)) + 1));
+  }
   const number = rounded.toLocaleString("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
