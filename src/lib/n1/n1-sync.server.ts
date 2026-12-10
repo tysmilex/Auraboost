@@ -146,13 +146,26 @@ export async function syncN1Catalogue(options?: { dryRun?: boolean }): Promise<N
   }
   if (rejected > 0) warnings.push(`${rejected} row(s) had no usable id or price and were skipped.`);
 
-  const { data: existingRows, error: existingError } = await db()
-    .from("provider_services")
-    .select("id, service_id, name, cost_per_1k, provider_fingerprint, is_published, availability, approved, enabled")
-    .eq("provider", N1_CODE);
-  if (existingError) throw new Error(existingError.message);
+  // Read every stored row in pages. The API returns at most 1,000 rows per
+  // request, so one select would treat services 1,001 and later as new and try
+  // to insert them a second time.
+  const existingRows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from("provider_services")
+      .select("id, service_id, name, cost_per_1k, provider_fingerprint, is_published, availability, approved, enabled")
+      .eq("provider", N1_CODE)
+      .order("service_id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    if (!data?.length) break;
+    existingRows.push(...data);
+    if (data.length < 1000) break;
+  }
 
-  const existing = (existingRows ?? []) as Array<ExistingService & { id: string; availability?: string; approved?: boolean; enabled?: boolean }>;
+  const existing = existingRows as Array<
+    ExistingService & { id: string; availability?: string; approved?: boolean; enabled?: boolean }
+  >;
   const plan = planSync(existing, mapped);
   const now = new Date().toISOString();
 
