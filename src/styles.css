@@ -204,6 +204,8 @@
 }
 
 @utility card-hover {
+  /* A long, unbroken service name must not widen the grid on a phone. */
+  min-width: 0;
   transition:
     transform 0.22s ease,
     box-shadow 0.22s ease,
