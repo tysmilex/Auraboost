@@ -95,6 +95,10 @@ export function formatAmount(amount: number, currency: string, opts: FormatOptio
   // to make it visible, up to six. A true zero still shows "0.00".
   if (opts.decimals == null && rounded === 0 && Number.isFinite(amount) && amount > 0) {
     decimals = Math.min(6, Math.max(decimals + 1, Math.ceil(-Math.log10(amount)) + 1));
+    // Below one millionth there is nothing useful to print; say so instead of 0.
+    if (decimals >= 6 && Math.round(amount * 1e6) === 0) {
+      return `${meta?.symbol ?? `${code} `}<0.000001`;
+    }
   }
   const number = rounded.toLocaleString("en-US", {
     minimumFractionDigits: decimals,
