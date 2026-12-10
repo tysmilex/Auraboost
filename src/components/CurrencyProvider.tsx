@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getCurrencyConfig } from "@/lib/currency.functions";
+import { supabase } from "@/integrations/supabase/client";
 import {
   CURRENCY_META,
   availableCurrencies,
@@ -65,6 +66,25 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     const stored = readStored();
     if (stored && options.includes(stored)) setCurrencyState(stored);
     else if (!options.includes("NGN") && options[0]) setCurrencyState(options[0]);
+
+    // A signed-in customer keeps their choice on their profile, so it follows
+    // them to another browser. A guest keeps it in this browser only.
+    let cancelled = false;
+    (async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const userId = session.session?.user.id;
+      if (!userId) return;
+      const { data } = await supabase
+        .from("customer_profiles")
+        .select("display_currency")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const saved = (data as any)?.display_currency;
+      if (!cancelled && isCurrencyCode(saved) && options.includes(saved)) setCurrencyState(saved);
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [options]);
 
   const setCurrency = useCallback((code: CurrencyCode) => {
@@ -74,6 +94,12 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     } catch {
       /* private mode: the choice lasts for this visit only */
     }
+    (async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const userId = session.session?.user.id;
+      if (!userId) return;
+      await supabase.from("customer_profiles").update({ display_currency: code } as any).eq("user_id", userId);
+    })().catch(() => {});
   }, []);
 
   const fx = useMemo(() => ({ base: "USD" as const, rates }), [rates]);
