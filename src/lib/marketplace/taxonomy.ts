@@ -217,11 +217,11 @@ const RULES: Record<string, Rule[]> = {
     ["Premium Members", /premium/],
     ["Group Members", /group|targeted|chat/],
     ["Poll Votes", /poll|vote/],
-    ["Post Views", /view|auto[^a-z]*view/],
     ["Reactions", /reaction/],
     ["Comments", /comment/],
     ["Shares", /share|forward/],
     ["Channel Members", /member|subscriber|join/],
+    ["Post Views", /view/],
   ],
   Spotify: [
     ["Playlist Followers", /playlist[^a-z]*follower/],
