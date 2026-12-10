@@ -13,8 +13,7 @@ export const FX_MAX = 20000; // ...and anything above this
 export const FX_MAX_DAILY_CHANGE = 0.15; // a jump bigger than 15% in one step is held back for a human to check
 
 export type FxFetchResult =
-  | { ok: true; rate: number; source: string; date: string | null }
-  | { ok: false; error: string };
+  { ok: true; rate: number; source: string; date: string | null } | { ok: false; error: string };
 
 const FILE = "v1/currencies/usd.json";
 export const FX_SOURCES = [
@@ -22,10 +21,7 @@ export const FX_SOURCES = [
     name: "currency-api (jsDelivr)",
     url: `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/${FILE}`,
   },
-  {
-    name: "currency-api (Cloudflare)",
-    url: `https://latest.currency-api.pages.dev/${FILE}`,
-  },
+  { name: "currency-api (Cloudflare)", url: `https://latest.currency-api.pages.dev/${FILE}` },
 ];
 
 export function parseUsdNgn(json: any): { rate: number; date: string | null } | null {
@@ -75,7 +71,7 @@ export async function fetchUsdNgn(
  */
 export const DISPLAY_CURRENCY_BANDS: Record<string, { min: number; max: number }> = {
   NGN: { min: 100, max: 20000 },
-  EUR: { min: 0.4, max: 2.5 },
+  GBP: { min: 0.4, max: 2.5 },
 };
 
 export type DisplayRatesResult =
@@ -127,7 +123,9 @@ export async function fetchUsdDisplayRates(
         date: typeof json?.date === "string" ? json.date : null,
       };
     } catch (e: any) {
-      errors.push(`${src.name}: ${e?.name === "AbortError" ? "timed out" : String(e?.message ?? e)}`);
+      errors.push(
+        `${src.name}: ${e?.name === "AbortError" ? "timed out" : String(e?.message ?? e)}`,
+      );
     } finally {
       clearTimeout(timer);
     }
