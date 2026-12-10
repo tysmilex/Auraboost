@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { deriveUsername } from "@/lib/username";
 import { BrandMark } from "@/components/site/Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -78,6 +79,7 @@ function AuthenticatedShell() {
     return document.documentElement.classList.contains("dark");
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { format } = useCurrency();
 
   useEffect(() => {
     const saved = localStorage.getItem("ef-theme");
@@ -185,7 +187,7 @@ function AuthenticatedShell() {
 
       {/* Main */}
       <div className="flex-1 lg:ml-60 min-w-0 flex flex-col">
-        {/* Top bar: icon-only wallet action on phones so nothing wraps */}
+        {/* Top bar — icon-only wallet action on phones so nothing wraps */}
         <header className="sticky top-0 z-20 h-14 sm:h-16 bg-white dark:bg-card border-b border-border flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
@@ -201,13 +203,13 @@ function AuthenticatedShell() {
             <CurrencySelect className="hidden sm:inline-flex h-10" />
             <div className="hidden sm:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
               <Wallet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold whitespace-nowrap">
-                ₦{Number(wallet?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
+                {format(Number(wallet?.balance ?? 0), "NGN")}
               </span>
             </div>
             <Link
               to="/wallet"
-              aria-label={`Fund wallet, balance ₦${Number(wallet?.balance ?? 0).toLocaleString()}`}
+              aria-label={`Fund wallet`}
               className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-primary px-2.5 sm:px-4 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-primary-hover"
             >
               <PlusCircle className="h-4 w-4 shrink-0" />
