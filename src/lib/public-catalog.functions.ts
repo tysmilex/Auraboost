@@ -121,7 +121,10 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
     const featured: PublicService[] = [];
     const cheapest = [...services].sort((a, b) => a.pricePerThousand - b.pricePerThousand);
     for (const p of platforms) {
-      const pick = cheapest.find((s) => s.platform === p.platform);
+      // A useful example price beats a near-free one on the marketing page.
+      const pick =
+        cheapest.find((s) => s.platform === p.platform && s.pricePerThousand >= 1) ??
+        cheapest.find((s) => s.platform === p.platform);
       if (pick) featured.push(pick);
       if (featured.length === 8) break;
     }
