@@ -11,7 +11,7 @@
  * all of this module is display only.
  */
 
-export const SUPPORTED_CURRENCIES = ["USD", "NGN", "EUR"] as const;
+export const SUPPORTED_CURRENCIES = ["NGN", "USD", "GBP"] as const;
 export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number];
 
 export const CURRENCY_META: Record<
@@ -20,7 +20,7 @@ export const CURRENCY_META: Record<
 > = {
   USD: { label: "USD", symbol: "$", name: "US Dollar", decimals: 2 },
   NGN: { label: "NGN", symbol: "₦", name: "Nigerian Naira", decimals: 2 },
-  EUR: { label: "EUR", symbol: "€", name: "Euro", decimals: 2 },
+  GBP: { label: "GBP", symbol: "£", name: "British Pound Sterling", decimals: 2 },
 };
 
 export type RoundingMode = "nearest_cent" | "nearest_whole" | "round_up_cent";
@@ -54,7 +54,12 @@ export function rateOf(fx: FxTable, currency: string): number | null {
  * Convert an amount between currencies through the USD pivot.
  * Returns null when a rate is missing, so callers can fall back instead of showing 0.
  */
-export function convert(amount: number, from: string, to: string, fx: FxTable): number | null {
+export function convert(
+  amount: number,
+  from: string,
+  to: string,
+  fx: FxTable,
+): number | null {
   if (!Number.isFinite(amount)) return null;
   const fromRate = rateOf(fx, from);
   const toRate = rateOf(fx, to);
@@ -110,7 +115,7 @@ export function formatConverted(
   return formatAmount(converted, to, opts);
 }
 
-/** Round a per-1,000 price to four places, matching the database. */
+/** Order of magnitude aware price per 1,000, used by the catalog tables. */
 export function perThousand(amount: number): number {
   return Math.round(amount * 10000) / 10000;
 }
