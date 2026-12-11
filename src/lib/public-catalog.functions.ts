@@ -50,7 +50,9 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
       const cfg = pricing.get(String(p.provider)) ?? pricingFromRow(null, fallbackMarkup);
       const override = p.price_override_per_1k != null ? Number(p.price_override_per_1k) : null;
       const price = override != null && Number.isFinite(override) && override >= 0 ? override : sellingPricePer1k(cost, cfg);
-      const pricePerThousand = Math.round(price * 100) / 100;
+      // Some services cost a fraction of one naira per 1,000. Keep six decimal
+      // places so a real price is never rounded down to zero on the page.
+      const pricePerThousand = Math.round(price * 1e6) / 1e6;
       if (!Number.isFinite(pricePerThousand) || pricePerThousand <= 0) continue;
       services.push({
         id: String(p.id),
