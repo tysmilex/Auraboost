@@ -1,18 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { costInNgn, pricingFromRow, sellingPricePer1k, type ProviderPricing } from "@/lib/pricing";
-import { detectSubcategory, displayPlatform } from "./taxonomy";
+import { categoryLabel, detectSubcategory, displayPlatform, isTestRecord } from "./taxonomy";
+import { buildServiceFacts, cleanServiceName, type ServiceFacts } from "./service-details";
 
-/**
- * The customer catalogue, in one read.
- *
- * Only active products are returned. Provider identity, upstream service ids and
- * wholesale cost are never included. Prices are the same Naira price per 1,000
- * that the database charges in place_product_order, so the screen and the wallet
- * can never disagree.
- */
 export type MarketplaceService = {
   id: string;
+  supplier_id: string;
   platform: string;
   subcategory: string;
   category: string | null;
@@ -24,12 +18,8 @@ export type MarketplaceService = {
   refill: boolean;
   refill_days: number | null;
   cancellable: boolean;
-  start_time: string | null;
-  delivery_time: string | null;
-  delivery_speed: string | null;
-  retention: string | null;
-  refill_status: string | null;
-  avg_time: string | null;
+  service_type: string | null;
+  facts: ServiceFacts;
   mapping_ok: boolean;
 };
 
@@ -51,9 +41,7 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
         .from("products")
-        .select(
-          "id, platform, category, display_name, description, provider, provider_service_id, is_active, price_override_per_1k, refill_status, avg_time",
-        )
+        .select("id, platform, category, display_name, description, provider, provider_service_id, is_active, price_override_per_1k, refill_status, avg_time")
         .eq("is_active", true)
         .order("display_name")
         .range(from, from + PAGE - 1);
@@ -66,14 +54,11 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       return { settlementCurrency: "NGN", services: [], updatedAt: new Date().toISOString() };
     }
 
-    // Provider specs and costs, paged so a large catalogue is never cut short.
     const ps: any[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
         .from("provider_services")
-        .select(
-          "provider, service_id, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, start_time, delivery_time, delivery_speed, retention, availability",
-        )
+        .select("provider, service_id, name, category, service_type, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, start_time, delivery_time, delivery_speed, retention, drop_info, availability")
         .range(from, from + PAGE - 1);
       if (error) throw new Error(error.message);
       if (!data?.length) break;
@@ -94,8 +79,12 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     const services: MarketplaceService[] = [];
     for (const p of products) {
       const spec = specByKey.get(`${p.provider}::${p.provider_service_id}`);
-      if (!spec) continue; // no mapping: the order could not be sent, so do not offer it
+      if (!spec) continue;
       if (spec.availability === "unavailable") continue;
+      if (isTestRecord(spec.category ?? p.category, p.display_name ?? spec.name)) continue;
+
+      const serviceType = spec.service_type ? String(spec.service_type) : "Default";
+      if (serviceType !== "Default") continue;
 
       const cfg = pricing.get(String(p.provider)) ?? pricingFromRow(null, fallbackMarkup);
       const cost = Number(spec.cost_per_1k);
@@ -105,39 +94,42 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       const price = override != null && Number.isFinite(override) && override >= 0 ? override : computed;
       if (!Number.isFinite(price) || price <= 0) continue;
 
-      const platform = displayPlatform(p.platform);
+      const platform = displayPlatform(p.platform, spec.category ?? p.category, spec.name ?? p.display_name);
+      const categoryText = spec.category ?? p.category ?? null;
+      const subcategory = detectSubcategory(platform, categoryText, spec.name ?? p.display_name);
+      const displayName = cleanServiceName(String(p.display_name || spec.name || `Service ${spec.service_id}`));
+      const facts = buildServiceFacts({
+        name: String(spec.name ?? displayName),
+        category: categoryText,
+        platform,
+        refill: Boolean(spec.refill),
+        refillDays: spec.refill_days != null ? Number(spec.refill_days) : null,
+        avgTime: spec.delivery_time ?? p.avg_time ?? null,
+      });
+
       services.push({
         id: p.id,
+        supplier_id: String(spec.service_id),
         platform,
-        subcategory: detectSubcategory(platform, p.category, p.display_name),
-        category: p.category ?? null,
-        display_name: p.display_name,
+        subcategory: categoryLabel(platform, subcategory, displayName),
+        category: categoryText,
+        display_name: displayName,
         description: p.description ?? null,
-        // Kept as a number for display; the wallet is debited by the database.
-        price_per_1k_ngn: Math.round(price * 100) / 100,
+        price_per_1k_ngn: Math.round(price * 10000) / 10000,
         min_order: Math.max(1, Number(spec.min_order ?? 1)),
         max_order: Math.max(1, Number(spec.max_order ?? 100000)),
         refill: Boolean(spec.refill),
         refill_days: spec.refill_days != null ? Number(spec.refill_days) : null,
         cancellable: Boolean(spec.cancellable),
-        start_time: spec.start_time ?? null,
-        delivery_time: spec.delivery_time ?? null,
-        delivery_speed: spec.delivery_speed ?? null,
-        retention: spec.retention ?? null,
-        refill_status: p.refill_status ?? null,
-        avg_time: p.avg_time ?? null,
+        service_type: serviceType,
+        facts,
         mapping_ok: true,
       });
     }
 
-    return {
-      settlementCurrency: "NGN",
-      services,
-      updatedAt: new Date().toISOString(),
-    };
+    return { settlementCurrency: "NGN", services, updatedAt: new Date().toISOString() };
   });
 
-/** Kept next to the catalogue so a future admin screen can reuse the same maths. */
 export function ngnCostOf(costPer1k: number, cfg: ProviderPricing): number {
   return costInNgn(costPer1k, cfg);
 }
