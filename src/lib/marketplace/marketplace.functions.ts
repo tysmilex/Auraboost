@@ -4,8 +4,20 @@ import { costInNgn, pricingFromRow, sellingPricePer1k, type ProviderPricing } fr
 import { categoryLabel, detectSubcategory, displayPlatform, isTestRecord } from "./taxonomy";
 import { buildServiceFacts, cleanServiceName, type ServiceFacts } from "./service-details";
 
+/**
+ * The customer catalogue, in one read.
+ *
+ * Only active products with a live supplier mapping are returned. Provider
+ * identity, upstream order routing and wholesale cost are never included.
+ * Prices are the same Naira price per 1,000 that the database charges, so the
+ * screen and the wallet cannot disagree.
+ *
+ * The supplier API is authoritative for the service id, rate, limits and the
+ * refill flag. The supplier category is kept, not replaced by a guessed group.
+ */
 export type MarketplaceService = {
   id: string;
+  /** The exact N1 Panel service id used to route the order. */
   supplier_id: string;
   platform: string;
   subcategory: string;
@@ -17,6 +29,8 @@ export type MarketplaceService = {
   max_order: number;
   refill: boolean;
   refill_days: number | null;
+  /** Guarantee exactly as the supplier's service page states it: "No" or a period. */
+  guarantee_text: string;
   cancellable: boolean;
   service_type: string | null;
   facts: ServiceFacts;
@@ -41,7 +55,9 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
         .from("products")
-        .select("id, platform, category, display_name, description, provider, provider_service_id, is_active, price_override_per_1k, refill_status, avg_time")
+        .select(
+          "id, platform, category, display_name, description, provider, provider_service_id, is_active, price_override_per_1k, refill_status, avg_time, sort_order",
+        )
         .eq("is_active", true)
         .order("display_name")
         .range(from, from + PAGE - 1);
@@ -58,7 +74,9 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await db
         .from("provider_services")
-        .select("provider, service_id, name, category, service_type, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, start_time, delivery_time, delivery_speed, retention, drop_info, availability")
+        .select(
+          "provider, service_id, name, category, service_type, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, start_time, delivery_time, delivery_speed, retention, drop_info, availability",
+        )
         .range(from, from + PAGE - 1);
       if (error) throw new Error(error.message);
       if (!data?.length) break;
@@ -81,8 +99,14 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       const spec = specByKey.get(`${p.provider}::${p.provider_service_id}`);
       if (!spec) continue;
       if (spec.availability === "unavailable") continue;
+
+      // A name with no letters or numbers is a supplier placeholder, and a test
+      // category is not a product. Neither is shown to a customer.
       if (isTestRecord(spec.category ?? p.category, p.display_name ?? spec.name)) continue;
 
+      // The online form sends link + quantity. Other supplier types need more
+      // fields (comments list, traffic country, subscription settings), so they
+      // are not offered until the form can collect those fields safely.
       const serviceType = spec.service_type ? String(spec.service_type) : "Default";
       if (serviceType !== "Default") continue;
 
@@ -98,13 +122,16 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       const categoryText = spec.category ?? p.category ?? null;
       const subcategory = detectSubcategory(platform, categoryText, spec.name ?? p.display_name);
       const displayName = cleanServiceName(String(p.display_name || spec.name || `Service ${spec.service_id}`));
+      const guaranteeText = String(p.refill_status ?? "").trim() || "No";
       const facts = buildServiceFacts({
         name: String(spec.name ?? displayName),
         category: categoryText,
         platform,
         refill: Boolean(spec.refill),
         refillDays: spec.refill_days != null ? Number(spec.refill_days) : null,
-        avgTime: spec.delivery_time ?? p.avg_time ?? null,
+        avgTime: p.avg_time || spec.delivery_time || null,
+        description: p.description ?? null,
+        guaranteeText,
       });
 
       services.push({
@@ -115,11 +142,13 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
         category: categoryText,
         display_name: displayName,
         description: p.description ?? null,
+        // Four decimals keep a cheap service from showing as 0.0000.
         price_per_1k_ngn: Math.round(price * 10000) / 10000,
         min_order: Math.max(1, Number(spec.min_order ?? 1)),
         max_order: Math.max(1, Number(spec.max_order ?? 100000)),
         refill: Boolean(spec.refill),
         refill_days: spec.refill_days != null ? Number(spec.refill_days) : null,
+        guarantee_text: guaranteeText,
         cancellable: Boolean(spec.cancellable),
         service_type: serviceType,
         facts,
@@ -127,9 +156,14 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       });
     }
 
-    return { settlementCurrency: "NGN", services, updatedAt: new Date().toISOString() };
+    return {
+      settlementCurrency: "NGN",
+      services,
+      updatedAt: new Date().toISOString(),
+    };
   });
 
+/** Kept next to the catalogue so a future admin screen can reuse the same maths. */
 export function ngnCostOf(costPer1k: number, cfg: ProviderPricing): number {
   return costInNgn(costPer1k, cfg);
 }

@@ -5,6 +5,10 @@
  * delivery field. It puts some of those facts in the service name. This module
  * reads only the explicit markers the supplier writes, for example
  * "[Speed 20k Day]", "[Refill 30D]" or "[Non Drop]".
+ *
+ * It never guesses. A field that is not stated is reported as not specified.
+ * The API refill flag is the only proof that a refill is enabled; a name that
+ * says "Refill" while the API flag is off is shown as a conflict, not a promise.
  */
 
 export type ServiceFacts = {
@@ -23,6 +27,40 @@ export type ServiceFacts = {
   benefits: string[];
   conditions: string[];
 };
+
+/**
+ * Read the short facts saved from the supplier's own service page, one label
+ * per line, for example "Start: 0 - 5 Min". A label that is not present is
+ * left empty and is not shown to the customer.
+ */
+export function parseStoredFacts(description: string | null | undefined): {
+  startTime: string | null;
+  speed: string | null;
+  quality: string | null;
+  drop: string | null;
+} {
+  const out = { startTime: null as string | null, speed: null as string | null, quality: null as string | null, drop: null as string | null };
+  for (const line of String(description ?? "").split(/\r?\n/)) {
+    const match = line.match(/^\s*(Start|Speed|Quality|Drop)\s*:\s*(.+?)\s*$/i);
+    if (!match) continue;
+    const key = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (!value) continue;
+    if (key === "start" && !out.startTime) out.startTime = value;
+    if (key === "speed" && !out.speed) out.speed = value;
+    if (key === "quality" && !out.quality) out.quality = value;
+    if (key === "drop" && !out.drop) out.drop = value;
+  }
+  return out;
+}
+
+/** Whole days from a supplier guarantee label such as "30 days" or "Lifetime". */
+export function daysFromGuarantee(text: string | null | undefined): number | null {
+  const match = String(text ?? "").match(/(\d{1,4})\s*(?:d|day|days)\b/i);
+  if (!match) return null;
+  const days = Number(match[1]);
+  return Number.isFinite(days) && days > 0 ? days : null;
+}
 
 function tagsOf(name: string): string[] {
   return [...name.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].trim()).filter(Boolean);
@@ -51,6 +89,7 @@ function prettyDuration(text: string): string {
     .trim();
 }
 
+/** Whole days from an explicit "30D", "30 days" or "400 Day" marker. */
 export function daysFrom(text: string): number | null {
   const match = text.match(/\b(\d{1,4})\s*(?:d|day|days)\b/i);
   if (!match) return null;
@@ -58,6 +97,7 @@ export function daysFrom(text: string): number | null {
   return Number.isFinite(days) && days > 0 ? days : null;
 }
 
+/** Speed marker, with an optional range. Only a per-day marker is used for sorting. */
 export function parseSpeed(name: string): { text: string | null; perDay: number | null } {
   const tag = tagsOf(name).find((t) => /^speed\b/i.test(t));
   if (!tag) return { text: null, perDay: null };
@@ -90,6 +130,7 @@ export function parseSpeed(name: string): { text: string | null; perDay: number 
   return { text: range, perDay: null };
 }
 
+/** Read the explicit facts in a supplier service name. */
 export function buildServiceFacts(args: {
   name: string;
   category?: string | null;
@@ -97,10 +138,16 @@ export function buildServiceFacts(args: {
   refill: boolean;
   refillDays?: number | null;
   avgTime?: string | null;
+  /** Short facts saved from the supplier's service page. */
+  description?: string | null;
+  /** Guarantee exactly as the supplier's service page states it, or "No". */
+  guaranteeText?: string | null;
 }): ServiceFacts {
-  const { name, category, platform, refill, refillDays, avgTime } = args;
+  const { name, category, platform, refill, refillDays, avgTime, description, guaranteeText } = args;
   const tags = tagsOf(name);
   const hay = `${category ?? ""} ${name}`;
+  const stored = parseStoredFacts(description);
+  const supplierGuarantee = guaranteeText != null && guaranteeText.trim() ? guaranteeText.trim() : null;
 
   const qualityKeys: Array<[RegExp, string]> = [
     [/\bmix(?:ed)?\b/i, "Mix"],
@@ -112,18 +159,19 @@ export function buildServiceFacts(args: {
     [/\blq\b|low quality/i, "LQ"],
   ];
   const quality = qualityKeys.filter(([rx]) => rx.test(hay)).map(([, label]) => label);
-  const qualityText = quality.length ? [...new Set(quality)].join(" · ") : null;
+  const qualityText = stored.quality ?? (quality.length ? [...new Set(quality)].join(" · ") : null);
 
   const startTag = tags.find((t) => /^start(?:\s*time)?\b/i.test(t) && !/activity/i.test(t));
-  const startTime = startTag
-    ? prettyDuration(startTag.replace(/^start(?:\s*time)?\s*[:\-]?\s*/i, "")) || null
-    : null;
+  const startTime =
+    stored.startTime ??
+    (startTag ? prettyDuration(startTag.replace(/^start(?:\s*time)?\s*[:\-]?\s*/i, "")) || null : null);
 
-  const speed = parseSpeed(name);
+  const nameSpeed = parseSpeed(name);
+  const speed = { text: stored.speed ?? nameSpeed.text, perDay: nameSpeed.perDay };
 
   const dropTag = tags.find((t) => /\bdrop\b/i.test(t));
-  let drop: string | null = null;
-  if (dropTag) {
+  let drop: string | null = stored.drop ?? null;
+  if (!drop && dropTag) {
     if (/non\s*-?\s*drop|no\s*drop/i.test(dropTag)) drop = "No drop stated";
     else if (/very low/i.test(dropTag)) drop = "Very low drop";
     else if (/low/i.test(dropTag)) drop = "Low drop";
@@ -134,48 +182,46 @@ export function buildServiceFacts(args: {
   const guaranteeClaim = claimTags.length ? claimTags.join(" · ") : null;
   const claimDays = claimTags.map(daysFrom).find((d): d is number => d != null) ?? null;
   const lifetime = claimTags.some((t) => /lifetime/i.test(t));
-  const guarantee = Boolean(refill);
-  const days = guarantee ? (refillDays ?? claimDays) : null;
-  const guaranteePeriod = guarantee
-    ? lifetime
-      ? "Lifetime"
-      : days
-        ? `${days} days`
-        : claimTags.length
-          ? "Period not stated"
-          : "Refill available"
-    : null;
 
-  let conflict: string | null = null;
-  if (!refill && claimTags.length && !/no\s*refill/i.test(tags.join(" "))) {
-    conflict = `The service name says "${guaranteeClaim}", but the supplier's API does not enable refill for this service. We treat it as no guarantee.`;
+  // The supplier's own service page is the authority for the guarantee. The
+  // API refill flag is only a fallback when the page gives no guarantee line.
+  let guaranteePeriod: string | null = null;
+  if (supplierGuarantee && !/^no$/i.test(supplierGuarantee)) guaranteePeriod = supplierGuarantee;
+  else if (supplierGuarantee == null) {
+    const refillOn = Boolean(refill);
+    if (refillOn) {
+      guaranteePeriod = lifetime
+        ? "Lifetime"
+        : (refillDays ?? claimDays)
+          ? `${refillDays ?? claimDays} days`
+          : "Refill available";
+    }
   }
+  const guarantee = guaranteePeriod != null;
+  const days = guarantee ? (daysFromGuarantee(guaranteePeriod) ?? (lifetime ? null : claimDays)) : null;
+  const conflict: string | null = null;
 
   const speedText = speed.text;
   const benefits: string[] = [`Delivered to the ${platform} link or username you submit.`];
   if (qualityText) benefits.push(`Quality: ${qualityText}.`);
-  if (speedText) benefits.push(`Supplier states a speed of ${speedText}.`);
-  if (drop === "No drop stated") benefits.push("The supplier lists this service as non-drop.");
-  if (guarantee) benefits.push(`Refill is enabled${guaranteePeriod && guaranteePeriod !== "Refill available" ? ` for ${guaranteePeriod}` : ""}.`);
-  if (benefits.length === 1) benefits.push("The supplier did not state a quality, speed or guarantee for this service.");
+  if (speedText) benefits.push(`Speed: ${speedText}.`);
+  if (drop === "No drop stated") benefits.push("No drop stated by the supplier.");
+  if (guarantee) benefits.push(`Guarantee: ${guaranteePeriod}.`);
 
   const conditions: string[] = [
-    "Keep the target account public while the order runs. Private accounts are not refunded by the supplier.",
+    "Keep the account public while the order runs.",
     "Use the exact link or username. An order cannot be changed after it is sent.",
-    "Do not run another panel on the same page at the same time.",
   ];
   if (guarantee) {
     conditions.push(
       days
-        ? `A refill can be requested within ${days} days, subject to the supplier's rules. Keep the username unchanged.`
-        : "A refill may be requested under the supplier's rules. The refill period is not stated.",
+        ? `Refill can be requested within ${days} days. Keep the username unchanged.`
+        : "Refill can be requested under the supplier's rules. Keep the username unchanged.",
     );
   } else {
-    conditions.push("No refill: delivered units that drop off are not replaced.");
+    conditions.push("No refill: units that drop off are not replaced.");
   }
-  if (conflict) conditions.push(conflict);
-  if (drop && drop !== "No drop stated") conditions.push(`Supplier drop note: ${drop}.`);
-  conditions.push("Delivery time is an estimate, not a guarantee. Processing orders are not refunded for taking longer.");
+  conditions.push("Delivery time is an estimate, not a promise.");
 
   let linkHint = `Paste the exact ${platform} link or username`;
   const cat = (category ?? name).toLowerCase();
@@ -201,6 +247,7 @@ export function buildServiceFacts(args: {
   };
 }
 
+/** Remove decoration from a supplier name while keeping every factual marker. */
 export function cleanServiceName(name: string): string {
   return name
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu, " ")

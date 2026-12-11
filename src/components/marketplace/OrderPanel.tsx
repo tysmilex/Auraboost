@@ -12,6 +12,11 @@ import { orderChargeNgn, validateOrderLink, validateQuantity } from "@/lib/marke
 
 const QUICK_QTY = [100, 500, 1000, 5000, 10000];
 
+/**
+ * Service details, then the order form. The price shown is the Naira price per
+ * 1,000 converted for display; the database charges the wallet, so a changed
+ * browser value can never change what is owed.
+ */
 export function OrderPanel({
   service,
   balance,
@@ -24,7 +29,7 @@ export function OrderPanel({
   onToggleFavourite: () => void;
 }) {
   const qc = useQueryClient();
-  const { currency, format, formatNative } = useCurrency();
+  const { format } = useCurrency();
   const placeFn = useServerFn(placeMarketplaceOrder);
   const submitting = useRef(false);
 
@@ -62,9 +67,9 @@ export function OrderPanel({
       : !qtyCheck.ok
         ? qtyCheck.error
         : !chargeOk
-          ? `This quantity is below the minimum charge. Use at least ${minQtyForCharge.toLocaleString()} units.`
+          ? `This quantity is below the ₦${minimumCharge.toFixed(2)} minimum charge. Use at least ${minQtyForCharge.toLocaleString()} units.`
           : !fundsOk
-            ? `Not enough wallet balance. You need ${format(charge)} and your wallet holds ${formatNative(balance)}.`
+            ? `Not enough wallet balance. This order costs ${format(charge)}.`
             : "";
 
   async function paste() {
@@ -114,7 +119,9 @@ export function OrderPanel({
             {service.platform} · {service.subcategory}
           </p>
           <h2 className="mt-0.5 text-base font-semibold leading-snug">{service.display_name}</h2>
-          <p className="mt-1 font-mono text-[10px] text-muted-foreground">Service ID: {service.supplier_id}</p>
+          <p className="mt-1.5 inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 font-mono text-[11px] font-bold tracking-wide text-foreground">
+            Service ID: {service.supplier_id}
+          </p>
         </div>
         <button
           type="button"
@@ -158,9 +165,19 @@ export function OrderPanel({
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="order-qty" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Quantity
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="order-qty" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Quantity
+            </label>
+            <span className="flex items-center gap-1.5 text-[10px] font-semibold tabular-nums">
+              <span className="rounded-md border border-border bg-background px-1.5 py-0.5 text-slate">
+                Min {service.min_order.toLocaleString()}
+              </span>
+              <span className="rounded-md border border-border bg-background px-1.5 py-0.5 text-slate">
+                Max {service.max_order.toLocaleString()}
+              </span>
+            </span>
+          </div>
           <input
             id="order-qty"
             type="number"
@@ -186,7 +203,7 @@ export function OrderPanel({
             ))}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Allowed range: {service.min_order.toLocaleString()} to {service.max_order.toLocaleString()}.
+            Enter a whole number from {service.min_order.toLocaleString()} to {service.max_order.toLocaleString()}.
           </p>
         </div>
 
@@ -198,14 +215,9 @@ export function OrderPanel({
             </div>
             <Sparkles className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
           </div>
-          <div className="mt-2 space-y-0.5 text-[11px] text-primary-dark/90">
-            <p>
-              {service.price_per_1k_ngn.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} NGN per 1,000 ×{" "}
-              {qty.toLocaleString()} = {charge.toLocaleString("en-NG", { minimumFractionDigits: 2 })} NGN
-            </p>
-            {currency !== "NGN" && <p>Your wallet is charged in Naira: {formatNative(charge)}</p>}
-            <p>Wallet balance: {formatNative(balance)}</p>
-          </div>
+          <p className="mt-1.5 text-[11px] text-primary-dark/90">
+            {qty.toLocaleString()} × {format(service.price_per_1k_ngn)} per 1,000
+          </p>
         </div>
 
         {showProblem && problem && (
@@ -235,8 +247,7 @@ export function OrderPanel({
         <p className="flex items-start gap-1.5 text-center text-[10px] leading-relaxed text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            Your wallet is charged once. If the supplier rejects the order, the full amount is returned. The order is
-            routed with service ID {service.supplier_id}.
+            If the order is rejected, the full amount returns to your wallet.
           </span>
         </p>
       </section>
