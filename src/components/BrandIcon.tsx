@@ -7,6 +7,7 @@ const SLUGS: Record<string, { slug: string; color: string }> = {
   telegram: { slug: "telegram", color: "26A5E4" },
   twitter: { slug: "x", color: "000000" },
   "twitter-x": { slug: "x", color: "000000" },
+  "twitter / x": { slug: "x", color: "000000" },
   x: { slug: "x", color: "000000" },
   spotify: { slug: "spotify", color: "1DB954" },
   snapchat: { slug: "snapchat", color: "FFFC00" },
@@ -51,6 +52,15 @@ export function BrandIcon({ name, className = "h-5 w-5" }: { name: string; class
     );
   }
 
+  if (key === "website" || key === "web") {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18" />
+      </svg>
+    );
+  }
+
   if (key === "all") {
     return (
       <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -61,19 +71,8 @@ export function BrandIcon({ name, className = "h-5 w-5" }: { name: string; class
 
   const brand = SLUGS[key];
   if (brand) {
-    return (
-      <img
-        src={`https://cdn.simpleicons.org/${brand.slug}/${brand.color}`}
-        alt={`${name} logo`}
-        loading="lazy"
-        className={`${className} object-contain`}
-      />
-    );
+    return <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.color}`} alt={`${name} logo`} loading="lazy" className={`${className} object-contain`} />;
   }
 
-  return (
-    <span className={`${className} grid place-items-center rounded-md bg-muted text-[10px] font-black uppercase`}>
-      {key.slice(0, 2)}
-    </span>
-  );
+  return <span className={`${className} grid place-items-center rounded-md bg-muted text-[10px] font-black uppercase`}>{key.slice(0, 2)}</span>;
 }
