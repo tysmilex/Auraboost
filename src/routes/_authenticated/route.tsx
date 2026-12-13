@@ -1,17 +1,26 @@
-import { createFileRoute, Outlet, redirect, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  Link,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ShoppingCart, Layers, Sparkles, ListOrdered, Wallet, Users, LifeBuoy,
-  LayoutDashboard, Megaphone, Handshake, PlusCircle, FileText, Terminal,
-  UserCircle2, LogOut, Menu, X, Sun, Moon, ChevronDown, ShieldCheck,
+  ShoppingCart, Layers, Sparkles, ListOrdered, Wallet, LifeBuoy,
+  LayoutDashboard, Megaphone, Handshake, FileText, Terminal,
+  UserCircle2, LogOut, Menu, X, Sun, Moon, ChevronDown, ShieldCheck, PlusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { deriveUsername } from "@/lib/username";
+import { getGuardedUser, resetAuthGuard } from "@/lib/auth-guard";
 import { BrandMark } from "@/components/site/Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { useCurrency } from "@/components/CurrencyProvider";
+import { NotificationBell, NotificationProvider } from "@/components/notifications/NotificationCenter";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -27,27 +36,13 @@ export const Route = createFileRoute("/_authenticated")({
       }
     };
 
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    // Cached for a short time, so a menu click does not wait for the network.
+    const user = await getGuardedUser();
+    if (!user) {
       rememberDestination();
       throw redirect({ to: "/auth" });
     }
-    // Google already verified the address, so only email accounts wait for a code.
-    const provider = data.user.app_metadata?.provider ?? "email";
-    if (provider === "email" && !data.user.email_confirmed_at) {
-      await supabase.auth.signOut();
-      throw redirect({ to: "/auth" });
-    }
-    const { data: profile, error: profileError } = await supabase
-      .from("customer_profiles")
-      .select("status")
-      .eq("user_id", data.user.id)
-      .maybeSingle();
-    if (profileError || !profile || profile.status !== "active") {
-      await supabase.auth.signOut();
-      throw redirect({ to: "/auth" });
-    }
-    return { user: data.user };
+    return { user };
   },
   component: AuthenticatedShell,
 });
@@ -58,12 +53,10 @@ const NAV = [
   { to: "/services-catalog", label: "Services", icon: Sparkles },
   { to: "/orders", label: "Orders", icon: ListOrdered },
   { to: "/wallet", label: "Add Funds", icon: Wallet },
-  { to: "/child-panel", label: "Child Panel", icon: Users },
   { to: "/tickets", label: "Tickets", icon: LifeBuoy },
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/updates", label: "Updates", icon: Megaphone },
   { to: "/affiliates", label: "Affiliates", icon: Handshake },
-  { to: "/request-service", label: "Request Service", icon: PlusCircle },
   { to: "/terms", label: "Terms", icon: FileText },
   { to: "/api", label: "API", icon: Terminal },
   { to: "/account", label: "Account", icon: UserCircle2 },
@@ -71,6 +64,14 @@ const NAV = [
 
 function AuthenticatedShell() {
   const { user } = Route.useRouteContext();
+  return (
+    <NotificationProvider userId={user.id}>
+      <DashboardShell user={user} />
+    </NotificationProvider>
+  );
+}
+
+function DashboardShell({ user }: { user: { id: string; email?: string | null } }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -79,7 +80,7 @@ function AuthenticatedShell() {
     return document.documentElement.classList.contains("dark");
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { format } = useCurrency();
+  const { format, currency } = useCurrency();
 
   useEffect(() => {
     const saved = localStorage.getItem("ef-theme");
@@ -112,11 +113,13 @@ function AuthenticatedShell() {
         .eq("user_id", user.id).maybeSingle();
       return data ?? { balance: 0, currency: "NGN" };
     },
+    staleTime: 15_000,
   });
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        resetAuthGuard();
         qc.clear();
         navigate({ to: "/auth", replace: true });
       }
@@ -127,17 +130,19 @@ function AuthenticatedShell() {
   async function handleSignOut() {
     await qc.cancelQueries();
     qc.clear();
+    resetAuthGuard();
     await supabase.auth.signOut();
     toast.success("Signed out");
     navigate({ to: "/auth", replace: true });
   }
 
   const username = deriveUsername(user.email, user.id);
+  const balance = Number(wallet?.balance ?? 0);
 
   return (
     <div className="min-h-screen flex bg-secondary dark:bg-background">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-60 bg-charcoal text-white flex flex-col transition-transform ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-60 bg-charcoal text-white flex flex-col transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
         <div className="h-14 lg:h-16 px-5 flex items-center justify-between border-b border-white/10">
           <Link to="/services" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
             <BrandMark className="h-7 w-7 text-primary" />
@@ -154,7 +159,9 @@ function AuthenticatedShell() {
               <Link
                 key={n.to}
                 to={n.to}
+                preload="intent"
                 onClick={() => setOpen(false)}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   active
                     ? "bg-primary text-white"
@@ -187,42 +194,68 @@ function AuthenticatedShell() {
 
       {/* Main */}
       <div className="flex-1 lg:ml-60 min-w-0 flex flex-col">
-        {/* Top bar — icon-only wallet action on phones so nothing wraps */}
-        <header className="sticky top-0 z-20 h-14 sm:h-16 bg-white dark:bg-card border-b border-border flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
-              <Menu className="h-5 w-5" />
-            </button>
-            <Link to="/services" className="flex items-center gap-2 min-w-0 lg:hidden">
-              <BrandMark className="h-6 w-6 shrink-0 text-primary" />
-              <span className="truncate font-display text-[15px] font-semibold">AuraBoost</span>
-            </Link>
+        <header className="sticky top-0 z-20 bg-white dark:bg-card border-b border-border">
+          {/* First row: identity + actions */}
+          <div className="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
+                <Menu className="h-5 w-5" />
+              </button>
+              <Link to="/services" className="flex items-center gap-2 min-w-0 lg:hidden">
+                <BrandMark className="h-6 w-6 shrink-0 text-primary" />
+                <span className="truncate font-display text-[15px] font-semibold">AuraBoost</span>
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-3">
+              {/* Desktop wallet items */}
+              <CurrencySelect className="hidden md:inline-flex" />
+              <div className="hidden md:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
+                <Wallet className="h-4 w-4 text-primary" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
+                <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
+                  {format(balance, "NGN")}
+                </span>
+              </div>
+              <Link
+                to="/wallet"
+                aria-label="Fund your wallet"
+                className="hidden sm:inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-primary px-2.5 sm:px-4 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-primary-hover"
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Fund Wallet</span>
+              </Link>
+              <NotificationBell />
+              <button
+                onClick={toggleTheme}
+                aria-label="Toggle theme"
+                className="hidden sm:grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-border hover:bg-secondary transition-colors"
+              >
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+              <ProfileMenu username={username} email={user.email ?? ""} onSignOut={handleSignOut} />
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <CurrencySelect className="hidden sm:inline-flex h-10" />
-            <div className="hidden sm:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
-              <Wallet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
-                {format(Number(wallet?.balance ?? 0), "NGN")}
-              </span>
-            </div>
+          {/* Second row, phones only: currency, wallet and funding stay reachable */}
+          <div className="md:hidden flex items-center gap-2 border-t border-border px-3 py-1.5">
+            <CurrencySelect className="min-w-0 flex-1" />
             <Link
               to="/wallet"
-              aria-label={`Fund wallet`}
-              className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-primary px-2.5 sm:px-4 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-primary-hover"
+              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5"
+              aria-label={`Wallet balance ${format(balance, "NGN")}. Open Add Funds`}
             >
-              <PlusCircle className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">Fund Wallet</span>
+              <Wallet className="h-4 w-4 shrink-0 text-primary" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
+              <span className="truncate text-[13px] font-bold tabular-nums">{format(balance, "NGN")}</span>
             </Link>
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-border hover:bg-secondary transition-colors"
+            <Link
+              to="/wallet"
+              aria-label="Fund your wallet"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-white hover:bg-primary-hover"
             >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <ProfileMenu username={username} email={user.email ?? ""} onSignOut={handleSignOut} />
+              <PlusCircle className="h-4 w-4" />
+            </Link>
           </div>
         </header>
 
@@ -270,7 +303,7 @@ function ProfileMenu({ username, email, onSignOut }: { username: string; email: 
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
             </div>
           </div>
-          <Link to="/account" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary">
+          <Link to="/account" preload="intent" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary">
             <UserCircle2 className="h-4 w-4" /> Account
           </Link>
           <button onClick={onSignOut} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary text-left">

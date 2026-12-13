@@ -8,6 +8,7 @@ import { useCurrency } from "@/components/CurrencyProvider";
 import { placeMarketplaceOrder } from "@/lib/marketplace/place-order.functions";
 import type { MarketplaceService } from "@/lib/marketplace/marketplace.functions";
 import { ServiceDetails } from "./ServiceDetails";
+import { useNotifications } from "@/components/notifications/NotificationCenter";
 import { orderChargeNgn, validateOrderLink, validateQuantity } from "@/lib/marketplace/order-input";
 
 const QUICK_QTY = [100, 500, 1000, 5000, 10000];
@@ -30,6 +31,7 @@ export function OrderPanel({
 }) {
   const qc = useQueryClient();
   const { format } = useCurrency();
+  const { notifyOrderPlaced } = useNotifications();
   const placeFn = useServerFn(placeMarketplaceOrder);
   const submitting = useRef(false);
 
@@ -93,8 +95,17 @@ export function OrderPanel({
         toast.error(result?.error ?? "The order could not be placed.");
         return;
       }
+      const placed = result.order as any;
+      notifyOrderPlaced({
+        orderId: String(placed?.id ?? ""),
+        service: service.display_name,
+        quantity: Number(placed?.quantity ?? qty),
+        amount: Number(placed?.price ?? charge),
+        status: String(placed?.status ?? "pending"),
+      });
       toast.success("Order placed. Your wallet was charged and the order is being processed.");
       qc.invalidateQueries({ queryKey: ["wallet"] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["marketplace"] });
       setLink("");

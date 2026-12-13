@@ -37,7 +37,7 @@ function InfoTip({ term }: { term: keyof typeof HELP }) {
       </button>
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-56 -translate-x-1/2 rounded-lg bg-charcoal px-3 py-2 text-[11px] font-normal leading-relaxed text-white opacity-0 shadow-xl transition-opacity group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
+        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-[min(14rem,70vw)] -translate-x-1/2 rounded-lg bg-charcoal px-3 py-2 text-[11px] font-normal leading-relaxed text-white shadow-xl group-hover/tip:block group-focus-within/tip:block"
       >
         {HELP[term]}
       </span>
@@ -88,21 +88,10 @@ export function ServiceDetails({ service }: { service: MarketplaceService }) {
           <h3 className="text-sm font-semibold">Service details</h3>
           <p className="mt-0.5 text-[11px] text-muted-foreground">Facts from the supplier's service page.</p>
         </div>
-        <span className="rounded-full border border-border bg-secondary px-2 py-1 font-mono text-[10px] font-bold text-slate">
+        <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-1 font-mono text-[10px] font-bold text-foreground">
           ID {service.supplier_id}
         </span>
       </div>
-
-      {service.description?.trim() ? (
-        <div className="space-y-1 rounded-xl border border-border bg-secondary/50 p-3 text-[12px] leading-relaxed text-slate">
-          {service.description
-            .split(/\r?\n/)
-            .filter(Boolean)
-            .map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-        </div>
-      ) : null}
 
       <dl className="grid grid-cols-2 gap-2">
         {f.startTime && <SpecCard icon={Clock3} label="Start time" value={f.startTime} term="Start time" />}
