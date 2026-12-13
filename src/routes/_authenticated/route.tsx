@@ -20,7 +20,7 @@ import { getGuardedUser, resetAuthGuard } from "@/lib/auth-guard";
 import { BrandMark } from "@/components/site/Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { useCurrency } from "@/components/CurrencyProvider";
-import { NotificationBell, NotificationProvider } from "@/components/notifications/NotificationCenter";
+import { OrderPopupProvider } from "@/components/orders/OrderStatusPopup";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -65,9 +65,9 @@ const NAV = [
 function AuthenticatedShell() {
   const { user } = Route.useRouteContext();
   return (
-    <NotificationProvider userId={user.id}>
+    <OrderPopupProvider userId={user.id}>
       <DashboardShell user={user} />
-    </NotificationProvider>
+    </OrderPopupProvider>
   );
 }
 
@@ -225,7 +225,6 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
                 <PlusCircle className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">Fund Wallet</span>
               </Link>
-              <NotificationBell />
               <button
                 onClick={toggleTheme}
                 aria-label="Toggle theme"

@@ -264,3 +264,19 @@
 .font-display {
   font-family: var(--font-display);
 }
+
+/* Time left on an order pop-up. */
+@keyframes popup-life {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.popup-life {
+  animation-name: popup-life;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}

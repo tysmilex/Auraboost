@@ -78,7 +78,11 @@ export function statusMeta(raw: string | null | undefined): StatusMeta {
   if (text === "complete" || text === "completed") return STATUS.completed;
   if (text === "partial" || text === "partially_completed") return STATUS.partial;
   if (text === "processing" || text === "submitted" || text === "queued") return STATUS.processing;
-  if (text === "cancelled" || text === "canceled" || text === "fail" || text === "failed") {
+  if (text === "fail" || text === "failed") {
+    // A failed order keeps the cancelled colours and tab, but says "Failed".
+    return { ...STATUS.canceled, label: "Failed" };
+  }
+  if (text === "cancelled" || text === "canceled") {
     return STATUS.canceled;
   }
   if (text === "refunded" || text === "refund") return STATUS.refunded;
