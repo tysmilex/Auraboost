@@ -238,7 +238,7 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
 
           {/* Second row, phones only: currency, wallet and funding stay reachable */}
           <div className="md:hidden flex items-center gap-2 border-t border-border px-3 py-1.5">
-            <CurrencySelect className="min-w-0 flex-1" />
+            <CurrencySelect className="shrink-0" />
             <Link
               to="/wallet"
               className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5"
