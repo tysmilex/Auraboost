@@ -2,21 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, HeartHandshake, Layers, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { PageHero, PublicLayout } from "@/components/site/PublicLayout";
 import { businessDefaults, site } from "@/config/site";
+import { breadcrumbSchema, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/about")({
-  head: () => ({
-    meta: [
-      { title: "About AuraBoost" },
-      {
-        name: "description",
-        content:
-          "What AuraBoost is, what it is for, and the principles behind how the platform handles accounts, orders and support.",
-      },
-      { property: "og:title", content: "About AuraBoost" },
-      { property: "og:description", content: "A social media marketing panel built around clarity and order history." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "About AuraBoost | Social Media Marketing Panel",
+      description:
+        "Learn what AuraBoost is: a social media marketing (SMM) panel for followers, likes and views, built around clear prices, order tracking and honest support.",
+      path: "/about",
+      graph: [breadcrumbSchema([{ name: "Home", path: "/" }, { name: "About", path: "/about" }])],
+    }),
   component: AboutPage,
 });
 

@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
+import { seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/refund-policy")({
-  head: () => ({
-    meta: [
-      { title: "Refund & Cancellation Policy | AuraBoost" },
-      { name: "description", content: "How cancellations and refunds are handled for AuraBoost orders and wallet balances." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "Refund & Cancellation Policy | AuraBoost",
+      description: "How cancellations and refunds are handled for AuraBoost social media orders and wallet balances.",
+      path: "/refund-policy",
+    }),
   component: RefundPage,
 });
 

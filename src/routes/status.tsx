@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CircleCheck, Clock3, CreditCard, ListChecks } from "lucide-react";
 import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
+import { breadcrumbSchema, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/status")({
-  head: () => ({ meta: [
-    { title: "Platform and Order Status | AuraBoost" },
-    { name: "description", content: "Understand AuraBoost platform areas and the order statuses shown in your account." },
-    { property: "og:title", content: "AuraBoost Status Guide" },
-    { property: "og:description", content: "Understand platform areas, order processing states, and where to check account-specific updates." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () =>
+    seoHead({
+      title: "Platform and Order Status Guide | AuraBoost",
+      description:
+        "Understand AuraBoost platform areas and the order statuses shown in your account, from pending to processing and completed.",
+      path: "/status",
+      graph: [breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Status", path: "/status" }])],
+    }),
   component: StatusPage,
 });
 

@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
+import { seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/terms-of-service")({
-  head: () => ({
-    meta: [
-      { title: "Terms of Service | AuraBoost" },
-      { name: "description", content: "The terms that apply when you create an AuraBoost account and place orders." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "Terms of Service | AuraBoost",
+      description: "The terms that apply when you create an AuraBoost account, add funds to your wallet and place social media service orders.",
+      path: "/terms-of-service",
+    }),
   component: TermsPage,
 });
 

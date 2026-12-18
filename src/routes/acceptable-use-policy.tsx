@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
+import { seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/acceptable-use-policy")({
-  head: () => ({
-    meta: [
-      { title: "Acceptable Use Policy | AuraBoost" },
-      { name: "description", content: "The content, links and behaviour that are not permitted when using AuraBoost." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "Acceptable Use Policy | AuraBoost",
+      description: "The content, links and behaviour that are not permitted when using AuraBoost services and the SMM panel.",
+      path: "/acceptable-use-policy",
+    }),
   component: AcceptableUsePage,
 });
 

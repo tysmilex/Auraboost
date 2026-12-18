@@ -2,16 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CreditCard, LifeBuoy, ListOrdered, ShieldAlert } from "lucide-react";
 import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
 import { AccessDoctor } from "@/components/engageflow/AccessDoctor";
+import { breadcrumbSchema, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/support")({
-  head: () => ({ meta: [
-    { title: "Support | AuraBoost" },
-    { name: "description", content: "Get help with AuraBoost orders, wallet funding, account access, and service questions, including an AI troubleshooter for account access problems." },
-    { property: "og:title", content: "AuraBoost Support" },
-    { property: "og:description", content: "Get help with orders, payments, account access, and service questions, with AI-powered account access troubleshooting." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () =>
+    seoHead({
+      title: "Support & Account Help | AuraBoost",
+      description:
+        "Get help with AuraBoost orders, wallet funding, account access and service questions, including an account access troubleshooter.",
+      path: "/support",
+      graph: [breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Support", path: "/support" }])],
+    }),
   component: SupportPage,
 });
 

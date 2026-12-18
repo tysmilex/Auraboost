@@ -75,20 +75,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AuraBoost | Social media growth, made simple" },
+      { title: "AuraBoost | Social Media Marketing Panel (SMM)" },
       {
         name: "description",
         content:
-          "AuraBoost is a social media marketing panel for creators, brands and resellers. Choose a platform, see the price, place an order and track it from your dashboard.",
+          "AuraBoost is a social media marketing (SMM) panel to buy Instagram followers, likes and views, TikTok followers and likes, YouTube views and other social media engagement services.",
       },
       { name: "author", content: "AuraBoost" },
-      { property: "og:title", content: "AuraBoost | Social media growth, made simple" },
+      { name: "theme-color", content: "#FF6A00" },
+      { property: "og:site_name", content: "AuraBoost" },
+      { property: "og:title", content: "AuraBoost | Social Media Marketing Panel (SMM)" },
       {
         property: "og:description",
         content:
           "Followers, likes, views and engagement for the platforms you use, ordered and tracked from one dashboard.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://www.auraboost.online/og-image.png" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -102,7 +105,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon-16x16.png?v=2", type: "image/png", sizes: "16x16" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2", sizes: "180x180" },
       { rel: "manifest", href: "/site.webmanifest" },
-      { name: "theme-color", content: "#FF6A00" },
     ],
   }),
 

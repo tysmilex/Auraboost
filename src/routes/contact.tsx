@@ -13,21 +13,17 @@ import {
   telLink,
   whatsappLink,
 } from "@/config/site";
+import { breadcrumbSchema, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [
-      { title: "Contact AuraBoost | Support and enquiries" },
-      {
-        name: "description",
-        content:
-          "Contact AuraBoost support with a question about your account, an order or funding. Messages are recorded and answered in writing.",
-      },
-      { property: "og:title", content: "Contact AuraBoost" },
-      { property: "og:description", content: "Reach AuraBoost support about accounts, orders and payments." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "Contact AuraBoost | Support and Enquiries",
+      description:
+        "Contact AuraBoost support with a question about your account, an order, wallet funding or a service. Every message is recorded and answered in writing.",
+      path: "/contact",
+      graph: [breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Contact", path: "/contact" }])],
+    }),
   component: ContactPage,
 });
 

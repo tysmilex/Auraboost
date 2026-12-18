@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CircleDollarSign, ClipboardList, Link2, Search } from "lucide-react";
 import { PublicInfoPage } from "@/components/engageflow/PublicInfoPage";
+import { breadcrumbSchema, seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/tutorials")({
-  head: () => ({ meta: [
-    { title: "Tutorials | AuraBoost Help" },
-    { name: "description", content: "Step-by-step guidance for funding your AuraBoost wallet, choosing a service, placing an order, and tracking progress." },
-    { property: "og:title", content: "AuraBoost Tutorials" },
-    { property: "og:description", content: "Learn how to fund your wallet, place social media orders, and track delivery." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () =>
+    seoHead({
+      title: "Tutorials: How to Order on AuraBoost | AuraBoost Help",
+      description:
+        "Step-by-step guidance for funding your AuraBoost wallet, choosing a social media service, placing an order and tracking delivery.",
+      path: "/tutorials",
+      graph: [breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Tutorials", path: "/tutorials" }])],
+    }),
   component: TutorialsPage,
 });
 

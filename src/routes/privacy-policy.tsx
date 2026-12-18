@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
+import { seoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/privacy-policy")({
-  head: () => ({
-    meta: [
-      { title: "Privacy Policy | AuraBoost" },
-      { name: "description", content: "What data AuraBoost collects, why it is collected and how it is protected." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  head: () =>
+    seoHead({
+      title: "Privacy Policy | AuraBoost",
+      description: "What data AuraBoost collects, why it is collected, how it is stored and how your account information is protected.",
+      path: "/privacy-policy",
+    }),
   component: PrivacyPage,
 });
 

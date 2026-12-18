@@ -12,18 +12,38 @@ import {
   type SocialLinks,
 } from "@/config/site";
 
-const PRODUCT_LINKS = [
+const PLATFORM_LINKS = [
   { label: "Services", href: "/#services" },
   { label: "How it works", href: "/#how-it-works" },
   { label: "Why AuraBoost", href: "/#why" },
+  { label: "About", href: "/about" },
   { label: "Create an account", href: "/auth" },
 ];
 
-const SUPPORT_LINKS = [
+const SERVICE_LINKS = [
+  { label: "SMM Panel", href: "/smm-panel" },
+  { label: "Social Media Marketing Services", href: "/social-media-marketing-services" },
+  { label: "Instagram Followers", href: "/buy-instagram-followers" },
+  { label: "Instagram Likes", href: "/buy-instagram-likes" },
+  { label: "Instagram Views", href: "/buy-instagram-views" },
+  { label: "TikTok Followers", href: "/buy-tiktok-followers" },
+  { label: "TikTok Likes", href: "/buy-tiktok-likes" },
+  { label: "YouTube Views", href: "/buy-youtube-views" },
+];
+
+const LEARN_LINKS = [
+  { label: "All guides", href: "/learn" },
+  { label: "What is an SMM panel?", href: "/learn/what-is-an-smm-panel" },
+  { label: "How to choose an SMM panel", href: "/learn/how-to-choose-an-smm-panel" },
+  { label: "Instagram followers vs likes", href: "/learn/instagram-followers-vs-instagram-likes" },
   { label: "Help centre", href: "/faq" },
-  { label: "Contact us", href: "/contact" },
-  { label: "System status", href: "/status" },
   { label: "Tutorials", href: "/tutorials" },
+];
+
+const SUPPORT_LINKS = [
+  { label: "Contact us", href: "/contact" },
+  { label: "Support", href: "/support" },
+  { label: "System status", href: "/status" },
 ];
 
 const LEGAL_LINKS = [
@@ -75,7 +95,7 @@ export function SiteFooter({
   return (
     <footer className="bg-charcoal text-white">
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <BrandLogo variant="light" />
             <p className="mt-4 max-w-sm text-sm leading-6 text-white/65">
@@ -92,8 +112,9 @@ export function SiteFooter({
             )}
           </div>
 
-          <FooterColumn title="Platform" links={PRODUCT_LINKS} />
-          <FooterColumn title="Support" links={SUPPORT_LINKS} />
+          <FooterColumn title="Services" links={SERVICE_LINKS} />
+          <FooterColumn title="Learn" links={LEARN_LINKS} />
+          <FooterColumn title="Platform" links={[...PLATFORM_LINKS, ...SUPPORT_LINKS]} />
 
           <div>
             <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white">

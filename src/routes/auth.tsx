@@ -11,6 +11,7 @@ import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-reac
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
     { title: "Sign in or create an account | AuraBoost" },
+    { name: "robots", content: "noindex, nofollow" },
     { name: "description", content: "Create an AuraBoost account with Google or with your email address and a password, then track every order from your dashboard." },
     { property: "og:title", content: "Sign in or create an account | AuraBoost" },
     { property: "og:description", content: "Access AuraBoost with Google or with your email address and a password." },

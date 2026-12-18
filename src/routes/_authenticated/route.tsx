@@ -24,6 +24,9 @@ import { OrderPopupProvider } from "@/components/orders/OrderStatusPopup";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
+  head: () => ({
+    meta: [{ name: "robots", content: "noindex, nofollow" }],
+  }),
   beforeLoad: async ({ location }) => {
     const rememberDestination = () => {
       // Remember the page the visitor wanted so sign-in can return them there.

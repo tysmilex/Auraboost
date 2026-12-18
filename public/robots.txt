@@ -1,0 +1,57 @@
+# AuraBoost robots.txt
+# Public pages may be crawled and indexed. Private account and admin areas are not for search.
+
+User-agent: *
+Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
+
+# Search crawlers, including AI search indexes. These are allowed so AuraBoost
+# can be discovered and cited in search results (Google, Bing, ChatGPT Search, Perplexity).
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# Model-training crawlers are separate from search crawling and are not granted access by default.
+User-agent: GPTBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+Sitemap: https://www.auraboost.online/sitemap.xml

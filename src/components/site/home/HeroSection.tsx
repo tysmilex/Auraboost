@@ -18,16 +18,17 @@ export function HeroSection() {
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary-soft bg-primary-light px-3 py-1.5 text-xs font-semibold text-primary-dark">
             <Sparkles className="h-3.5 w-3.5" />
-            Social media growth, made simple
+            AuraBoost SMM Panel
           </span>
 
-          <h1 className="mt-6 font-display text-[42px] font-semibold leading-[1.04] tracking-[-0.04em] text-charcoal sm:text-[56px] lg:text-[64px]">
-            Grow your social media presence.
+          <h1 className="mt-6 font-display text-[38px] font-semibold leading-[1.06] tracking-[-0.04em] text-charcoal sm:text-[52px] lg:text-[58px]">
+            Buy social media followers, likes and views with AuraBoost.
           </h1>
 
           <p className="mt-5 max-w-lg text-[17px] leading-8 text-slate sm:text-lg">
-            Get followers, engagement and social media growth with simple and affordable services,
-            priced up front and tracked from one clear dashboard.
+            AuraBoost is a social media marketing (SMM) panel for creators, brands and resellers.
+            Choose Instagram, TikTok, YouTube and more, see clear prices per 1,000, and track every
+            order in one dashboard.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
