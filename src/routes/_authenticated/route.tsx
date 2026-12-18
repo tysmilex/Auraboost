@@ -127,6 +127,27 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
     return () => sub.subscription.unsubscribe();
   }, [navigate, qc]);
 
+  // The wallet balance in the header toggles Add Funds. On the Add Funds page it
+  // goes back to the page the user came from, so the page closes through normal
+  // navigation. A direct visit has no in-app page to return to, so it opens the
+  // dashboard instead.
+  function toggleAddFunds() {
+    if (pathname === "/wallet") {
+      const historyIndex = typeof window === "undefined"
+        ? 0
+        : Number((window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0);
+      if (historyIndex > 0) {
+        window.history.back();
+        return;
+      }
+      navigate({ to: "/dashboard", replace: true });
+      return;
+    }
+    navigate({ to: "/wallet" });
+  }
+
+  const onWalletPage = pathname === "/wallet";
+
   async function handleSignOut() {
     await qc.cancelQueries();
     qc.clear();
@@ -138,6 +159,9 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
 
   const username = deriveUsername(user.email, user.id);
   const balance = Number(wallet?.balance ?? 0);
+  const walletToggleLabel = onWalletPage
+    ? `Wallet balance ${format(balance, "NGN")}. Return to the previous page`
+    : `Wallet balance ${format(balance, "NGN")}. Open Add Funds`;
 
   return (
     <div className="min-h-screen flex bg-secondary dark:bg-background">
@@ -210,13 +234,19 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
             <div className="flex items-center gap-1.5 sm:gap-3">
               {/* Desktop wallet items */}
               <CurrencySelect className="hidden md:inline-flex" />
-              <div className="hidden md:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border">
+              <button
+                type="button"
+                onClick={toggleAddFunds}
+                aria-label={walletToggleLabel}
+                aria-expanded={onWalletPage}
+                className="hidden md:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border cursor-pointer"
+              >
                 <Wallet className="h-4 w-4 text-primary" />
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
                 <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
                   {format(balance, "NGN")}
                 </span>
-              </div>
+              </button>
               <Link
                 to="/wallet"
                 aria-label="Fund your wallet"
@@ -239,15 +269,17 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
           {/* Second row, phones only: currency, wallet and funding stay reachable */}
           <div className="md:hidden flex items-center gap-2 border-t border-border px-3 py-1.5">
             <CurrencySelect className="shrink-0" />
-            <Link
-              to="/wallet"
-              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5"
-              aria-label={`Wallet balance ${format(balance, "NGN")}. Open Add Funds`}
+            <button
+              type="button"
+              onClick={toggleAddFunds}
+              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5 cursor-pointer"
+              aria-label={walletToggleLabel}
+              aria-expanded={onWalletPage}
             >
               <Wallet className="h-4 w-4 shrink-0 text-primary" />
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
               <span className="truncate text-[13px] font-bold tabular-nums">{format(balance, "NGN")}</span>
-            </Link>
+            </button>
             <Link
               to="/wallet"
               aria-label="Fund your wallet"
