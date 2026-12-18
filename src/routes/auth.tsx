@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase, supabaseConfigError } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/site/Brand";
+import { hasOAuthResponse } from "@/lib/oauth-callback";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
@@ -113,7 +114,17 @@ function AuthPage() {
   const [initError, setInitError] = useState<string | null>(supabaseConfigError);
   // Feedback left over from a cancelled or rejected Google attempt.
   const [oauthError, setOauthError] = useState<string | null>(null);
+  // True while the browser is finishing a Google callback and saving the session.
+  const [oauthPending, setOauthPending] = useState(false);
   const codeInput = useRef<HTMLInputElement>(null);
+  const enteringRef = useRef(false);
+
+  // Leave for the app once, so two auth events cannot race each other.
+  function enterOnce() {
+    if (enteringRef.current) return;
+    enteringRef.current = true;
+    enterApp();
+  }
 
   useEffect(() => {
     // Google (or Supabase) returns errors in the query string or the URL fragment.
@@ -128,6 +139,7 @@ function AuthPage() {
         ? "Google sign-in was cancelled. Try again, or create an account with your email and a password."
         : description.replace(/\+/g, " ") || "Google sign-in could not be completed. Please try again.";
       setOauthError(message);
+      setOauthPending(false);
       toast.error(message);
       for (const key of ["error", "error_code", "error_description"]) params.delete(key);
       if (fragment.get("error")) url.hash = "";
@@ -137,23 +149,64 @@ function AuthPage() {
     if (supabaseConfigError) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
+    let timeout: number | undefined;
+
+    // Back from Google: show a waiting note, and leave for the dashboard only
+    // after the browser has saved the session.
+    const arrivingFromOAuth = !providerError && hasOAuthResponse(url.href);
+    if (arrivingFromOAuth) {
+      setOauthPending(true);
+      timeout = window.setTimeout(() => {
+        if (!active) return;
+        setOauthPending(false);
+        setOauthError("Google sign-in could not be completed. Please try again.");
+        toast.error("Google sign-in could not be completed. Please try again.");
+      }, 20000);
+    }
+
+    const finish = () => {
+      if (!active) return;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      setOauthPending(false);
+      enterOnce();
+    };
+
     try {
       supabase.auth
         .getSession()
-        .then(({ data }) => {
-          if (active && canEnterApp(data.session?.user)) enterApp();
+        .then(async ({ data }) => {
+          if (!active) return;
+          if (canEnterApp(data.session?.user)) { finish(); return; }
+          const code = url.searchParams.get("code");
+          if (!code) return;
+          const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (!active) return;
+          if (!error && canEnterApp(exchanged.session?.user)) { finish(); return; }
+          if (arrivingFromOAuth) {
+            if (timeout !== undefined) window.clearTimeout(timeout);
+            setOauthPending(false);
+            setOauthError("Google sign-in could not be completed. Please try again.");
+          }
         })
         .catch((error: unknown) => {
-          if (active) setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
+          if (active) {
+            setOauthPending(false);
+            setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
+          }
         });
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (canEnterApp(session?.user)) enterApp();
+      const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+        if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && canEnterApp(session?.user)) finish();
       });
       unsubscribe = () => sub.subscription.unsubscribe();
     } catch (error) {
+      setOauthPending(false);
       setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
     }
-    return () => { active = false; unsubscribe?.(); };
+    return () => {
+      active = false;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      unsubscribe?.();
+    };
   }, []);
 
   async function handleSubmit(event: React.FormEvent) {
@@ -173,7 +226,7 @@ function AuthPage() {
         });
         if (error) throw error;
         if (canEnterApp(data.session?.user)) {
-          enterApp();
+          enterOnce();
           return;
         }
         setEmail(parsed.data.email);
@@ -186,7 +239,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword(parsed.data);
         if (error) throw error;
         toast.success("Welcome back!");
-        enterApp();
+        enterOnce();
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Authentication failed.");
@@ -201,7 +254,7 @@ function AuthPage() {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "signup" });
       if (error) throw error;
       toast.success("Email verified. Welcome to AuraBoost!");
-      enterApp();
+      enterOnce();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That code is invalid or expired.");
     } finally { setLoading(false); }
@@ -255,6 +308,7 @@ function AuthPage() {
       if (error) throw error;
     } catch (error) {
       setLoading(false);
+      setOauthPending(false);
       const message = error instanceof Error ? error.message : "Google sign-in was not completed.";
       setOauthError(message);
       toast.error(message);
@@ -281,11 +335,17 @@ function AuthPage() {
             <Link to="/" aria-label="AuraBoost home">
               <BrandMark className="h-12 w-12 text-primary" />
             </Link>
-            <h1 className="mt-3 text-2xl font-black">{verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with Google, or with your email and a password"}</p>
+            <h1 className="mt-3 text-2xl font-black">{oauthPending ? "Signing you in" : verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{oauthPending ? "Please wait while we finish your Google sign-in." : verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with Google, or with your email and a password"}</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
-            {verifying ? (
+            {oauthPending ? (
+              <div className="py-8 text-center">
+                <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                <p className="mt-4 text-sm font-semibold">Setting up your AuraBoost session…</p>
+                <p className="mt-1 text-xs text-muted-foreground">You will go to your dashboard in a moment.</p>
+              </div>
+            ) : verifying ? (
               <form onSubmit={handleVerify} className="space-y-5">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent text-primary"><Mail className="h-6 w-6" /></div>
                 <div>

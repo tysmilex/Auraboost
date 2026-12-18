@@ -65,8 +65,9 @@ function readSupabaseEnv(): { url?: string; key?: string; missing: string[] } {
   return { url, key, missing };
 }
 
-function buildConfigMessage(missing: string[]): string {
-  return `Missing Supabase environment variable(s): ${missing.join(', ')}. Set them in your hosting environment before the build (see .env.example).`;
+function buildConfigMessage(_missing: string[]): string {
+  // Shown to visitors, so keep the product name and hide the internal details.
+  return 'Sign-in is temporarily unavailable. AuraBoost sign-in settings are missing. Please try again later or contact support.';
 }
 
 /**
@@ -84,7 +85,7 @@ export function createSupabaseClient() {
 
   if (!url || !key) {
     const message = buildConfigMessage(missing);
-    console.error(`[Supabase] ${message}`);
+    console.error(`[AuraBoost auth] Missing environment variable(s): ${missing.join(', ')}`);
     throw new Error(message);
   }
 
@@ -95,6 +96,9 @@ export function createSupabaseClient() {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      // Read the session returned by Google in the callback URL and keep it.
+      detectSessionInUrl: true,
+      flowType: 'implicit',
     }
   });
 }
