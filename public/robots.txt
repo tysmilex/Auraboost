@@ -1,5 +1,7 @@
 # AuraBoost robots.txt
 # Public pages may be crawled and indexed. Private account and admin areas are not for search.
+# Each named search crawler group repeats the private-path rules because named
+# groups do not inherit rules from the wildcard group.
 
 User-agent: *
 Allow: /
@@ -25,24 +27,143 @@ Disallow: /admin
 # can be discovered and cited in search results (Google, Bing, ChatGPT Search, Perplexity).
 User-agent: Googlebot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: Googlebot-Image
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: Bingbot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 User-agent: Applebot
 Allow: /
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /services
+Disallow: /mass-order
+Disallow: /services-catalog
+Disallow: /orders
+Disallow: /wallet
+Disallow: /tickets
+Disallow: /account
+Disallow: /affiliates
+Disallow: /updates
+Disallow: /api/
+Disallow: /child-panel
+Disallow: /request-service
+Disallow: /control-panel
+Disallow: /admin
 
 # Model-training crawlers are separate from search crawling and are not granted access by default.
 User-agent: GPTBot

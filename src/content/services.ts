@@ -102,7 +102,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
         ],
         bullets: [
           "Price per 1,000 and the minimum order size. Larger packages usually cost less per follower.",
-          "Maximum quantity and delivery speed. A slower delivery is common for services that try to look more natural.",
+          "Maximum quantity and delivery speed. A slower start gives you time to watch how an order behaves on your account.",
           "Refill terms. Some services offer a refill period, for example 30 days, if followers drop during that time.",
           "The link type the service needs. Most follower services ask for the public link to the Instagram profile.",
         ],
@@ -275,7 +275,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
       },
       {
         title: "Clear quantity limits",
-        body: "Every listing shows its minimum and maximum quantity so you can scale a small test order up safely.",
+        body: "Every listing shows its minimum and maximum quantity so you can start with a small test order and scale up later.",
       },
       {
         title: "Combine views with likes",
@@ -705,7 +705,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
         bullets: [
           "The price per 1,000 and whether the minimum order fits your budget.",
           "Refill terms, because a service that refills drops can cost less over time than a cheaper one without a refill.",
-          "Delivery speed, since a slower service can be safer for an account than a very fast one.",
+          "Delivery speed, because a slower start gives you more time to check an order before it finishes.",
           "Clear order tracking and a way to contact support about a specific order.",
           "A public list of services with real descriptions, not vague promises.",
         ],
