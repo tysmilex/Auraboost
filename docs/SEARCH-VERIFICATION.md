@@ -11,7 +11,8 @@ This guide gives the exact steps to verify ownership of the live AuraBoost site 
 | Live site | `https://www.auraboost.online/` | Live |
 | Sitemap | `https://www.auraboost.online/sitemap.xml` | Live, 27 public URLs |
 | Robots file | `https://www.auraboost.online/robots.txt` | Live, points to the sitemap |
-| Google HTML file | `https://www.auraboost.online/googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html` | In `public/`, served from the site root after deploy |
+| Google HTML file | `https://www.auraboost.online/googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html` | Live at the site root |
+| IndexNow key | `da21d40d45a0b61b394a32154710bdfd` | Live at `https://www.auraboost.online/da21d40d45a0b61b394a32154710bdfd.txt` after deploy |
 | Google DNS TXT record | `google-site-verification=vurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0` | Already in DNS for `auraboost.online` at Spaceship |
 | Bing XML file | `BingSiteAuth.xml` | Not added. Bing makes a unique code inside your account. Use the Google import route below, which needs no Bing file. |
 
@@ -135,6 +136,61 @@ Bing also offers a meta tag and a DNS CNAME record on the same screen. Each need
 4. Enter `https://www.auraboost.online/sitemap.xml` and submit it.
 5. Check that the status shows the sitemap was processed and shows 27 URLs.
 
+## Part 3: IndexNow (after Bing verification)
+
+IndexNow is a way to tell Bing and other search engines that URLs are new or changed. The key file is live at:
+
+```text
+https://www.auraboost.online/da21d40d45a0b61b394a32154710bdfd.txt
+```
+
+It contains only the key:
+
+```text
+da21d40d45a0b61b394a32154710bdfd
+```
+
+Do this step only after Bing verification is done.
+
+### Submit all sitemap URLs
+
+Open a terminal in the project folder and run:
+
+```bash
+node scripts/indexnow-submit.mjs
+```
+
+The script reads the live sitemap and sends all 27 URLs in one request to `https://api.indexnow.org/indexnow`. It uses `www.auraboost.online` as the host and includes the key file address.
+
+Expected result:
+
+| Response | Meaning |
+|---|---|
+| `HTTP 200` | The request was received. |
+| `HTTP 202` | The request was received. The key check is still pending. |
+| `HTTP 400` | The request format is wrong. |
+| `HTTP 403` | The key file is missing or does not match the key. |
+| `HTTP 422` | A URL does not belong to the host, or the key format is wrong. |
+| `HTTP 429` | Too many requests. Wait before you try again. |
+
+To check the request without sending it, run:
+
+```bash
+node scripts/indexnow-submit.mjs --dry-run
+```
+
+A successful response means the search engine received the URLs. It does not mean the pages are indexed. Submit URLs only when they are new or changed. Do not send the same unchanged list many times.
+
+### Submit one URL from a browser
+
+To send one URL, open this address in a browser:
+
+```text
+https://api.indexnow.org/indexnow?url=https%3A%2F%2Fwww.auraboost.online%2F&key=da21d40d45a0b61b394a32154710bdfd
+```
+
+The page should show HTTP 200 or 202.
+
 ## What is still manual
 
 - Signing in to Google Search Console and Bing Webmaster Tools.
@@ -142,6 +198,7 @@ Bing also offers a meta tag and a DNS CNAME record on the same screen. Each need
 - Adding a new Spaceship DNS record only if Google shows a different token.
 - Submitting the sitemap in each account.
 - Sending the Bing code if you choose manual XML verification.
+- Running the IndexNow submit command after Bing verification.
 
 After verification, watch the Page indexing report in Google and the Site Explorer in Bing. Sitemap submission is a request to crawl. It is not a guarantee of indexing or ranking.
 
@@ -151,3 +208,4 @@ After verification, watch the Page indexing report in Google and the Site Explor
 - Google sitemaps report: <https://support.google.com/webmasters/answer/7451001>
 - Bing add and verify site: <https://www.bing.com/webmasters/help/add-and-verify-site-12184f8b>
 - Bing sitemaps: <https://www.bing.com/webmasters/help/sitemaps-3b5cf6ed>
+- IndexNow documentation: <https://www.indexnow.org/documentation>
