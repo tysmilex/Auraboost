@@ -9,9 +9,10 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
+import { hasOAuthResponse } from "@/lib/oauth-callback";
 
 import appCss from "../styles.css?url";
 
@@ -127,6 +128,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    // If an OAuth callback falls back to another page (for example the home
+    // page), hand it to /auth so the session is saved and the visitor still
+    // reaches their dashboard.
+    const url = new URL(window.location.href);
+    if (url.pathname === "/auth" || !hasOAuthResponse(url.href)) return;
+    window.location.replace(`/auth${url.search}${url.hash}`);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

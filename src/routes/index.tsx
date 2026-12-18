@@ -1,15 +1,7 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { HomePage } from "@/components/site/HomePage";
-import { hasOAuthResponse } from "@/lib/oauth-callback";
 
 export const Route = createFileRoute("/")({
-  beforeLoad: ({ location }) => {
-    if (typeof window === "undefined") return;
-    // If an OAuth callback falls back to the home page, hand it to /auth so the
-    // session is saved and the visitor still reaches their dashboard.
-    if (!hasOAuthResponse(location.href)) return;
-    throw redirect({ href: `/auth${location.searchStr}${location.hash}` });
-  },
   head: () => ({
     meta: [
       { title: "AuraBoost | Social media growth, made simple" },
