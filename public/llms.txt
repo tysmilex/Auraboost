@@ -2,42 +2,45 @@
 
 > AuraBoost is a social media marketing (SMM) panel where creators, brands and resellers buy social media engagement services: Instagram followers, likes and views, TikTok followers and likes, YouTube views and more. Orders use a wallet balance, show the price per 1,000 before purchase and are tracked from pending to completed in one dashboard.
 
-Website: https://www.auraboost.online/
-Contact: https://www.auraboost.online/contact
-Help centre: https://www.auraboost.online/faq
+Website: https://auraboost.online/
+Contact: https://auraboost.online/contact
+Help centre: https://auraboost.online/faq
 
 ## Key facts
 
-- Business name: AuraBoost
+- Business name: AuraBoost (also called Aura Boost)
+- Official website: https://auraboost.online/
 - What it is: a self-service social media marketing (SMM) panel
 - Services: Instagram followers, likes and views; TikTok followers and likes; YouTube views; plus other social media services listed in the live catalogue
 - Who it is for: creators, small businesses, brands, agencies and resellers
 - How ordering works: create an account, add funds to a wallet, choose a platform and service, paste the public link, set the quantity and confirm; track the order under Orders
 - Account safety: AuraBoost never asks for social media passwords or two-step codes
+- Affiliation: AuraBoost is an independent service and is not affiliated with or endorsed by Instagram, TikTok, YouTube or other social platforms
 - Pricing: each service lists its price per 1,000, minimum and maximum quantity and refill terms before ordering
 
 ## Main pages
 
-- [SMM Panel](https://www.auraboost.online/smm-panel): what an SMM panel is and how AuraBoost works
-- [Social Media Marketing Services](https://www.auraboost.online/social-media-marketing-services): engagement services for creators, brands and agencies
-- [Instagram Followers](https://www.auraboost.online/buy-instagram-followers)
-- [Instagram Likes](https://www.auraboost.online/buy-instagram-likes)
-- [Instagram Views](https://www.auraboost.online/buy-instagram-views)
-- [TikTok Followers](https://www.auraboost.online/buy-tiktok-followers)
-- [TikTok Likes](https://www.auraboost.online/buy-tiktok-likes)
-- [YouTube Views](https://www.auraboost.online/buy-youtube-views)
-- [About AuraBoost](https://www.auraboost.online/about)
-- [Help Centre](https://www.auraboost.online/faq)
+- [SMM Panel](https://auraboost.online/smm-panel): what an SMM panel is and how AuraBoost works
+- [How AuraBoost Works](https://auraboost.online/how-it-works): creating an account, adding funds, ordering, tracking and support
+- [Social Media Marketing Services](https://auraboost.online/social-media-marketing-services): engagement services for creators, brands and agencies
+- [Instagram Followers](https://auraboost.online/buy-instagram-followers)
+- [Instagram Likes](https://auraboost.online/buy-instagram-likes)
+- [Instagram Views](https://auraboost.online/buy-instagram-views)
+- [TikTok Followers](https://auraboost.online/buy-tiktok-followers)
+- [TikTok Likes](https://auraboost.online/buy-tiktok-likes)
+- [YouTube Views](https://auraboost.online/buy-youtube-views)
+- [About AuraBoost](https://auraboost.online/about)
+- [Help Centre](https://auraboost.online/faq)
 
 ## Guides
 
-- [What Is an SMM Panel?](https://www.auraboost.online/learn/what-is-an-smm-panel)
-- [How Do Instagram Followers Services Work?](https://www.auraboost.online/learn/how-instagram-followers-services-work)
-- [Understanding Instagram Engagement](https://www.auraboost.online/learn/understanding-instagram-engagement)
-- [How to Choose an SMM Panel](https://www.auraboost.online/learn/how-to-choose-an-smm-panel)
-- [Instagram Followers vs Instagram Likes](https://www.auraboost.online/learn/instagram-followers-vs-instagram-likes)
-- [Understanding Social Media Marketing Services](https://www.auraboost.online/learn/understanding-social-media-marketing-services)
-- [SMM Panel FAQ](https://www.auraboost.online/learn/smm-panel-faq)
+- [What Is an SMM Panel?](https://auraboost.online/learn/what-is-an-smm-panel)
+- [How Do Instagram Followers Services Work?](https://auraboost.online/learn/how-instagram-followers-services-work)
+- [Understanding Instagram Engagement](https://auraboost.online/learn/understanding-instagram-engagement)
+- [How to Choose an SMM Panel](https://auraboost.online/learn/how-to-choose-an-smm-panel)
+- [Instagram Followers vs Instagram Likes](https://auraboost.online/learn/instagram-followers-vs-instagram-likes)
+- [Understanding Social Media Marketing Services](https://auraboost.online/learn/understanding-social-media-marketing-services)
+- [SMM Panel FAQ](https://auraboost.online/learn/smm-panel-faq)
 
 ## Limits
 

@@ -54,7 +54,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
     name: "Instagram Followers",
     serviceName: "Instagram Followers",
     eyebrow: "Instagram Followers",
-    title: "Buy Instagram Followers | Affordable Instagram Followers – AuraBoost",
+    title: "Buy Instagram Followers | Affordable Packages – AuraBoost",
     description:
       "Buy Instagram followers on AuraBoost, an SMM panel with clear prices per 1,000, multiple follower packages and order tracking in one dashboard.",
     h1: "Buy Instagram Followers with Clear Prices and Order Tracking",
@@ -351,7 +351,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
     name: "TikTok Followers",
     serviceName: "TikTok Followers",
     eyebrow: "TikTok Followers",
-    title: "Buy TikTok Followers | TikTok Followers and Engagement – AuraBoost",
+    title: "Buy TikTok Followers | TikTok Engagement – AuraBoost",
     description:
       "Buy TikTok followers on AuraBoost. Compare follower services, prices per 1,000 and quantity limits, and track every order from one social media panel.",
     h1: "Buy TikTok Followers and Build Your TikTok Audience",
@@ -449,7 +449,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
     name: "TikTok Likes",
     serviceName: "TikTok Likes",
     eyebrow: "TikTok Likes",
-    title: "Buy TikTok Likes | TikTok Likes and Engagement Services – AuraBoost",
+    title: "Buy TikTok Likes | TikTok Engagement Services – AuraBoost",
     description:
       "Buy TikTok likes on AuraBoost for your videos. Compare TikTok like services, prices per 1,000 and speed options, and follow every order in one dashboard.",
     h1: "Buy TikTok Likes to Support Your Videos",
@@ -647,7 +647,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
     eyebrow: "SMM Panel",
     title: "AuraBoost SMM Panel | Social Media Marketing Panel",
     description:
-      "AuraBoost is a social media marketing (SMM) panel to buy Instagram followers and likes, TikTok engagement and YouTube views with clear prices per 1,000 and order tracking.",
+      "AuraBoost is a social media marketing (SMM) panel to buy Instagram followers and likes, TikTok engagement and YouTube views with clear prices per 1,000 and tracking.",
     h1: "AuraBoost Is a Social Media Marketing Panel for Every Platform",
     summary:
       "One dashboard to compare social media services, pay from a wallet and track every order.",
@@ -748,7 +748,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
     name: "Social Media Marketing Services",
     serviceName: "Social Media Marketing Services",
     eyebrow: "Social Media Marketing Services",
-    title: "Social Media Marketing Services | Social Media Engagement – AuraBoost",
+    title: "Social Media Marketing Services | AuraBoost",
     description:
       "AuraBoost provides social media marketing services for creators, brands and agencies: Instagram followers and likes, TikTok engagement, YouTube views and more.",
     h1: "Social Media Marketing Services for Creators, Brands and Agencies",

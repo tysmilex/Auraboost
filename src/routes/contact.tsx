@@ -305,7 +305,7 @@ function ContactPage() {
               ) : (
                 <li className="flex items-start gap-2">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <span>Business location is being finalised and will be published here.</span>
+                  <span>AuraBoost operates online. We do not publish a private residential address.</span>
                 </li>
               )}
               <li className="flex items-start gap-2">

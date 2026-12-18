@@ -7,7 +7,7 @@ import { CurrencySelect } from "@/components/CurrencySelect";
 const LINKS = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/#services" },
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: "/how-it-works" },
   { label: "About", href: "/about" },
   { label: "Help centre", href: "/faq" },
 ];

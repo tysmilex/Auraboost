@@ -189,7 +189,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "understanding-instagram-engagement",
-    title: "Understanding Instagram Engagement: Likes, Views and Saves – AuraBoost",
+    title: "Understanding Instagram Engagement: Likes and Views – AuraBoost",
     description:
       "Learn what Instagram engagement means, how likes, comments, saves, shares and views differ, and how to build a balanced engagement mix for your content.",
     h1: "Understanding Instagram Engagement",
@@ -353,7 +353,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "instagram-followers-vs-instagram-likes",
-    title: "Instagram Followers vs Instagram Likes: What to Buy First? – AuraBoost",
+    title: "Instagram Followers vs Likes: What to Buy First? – AuraBoost",
     description:
       "Compare Instagram followers and Instagram likes: what each one signals, when each is useful and how to combine them for a profile that looks balanced.",
     h1: "Instagram Followers vs Instagram Likes",

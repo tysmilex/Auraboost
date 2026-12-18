@@ -6,8 +6,8 @@
  * Preview the payload without sending it:
  *   node scripts/indexnow-submit.mjs --dry-run
  */
-const SITE_URL = "https://www.auraboost.online";
-const HOST = "www.auraboost.online";
+const SITE_URL = "https://auraboost.online";
+const HOST = "auraboost.online";
 const KEY = "da21d40d45a0b61b394a32154710bdfd";
 const KEY_LOCATION = `${SITE_URL}/${KEY}.txt`;
 const SITEMAP_URL = `${SITE_URL}/sitemap.xml`;

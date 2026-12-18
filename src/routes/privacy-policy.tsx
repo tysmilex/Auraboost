@@ -19,14 +19,13 @@ function PrivacyPage() {
       title="Privacy Policy"
       intro="This policy describes the information AuraBoost actually collects to run your account, process orders and answer support messages, and nothing beyond that."
       updated="3 December 2026"
-      pendingNote="The data controller's registered details and the retention period for closed accounts are still to be confirmed. They are marked below and will be completed once verified."
+      pendingNote="The retention period for closed accounts is still to be confirmed. It is marked below and will be completed once verified."
       sections={[
         {
           heading: "Who is responsible for your data",
           paragraphs: [
-            "AuraBoost is responsible for the personal data described in this policy. The registered business name and contact address appear in the footer once verified; the contact form reaches the same team in the meantime.",
+            "AuraBoost is responsible for the personal data described in this policy. AuraBoost is the public brand name used for this service. We do not publish a private residential address. You can reach us through the contact form or the support area in your account.",
           ],
-          pending: true,
         },
         {
           heading: "What we collect",

@@ -91,7 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Followers, likes, views and engagement for the platforms you use, ordered and tracked from one dashboard.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://www.auraboost.online/og-image.png" },
+      { property: "og:image", content: "https://auraboost.online/og-image.png" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

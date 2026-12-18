@@ -8,11 +8,12 @@ This guide gives the exact steps to verify ownership of the live AuraBoost site 
 
 | Item | Value | State |
 |---|---|---|
-| Live site | `https://www.auraboost.online/` | Live |
-| Sitemap | `https://www.auraboost.online/sitemap.xml` | Live, 27 public URLs |
-| Robots file | `https://www.auraboost.online/robots.txt` | Live, points to the sitemap |
-| Google HTML file | `https://www.auraboost.online/googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html` | Live at the site root |
-| IndexNow key | `da21d40d45a0b61b394a32154710bdfd` | Live at `https://www.auraboost.online/da21d40d45a0b61b394a32154710bdfd.txt` after deploy |
+| Official site | `https://auraboost.online/` | Apex host after the Render domain redirect is switched |
+| Old hosts | `www.auraboost.online` and `auraboost.onrender.com` | 301 to the apex host, path kept |
+| Sitemap | `https://auraboost.online/sitemap.xml` | Live, 28 public URLs |
+| Robots file | `https://auraboost.online/robots.txt` | Live, points to the sitemap |
+| Google HTML file | `https://auraboost.online/googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html` | In `public/`, served from the apex root after deploy |
+| IndexNow key | `da21d40d45a0b61b394a32154710bdfd` | In `public/`, served from the apex root after deploy |
 | Google DNS TXT record | `google-site-verification=vurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0` | Already in DNS for `auraboost.online` at Spaceship |
 | Bing XML file | `BingSiteAuth.xml` | Not added. Bing makes a unique code inside your account. Use the Google import route below, which needs no Bing file. |
 
@@ -32,8 +33,8 @@ google-site-verification: googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html
 2. Sign in with the Google account that should own AuraBoost.
 3. Click **Add property**.
 4. Use the **Domain** box. Enter `auraboost.online` (no `https://`, no `www`, no slash). Click **Continue**.
-   - A Domain property covers `auraboost.online`, `www.auraboost.online`, HTTP and HTTPS in one property.
-   - If you only want the exact website address, use the **URL prefix** box with `https://www.auraboost.online/` instead. Then follow the HTML file option in step 2.
+   - A Domain property covers `auraboost.online`, `auraboost.online`, HTTP and HTTPS in one property.
+   - If you only want the exact website address, use the **URL prefix** box with `https://auraboost.online/` instead. Then follow the HTML file option in step 2.
 
 ### 2. Verify ownership
 
@@ -60,7 +61,7 @@ google-site-verification: googlevurNE0Y2TmzbYapApiOYelDs1GZQQVoJ7W5gYZjf4g0.html
 
 #### Option B: HTML file (for a URL-prefix property)
 
-Use this only if you added the property `https://www.auraboost.online/`.
+Use this only if you added the property `https://auraboost.online/`.
 
 1. In the verification window, open **HTML file**.
 2. Check the file name shown by Search Console. The deployed file matches this name:
@@ -78,12 +79,12 @@ Use this only if you added the property `https://www.auraboost.online/`.
 3. Under **Add a new sitemap**, enter the full address:
 
    ```text
-   https://www.auraboost.online/sitemap.xml
+   https://auraboost.online/sitemap.xml
    ```
 
-   If the box already shows `https://www.auraboost.online/` as a fixed prefix, enter only `sitemap.xml`.
+   If the box already shows `https://auraboost.online/` as a fixed prefix, enter only `sitemap.xml`.
 4. Click **Submit**.
-5. Refresh the page after a few minutes. The sitemap should show **Success** and **27** discovered pages.
+5. Refresh the page after a few minutes. The sitemap should show **Success** and **28** discovered pages.
 
 **Success** means Google fetched and read the sitemap. It does not mean Google has indexed or ranked those pages. Indexing happens later and can take days or weeks.
 
@@ -102,7 +103,7 @@ Do this after Part 1 succeeds.
 7. Check the sitemap:
    1. Select the AuraBoost site.
    2. Open **Sitemaps** in the left menu.
-   3. If `https://www.auraboost.online/sitemap.xml` is not listed, click **Submit sitemaps**, enter the full address, and submit it.
+   3. If `https://auraboost.online/sitemap.xml` is not listed, click **Submit sitemaps**, enter the full address, and submit it.
    4. If it is listed, check its status and URL count. Use the one-click resubmit button if you want Bing to fetch it again.
 
 Bing says reports can take about 48 hours to fill after a site is added.
@@ -111,7 +112,7 @@ Bing says reports can take about 48 hours to fill after a site is added.
 
 Use this only if Route A does not work for you.
 
-1. Open <https://www.bing.com/webmasters/>, go to **My Sites**, and add the site manually with `https://www.auraboost.online/`.
+1. Open <https://www.bing.com/webmasters/>, go to **My Sites**, and add the site manually with `https://auraboost.online/`.
 2. Choose **XML file authentication**.
 3. Download `BingSiteAuth.xml` from Bing. It contains a Bing code in this form:
 
@@ -123,7 +124,7 @@ Use this only if Route A does not work for you.
    ```
 
 4. The code is made inside your Bing account. It is not the Google token. Give the code (or the downloaded file) to your developer or coding agent. They must place the file at `public/BingSiteAuth.xml` and deploy it.
-5. After deploy, open `https://www.auraboost.online/BingSiteAuth.xml` in a private browser window. It must return the XML file with HTTP 200 and no redirect.
+5. After deploy, open `https://auraboost.online/BingSiteAuth.xml` in a private browser window. It must return the XML file with HTTP 200 and no redirect.
 6. Return to Bing and click **Verify**.
 
 Bing also offers a meta tag and a DNS CNAME record on the same screen. Each needs a Bing-generated value from your account.
@@ -133,15 +134,15 @@ Bing also offers a meta tag and a DNS CNAME record on the same screen. Each need
 1. Select the verified site.
 2. Open **Sitemaps**.
 3. Click **Submit sitemaps**.
-4. Enter `https://www.auraboost.online/sitemap.xml` and submit it.
-5. Check that the status shows the sitemap was processed and shows 27 URLs.
+4. Enter `https://auraboost.online/sitemap.xml` and submit it.
+5. Check that the status shows the sitemap was processed and shows 28 URLs.
 
 ## Part 3: IndexNow (after Bing verification)
 
 IndexNow is a way to tell Bing and other search engines that URLs are new or changed. The key file is live at:
 
 ```text
-https://www.auraboost.online/da21d40d45a0b61b394a32154710bdfd.txt
+https://auraboost.online/da21d40d45a0b61b394a32154710bdfd.txt
 ```
 
 It contains only the key:
@@ -160,7 +161,7 @@ Open a terminal in the project folder and run:
 node scripts/indexnow-submit.mjs
 ```
 
-The script reads the live sitemap and sends all 27 URLs in one request to `https://api.indexnow.org/indexnow`. It uses `www.auraboost.online` as the host and includes the key file address.
+The script reads the live sitemap and sends all 28 URLs in one request to `https://api.indexnow.org/indexnow`. It uses `auraboost.online` as the host and includes the key file address.
 
 Expected result:
 
@@ -186,7 +187,7 @@ A successful response means the search engine received the URLs. It does not mea
 To send one URL, open this address in a browser:
 
 ```text
-https://api.indexnow.org/indexnow?url=https%3A%2F%2Fwww.auraboost.online%2F&key=da21d40d45a0b61b394a32154710bdfd
+https://api.indexnow.org/indexnow?url=https%3A%2F%2Fauraboost.online%2F&key=da21d40d45a0b61b394a32154710bdfd
 ```
 
 The page should show HTTP 200 or 202.

@@ -14,7 +14,7 @@ import {
 
 const PLATFORM_LINKS = [
   { label: "Services", href: "/#services" },
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: "/how-it-works" },
   { label: "Why AuraBoost", href: "/#why" },
   { label: "About", href: "/about" },
   { label: "Create an account", href: "/auth" },

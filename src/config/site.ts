@@ -1,5 +1,5 @@
 /**
- * AuraBoost — single source of truth for brand + business details.
+ * AuraBoost | single source of truth for brand + business details.
  *
  * IMPORTANT: every value below is either true of the running platform or an
  * empty placeholder. Nothing here may be invented (no phone numbers, no email
@@ -56,7 +56,7 @@ export const businessDefaults: BusinessProfile = {
   email: "",
   phone: "",
   whatsapp: "",
-  website: "https://auraboost.onrender.com",
+  website: "https://auraboost.online",
   address: "",
   hours: "",
 };

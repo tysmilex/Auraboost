@@ -24,7 +24,7 @@ function TermsPage() {
         {
           heading: "Who these terms are between",
           paragraphs: [
-            "These terms are between you (the account holder) and the operator of AuraBoost. The registered business name and address are shown in the footer once supplied and verified; until then they are deliberately left out rather than filled with placeholder details.",
+            "These terms are between you (the account holder) and the operator of AuraBoost. AuraBoost is the public brand name used for this service. Private personal details, including a residential address, are not published on the site. You can contact the operator through the contact form or the support area in your account.",
           ],
           pending: true,
         },

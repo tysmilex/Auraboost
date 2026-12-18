@@ -23,12 +23,12 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "How do I create an AuraBoost account?",
         answer:
-          "Choose “Get started”, enter your email address and a password of at least eight characters, then confirm your email. Once you are signed in for the first time, your profile, wallet and order history are created automatically.",
+          "Choose “Get started” and create an account with Google, or enter your email address and a password of at least eight characters. If you sign up by email, confirm your address with the code or link sent to your inbox. Once you are signed in for the first time, your profile, wallet and order history are created automatically.",
       },
       {
         question: "How do I log in?",
         answer:
-          "Open the sign-in page and enter the email address and password you registered with. If your email has not been confirmed yet, the sign-in screen will tell you and you can request a new confirmation email.",
+          "Open the sign-in page and continue with Google, or enter the email address and password you registered with. If your email has not been confirmed yet, the sign-in screen will tell you and you can request a new confirmation email.",
       },
       {
         question: "What should I do if I forget my password?",
@@ -44,6 +44,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         question: "Can I have more than one account?",
         answer:
           "One account per person is the intended setup. Multiple accounts used to abuse promotions or referral rewards may be restricted. If you need separate accounts for a business and personal use, contact support first.",
+      },
+      {
+        question: "How does AuraBoost protect customer information?",
+        answer:
+          "AuraBoost asks only for the details needed to run your account, deliver orders and answer support messages. Account passwords are handled by the login provider used for the site. We never ask for your social media password or two-step code. The Privacy Policy explains what is collected, why it is used and how to contact us about your data.",
       },
     ],
   },
@@ -101,6 +106,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
           "Your wallet balance is what pays for orders. Open Add Funds to see the funding options currently enabled for your account. Only options shown as available can be used. A method that is switched off will say so rather than failing silently.",
       },
       {
+        question: "How does the AuraBoost wallet work?",
+        answer:
+          "Your wallet is the balance that pays for orders. Add funds to your wallet, then each order deducts its total from that balance when you confirm it. Wallet shows your balance and every credit and charge, and each order also appears under Orders with its amount. Only funding methods shown as available on Add Funds can be used.",
+      },
+      {
         question: "Which payment methods are supported?",
         answer:
           "Online card payment is being reconnected. Until it is switched back on, Add Funds will show that automatic funding is temporarily unavailable and point you to support for the current manual funding instructions.",
@@ -155,7 +165,27 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "What is AuraBoost?",
         answer:
-          "AuraBoost is a social media marketing panel. It brings services for several social platforms into one account: you pick a service, submit a link and quantity, pay from your wallet and follow the order from your dashboard.",
+          "AuraBoost, also called Aura Boost, is a social media marketing (SMM) panel. It brings services for several social platforms into one account: you pick a service, submit a link and quantity, pay from your wallet and follow the order from your dashboard. The official website is https://auraboost.online/.",
+      },
+      {
+        question: "Is AuraBoost a social media marketing platform?",
+        answer:
+          "Yes. AuraBoost is a self-service social media marketing (SMM) panel. It is not a social network. It provides a dashboard where customers choose engagement services for platforms such as Instagram, TikTok and YouTube.",
+      },
+      {
+        question: "How does AuraBoost work?",
+        answer:
+          "Create an account, add funds to your wallet, choose a platform and service under New Order, paste the public link the service asks for, set the quantity and confirm. You can follow the order under Orders and open a support request from that order if something goes wrong.",
+      },
+      {
+        question: "What services does AuraBoost provide?",
+        answer:
+          "AuraBoost lists social media engagement services such as Instagram followers, likes and views, TikTok followers and likes, YouTube views, and other services shown in the live catalogue. Each listing shows its price per 1,000, quantity limits and the link type it needs.",
+      },
+      {
+        question: "Is AuraBoost affiliated with Instagram, TikTok or YouTube?",
+        answer:
+          "No. AuraBoost is an independent service. Instagram, TikTok, YouTube and other platform names belong to their owners. AuraBoost is not affiliated with, endorsed by or sponsored by those platforms.",
       },
       {
         question: "Which social media platforms are supported?",
@@ -171,6 +201,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         question: "Is AuraBoost available on mobile?",
         answer:
           "Yes. The site is built to work on phones as well as desktops, including ordering, wallet and order tracking.",
+      },
+      {
+        question: "Is AuraBoost available internationally?",
+        answer:
+          "AuraBoost is an online service. You can create an account and use the dashboard from any country where the site is available. The funding options shown on Add Funds are the only ones available for your account.",
       },
     ],
   },

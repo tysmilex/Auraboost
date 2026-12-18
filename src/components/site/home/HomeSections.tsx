@@ -88,8 +88,8 @@ export function HowItWorks() {
             Create your account
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <Link to="/faq" className="btn-secondary px-6 py-3.5">
-            Read the help centre
+          <Link to="/how-it-works" className="btn-secondary px-6 py-3.5">
+            Read the full guide
           </Link>
         </div>
       </div>

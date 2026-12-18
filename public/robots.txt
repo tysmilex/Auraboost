@@ -175,4 +175,4 @@ Disallow: /
 User-agent: CCBot
 Disallow: /
 
-Sitemap: https://www.auraboost.online/sitemap.xml
+Sitemap: https://auraboost.online/sitemap.xml

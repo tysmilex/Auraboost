@@ -1,14 +1,15 @@
 /**
  * Shared SEO helpers for the public pages.
  *
- * The production site is served from https://www.auraboost.online (the apex
- * auraboost.online redirects here), so canonical URLs and the sitemap use that
- * host. Every fact in the structured data comes from the live site; no ratings,
- * reviews, addresses or awards are invented.
+ * The official site is https://auraboost.online (no www). The www host and the
+ * old Render subdomain redirect here, so canonical URLs, structured data and
+ * the sitemap use the apex host. Every fact in the structured data comes from
+ * the live site; no ratings, reviews, addresses or awards are invented.
  */
 
-export const SITE_URL = "https://www.auraboost.online";
+export const SITE_URL = "https://auraboost.online";
 export const SITE_NAME = "AuraBoost";
+export const SITE_ALTERNATE_NAME = "Aura Boost";
 export const SITE_LOGO = `${SITE_URL}/favicon-192.png`;
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 export const ORG_ID = `${SITE_URL}/#organization`;
@@ -27,6 +28,7 @@ export function organizationSchema(): Record<string, unknown> {
     "@type": "Organization",
     "@id": ORG_ID,
     name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     url: `${SITE_URL}/`,
     logo: {
       "@type": "ImageObject",
@@ -35,7 +37,7 @@ export function organizationSchema(): Record<string, unknown> {
       height: 192,
     },
     description:
-      "AuraBoost is a social media marketing (SMM) panel offering social media followers, likes, views and engagement services from one dashboard.",
+      "AuraBoost (also called Aura Boost) is a social media marketing (SMM) panel offering social media followers, likes, views and engagement services from one dashboard.",
   };
 }
 
@@ -44,6 +46,7 @@ export function websiteSchema(): Record<string, unknown> {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     url: `${SITE_URL}/`,
     description: SITE_DESCRIPTION,
     publisher: { "@id": ORG_ID },
@@ -72,9 +75,7 @@ export function webPageSchema({
   };
 }
 
-export function breadcrumbSchema(
-  items: { name: string; path: string }[],
-): Record<string, unknown> {
+export function breadcrumbSchema(items: { name: string; path: string }[]): Record<string, unknown> {
   return {
     "@type": "BreadcrumbList",
     itemListElement: items.map((item, index) => ({

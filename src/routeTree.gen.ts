@@ -12,12 +12,27 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AcceptableUsePolicyRouteImport } from './routes/acceptable-use-policy'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BuyInstagramFollowersRouteImport } from './routes/buy-instagram-followers'
+import { Route as BuyInstagramLikesRouteImport } from './routes/buy-instagram-likes'
+import { Route as BuyInstagramViewsRouteImport } from './routes/buy-instagram-views'
+import { Route as BuyTiktokFollowersRouteImport } from './routes/buy-tiktok-followers'
+import { Route as BuyTiktokLikesRouteImport } from './routes/buy-tiktok-likes'
+import { Route as BuyYoutubeViewsRouteImport } from './routes/buy-youtube-views'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ControlPanelRouteImport } from './routes/control-panel'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as HelpRouteImport } from './routes/help'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SmmPanelRouteImport } from './routes/smm-panel'
+import { Route as SocialMediaMarketingServicesRouteImport } from './routes/social-media-marketing-services'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as TutorialsRouteImport } from './routes/tutorials'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -34,18 +49,26 @@ import { Route as AuthenticatedTermsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTicketsRouteImport } from './routes/_authenticated/tickets'
 import { Route as AuthenticatedUpdatesRouteImport } from './routes/_authenticated/updates'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as ApiContactRouteImport } from './routes/api/contact'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ControlPanelIndexRouteImport } from './routes/control-panel.index'
 import { Route as ControlPanelAlertsRouteImport } from './routes/control-panel.alerts'
 import { Route as ControlPanelAuditRouteImport } from './routes/control-panel.audit'
 import { Route as ControlPanelCatalogRouteImport } from './routes/control-panel.catalog'
+import { Route as ControlPanelCurrencyRouteImport } from './routes/control-panel.currency'
 import { Route as ControlPanelCustomersRouteImport } from './routes/control-panel.customers'
 import { Route as ControlPanelFinancialsRouteImport } from './routes/control-panel.financials'
+import { Route as ControlPanelN1RouteImport } from './routes/control-panel.n1'
+import { Route as ControlPanelN1OrdersRouteImport } from './routes/control-panel.n1-orders'
 import { Route as ControlPanelOrdersRouteImport } from './routes/control-panel.orders'
 import { Route as ControlPanelProvidersRouteImport } from './routes/control-panel.providers'
 import { Route as ControlPanelServicesRouteImport } from './routes/control-panel.services'
 import { Route as ControlPanelSettingsRouteImport } from './routes/control-panel.settings'
+import { Route as LearnIndexRouteImport } from './routes/learn.index'
+import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
 import { Route as ApiPublicHooksPaystackRouteImport } from './routes/api/public/hooks/paystack'
 import { Route as ApiPublicHooksSyncFxRateRouteImport } from './routes/api/public/hooks/sync-fx-rate'
+import { Route as ApiPublicHooksSyncN1CatalogueRouteImport } from './routes/api/public/hooks/sync-n1-catalogue'
 import { Route as ApiPublicHooksSyncOrdersRouteImport } from './routes/api/public/hooks/sync-orders'
 import { Route as ApiPublicHooksSyncProviderBalancesRouteImport } from './routes/api/public/hooks/sync-provider-balances'
 import { Route as ApiPublicHooksSyncProviderCatalogRouteImport } from './routes/api/public/hooks/sync-provider-catalog'
@@ -65,9 +88,49 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AcceptableUsePolicyRoute = AcceptableUsePolicyRouteImport.update({
+  id: '/acceptable-use-policy',
+  path: '/acceptable-use-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyInstagramFollowersRoute = BuyInstagramFollowersRouteImport.update({
+  id: '/buy-instagram-followers',
+  path: '/buy-instagram-followers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyInstagramLikesRoute = BuyInstagramLikesRouteImport.update({
+  id: '/buy-instagram-likes',
+  path: '/buy-instagram-likes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyInstagramViewsRoute = BuyInstagramViewsRouteImport.update({
+  id: '/buy-instagram-views',
+  path: '/buy-instagram-views',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyTiktokFollowersRoute = BuyTiktokFollowersRouteImport.update({
+  id: '/buy-tiktok-followers',
+  path: '/buy-tiktok-followers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyTiktokLikesRoute = BuyTiktokLikesRouteImport.update({
+  id: '/buy-tiktok-likes',
+  path: '/buy-tiktok-likes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyYoutubeViewsRoute = BuyYoutubeViewsRouteImport.update({
+  id: '/buy-youtube-views',
+  path: '/buy-youtube-views',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ControlPanelRoute = ControlPanelRouteImport.update({
@@ -80,11 +143,42 @@ const FaqRoute = FaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SmmPanelRoute = SmmPanelRouteImport.update({
+  id: '/smm-panel',
+  path: '/smm-panel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SocialMediaMarketingServicesRoute =
+  SocialMediaMarketingServicesRouteImport.update({
+    id: '/social-media-marketing-services',
+    path: '/social-media-marketing-services',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
@@ -93,6 +187,11 @@ const StatusRoute = StatusRouteImport.update({
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsOfServiceRoute = TermsOfServiceRouteImport.update({
+  id: '/terms-of-service',
+  path: '/terms-of-service',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TutorialsRoute = TutorialsRouteImport.update({
@@ -177,6 +276,16 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiContactRoute = ApiContactRouteImport.update({
+  id: '/api/contact',
+  path: '/api/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ControlPanelIndexRoute = ControlPanelIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -197,6 +306,11 @@ const ControlPanelCatalogRoute = ControlPanelCatalogRouteImport.update({
   path: '/catalog',
   getParentRoute: () => ControlPanelRoute,
 } as any)
+const ControlPanelCurrencyRoute = ControlPanelCurrencyRouteImport.update({
+  id: '/currency',
+  path: '/currency',
+  getParentRoute: () => ControlPanelRoute,
+} as any)
 const ControlPanelCustomersRoute = ControlPanelCustomersRouteImport.update({
   id: '/customers',
   path: '/customers',
@@ -205,6 +319,16 @@ const ControlPanelCustomersRoute = ControlPanelCustomersRouteImport.update({
 const ControlPanelFinancialsRoute = ControlPanelFinancialsRouteImport.update({
   id: '/financials',
   path: '/financials',
+  getParentRoute: () => ControlPanelRoute,
+} as any)
+const ControlPanelN1Route = ControlPanelN1RouteImport.update({
+  id: '/n1',
+  path: '/n1',
+  getParentRoute: () => ControlPanelRoute,
+} as any)
+const ControlPanelN1OrdersRoute = ControlPanelN1OrdersRouteImport.update({
+  id: '/n1-orders',
+  path: '/n1-orders',
   getParentRoute: () => ControlPanelRoute,
 } as any)
 const ControlPanelOrdersRoute = ControlPanelOrdersRouteImport.update({
@@ -227,6 +351,16 @@ const ControlPanelSettingsRoute = ControlPanelSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => ControlPanelRoute,
 } as any)
+const LearnIndexRoute = LearnIndexRouteImport.update({
+  id: '/learn/',
+  path: '/learn/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnSlugRoute = LearnSlugRouteImport.update({
+  id: '/learn/$slug',
+  path: '/learn/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksPaystackRoute = ApiPublicHooksPaystackRouteImport.update({
   id: '/api/public/hooks/paystack',
   path: '/api/public/hooks/paystack',
@@ -236,6 +370,12 @@ const ApiPublicHooksSyncFxRateRoute =
   ApiPublicHooksSyncFxRateRouteImport.update({
     id: '/api/public/hooks/sync-fx-rate',
     path: '/api/public/hooks/sync-fx-rate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSyncN1CatalogueRoute =
+  ApiPublicHooksSyncN1CatalogueRouteImport.update({
+    id: '/api/public/hooks/sync-n1-catalogue',
+    path: '/api/public/hooks/sync-n1-catalogue',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksSyncOrdersRoute =
@@ -266,12 +406,27 @@ const ApiPublicHooksSyncServicesRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/acceptable-use-policy': typeof AcceptableUsePolicyRoute
   '/auth': typeof AuthRoute
+  '/buy-instagram-followers': typeof BuyInstagramFollowersRoute
+  '/buy-instagram-likes': typeof BuyInstagramLikesRoute
+  '/buy-instagram-views': typeof BuyInstagramViewsRoute
+  '/buy-tiktok-followers': typeof BuyTiktokFollowersRoute
+  '/buy-tiktok-likes': typeof BuyTiktokLikesRoute
+  '/buy-youtube-views': typeof BuyYoutubeViewsRoute
+  '/contact': typeof ContactRoute
   '/control-panel': typeof ControlPanelRouteWithChildren
   '/faq': typeof FaqRoute
+  '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/smm-panel': typeof SmmPanelRoute
+  '/social-media-marketing-services': typeof SocialMediaMarketingServicesRoute
   '/status': typeof StatusRoute
   '/support': typeof SupportRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/tutorials': typeof TutorialsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -288,18 +443,26 @@ export interface FileRoutesByFullPath {
   '/tickets': typeof AuthenticatedTicketsRoute
   '/updates': typeof AuthenticatedUpdatesRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/api/contact': typeof ApiContactRoute
+  '/api/health': typeof ApiHealthRoute
   '/control-panel/alerts': typeof ControlPanelAlertsRoute
   '/control-panel/audit': typeof ControlPanelAuditRoute
   '/control-panel/catalog': typeof ControlPanelCatalogRoute
+  '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/n1': typeof ControlPanelN1Route
+  '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
   '/control-panel/providers': typeof ControlPanelProvidersRoute
   '/control-panel/services': typeof ControlPanelServicesRoute
   '/control-panel/settings': typeof ControlPanelSettingsRoute
+  '/learn/$slug': typeof LearnSlugRoute
   '/control-panel/': typeof ControlPanelIndexRoute
+  '/learn/': typeof LearnIndexRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
+  '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
   '/api/public/hooks/sync-orders': typeof ApiPublicHooksSyncOrdersRoute
   '/api/public/hooks/sync-provider-balances': typeof ApiPublicHooksSyncProviderBalancesRoute
   '/api/public/hooks/sync-provider-catalog': typeof ApiPublicHooksSyncProviderCatalogRoute
@@ -308,11 +471,26 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/acceptable-use-policy': typeof AcceptableUsePolicyRoute
   '/auth': typeof AuthRoute
+  '/buy-instagram-followers': typeof BuyInstagramFollowersRoute
+  '/buy-instagram-likes': typeof BuyInstagramLikesRoute
+  '/buy-instagram-views': typeof BuyInstagramViewsRoute
+  '/buy-tiktok-followers': typeof BuyTiktokFollowersRoute
+  '/buy-tiktok-likes': typeof BuyTiktokLikesRoute
+  '/buy-youtube-views': typeof BuyYoutubeViewsRoute
+  '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
+  '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/smm-panel': typeof SmmPanelRoute
+  '/social-media-marketing-services': typeof SocialMediaMarketingServicesRoute
   '/status': typeof StatusRoute
   '/support': typeof SupportRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/tutorials': typeof TutorialsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -329,18 +507,26 @@ export interface FileRoutesByTo {
   '/tickets': typeof AuthenticatedTicketsRoute
   '/updates': typeof AuthenticatedUpdatesRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/api/contact': typeof ApiContactRoute
+  '/api/health': typeof ApiHealthRoute
   '/control-panel/alerts': typeof ControlPanelAlertsRoute
   '/control-panel/audit': typeof ControlPanelAuditRoute
   '/control-panel/catalog': typeof ControlPanelCatalogRoute
+  '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/n1': typeof ControlPanelN1Route
+  '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
   '/control-panel/providers': typeof ControlPanelProvidersRoute
   '/control-panel/services': typeof ControlPanelServicesRoute
   '/control-panel/settings': typeof ControlPanelSettingsRoute
+  '/learn/$slug': typeof LearnSlugRoute
   '/control-panel': typeof ControlPanelIndexRoute
+  '/learn': typeof LearnIndexRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
+  '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
   '/api/public/hooks/sync-orders': typeof ApiPublicHooksSyncOrdersRoute
   '/api/public/hooks/sync-provider-balances': typeof ApiPublicHooksSyncProviderBalancesRoute
   '/api/public/hooks/sync-provider-catalog': typeof ApiPublicHooksSyncProviderCatalogRoute
@@ -351,12 +537,27 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/acceptable-use-policy': typeof AcceptableUsePolicyRoute
   '/auth': typeof AuthRoute
+  '/buy-instagram-followers': typeof BuyInstagramFollowersRoute
+  '/buy-instagram-likes': typeof BuyInstagramLikesRoute
+  '/buy-instagram-views': typeof BuyInstagramViewsRoute
+  '/buy-tiktok-followers': typeof BuyTiktokFollowersRoute
+  '/buy-tiktok-likes': typeof BuyTiktokLikesRoute
+  '/buy-youtube-views': typeof BuyYoutubeViewsRoute
+  '/contact': typeof ContactRoute
   '/control-panel': typeof ControlPanelRouteWithChildren
   '/faq': typeof FaqRoute
+  '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/smm-panel': typeof SmmPanelRoute
+  '/social-media-marketing-services': typeof SocialMediaMarketingServicesRoute
   '/status': typeof StatusRoute
   '/support': typeof SupportRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/tutorials': typeof TutorialsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -373,18 +574,26 @@ export interface FileRoutesById {
   '/_authenticated/tickets': typeof AuthenticatedTicketsRoute
   '/_authenticated/updates': typeof AuthenticatedUpdatesRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/api/contact': typeof ApiContactRoute
+  '/api/health': typeof ApiHealthRoute
   '/control-panel/alerts': typeof ControlPanelAlertsRoute
   '/control-panel/audit': typeof ControlPanelAuditRoute
   '/control-panel/catalog': typeof ControlPanelCatalogRoute
+  '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/n1': typeof ControlPanelN1Route
+  '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
   '/control-panel/providers': typeof ControlPanelProvidersRoute
   '/control-panel/services': typeof ControlPanelServicesRoute
   '/control-panel/settings': typeof ControlPanelSettingsRoute
+  '/learn/$slug': typeof LearnSlugRoute
   '/control-panel/': typeof ControlPanelIndexRoute
+  '/learn/': typeof LearnIndexRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
+  '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
   '/api/public/hooks/sync-orders': typeof ApiPublicHooksSyncOrdersRoute
   '/api/public/hooks/sync-provider-balances': typeof ApiPublicHooksSyncProviderBalancesRoute
   '/api/public/hooks/sync-provider-catalog': typeof ApiPublicHooksSyncProviderCatalogRoute
@@ -395,12 +604,27 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/acceptable-use-policy'
     | '/auth'
+    | '/buy-instagram-followers'
+    | '/buy-instagram-likes'
+    | '/buy-instagram-views'
+    | '/buy-tiktok-followers'
+    | '/buy-tiktok-likes'
+    | '/buy-youtube-views'
+    | '/contact'
     | '/control-panel'
     | '/faq'
+    | '/help'
+    | '/how-it-works'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
+    | '/smm-panel'
+    | '/social-media-marketing-services'
     | '/status'
     | '/support'
+    | '/terms-of-service'
     | '/tutorials'
     | '/account'
     | '/admin'
@@ -417,18 +641,26 @@ export interface FileRouteTypes {
     | '/tickets'
     | '/updates'
     | '/wallet'
+    | '/api/contact'
+    | '/api/health'
     | '/control-panel/alerts'
     | '/control-panel/audit'
     | '/control-panel/catalog'
+    | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/n1'
+    | '/control-panel/n1-orders'
     | '/control-panel/orders'
     | '/control-panel/providers'
     | '/control-panel/services'
     | '/control-panel/settings'
+    | '/learn/$slug'
     | '/control-panel/'
+    | '/learn/'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
+    | '/api/public/hooks/sync-n1-catalogue'
     | '/api/public/hooks/sync-orders'
     | '/api/public/hooks/sync-provider-balances'
     | '/api/public/hooks/sync-provider-catalog'
@@ -437,11 +669,26 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/acceptable-use-policy'
     | '/auth'
+    | '/buy-instagram-followers'
+    | '/buy-instagram-likes'
+    | '/buy-instagram-views'
+    | '/buy-tiktok-followers'
+    | '/buy-tiktok-likes'
+    | '/buy-youtube-views'
+    | '/contact'
     | '/faq'
+    | '/help'
+    | '/how-it-works'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
+    | '/smm-panel'
+    | '/social-media-marketing-services'
     | '/status'
     | '/support'
+    | '/terms-of-service'
     | '/tutorials'
     | '/account'
     | '/admin'
@@ -458,18 +705,26 @@ export interface FileRouteTypes {
     | '/tickets'
     | '/updates'
     | '/wallet'
+    | '/api/contact'
+    | '/api/health'
     | '/control-panel/alerts'
     | '/control-panel/audit'
     | '/control-panel/catalog'
+    | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/n1'
+    | '/control-panel/n1-orders'
     | '/control-panel/orders'
     | '/control-panel/providers'
     | '/control-panel/services'
     | '/control-panel/settings'
+    | '/learn/$slug'
     | '/control-panel'
+    | '/learn'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
+    | '/api/public/hooks/sync-n1-catalogue'
     | '/api/public/hooks/sync-orders'
     | '/api/public/hooks/sync-provider-balances'
     | '/api/public/hooks/sync-provider-catalog'
@@ -479,12 +734,27 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/about'
+    | '/acceptable-use-policy'
     | '/auth'
+    | '/buy-instagram-followers'
+    | '/buy-instagram-likes'
+    | '/buy-instagram-views'
+    | '/buy-tiktok-followers'
+    | '/buy-tiktok-likes'
+    | '/buy-youtube-views'
+    | '/contact'
     | '/control-panel'
     | '/faq'
+    | '/help'
+    | '/how-it-works'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
+    | '/smm-panel'
+    | '/social-media-marketing-services'
     | '/status'
     | '/support'
+    | '/terms-of-service'
     | '/tutorials'
     | '/_authenticated/account'
     | '/_authenticated/admin'
@@ -501,18 +771,26 @@ export interface FileRouteTypes {
     | '/_authenticated/tickets'
     | '/_authenticated/updates'
     | '/_authenticated/wallet'
+    | '/api/contact'
+    | '/api/health'
     | '/control-panel/alerts'
     | '/control-panel/audit'
     | '/control-panel/catalog'
+    | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/n1'
+    | '/control-panel/n1-orders'
     | '/control-panel/orders'
     | '/control-panel/providers'
     | '/control-panel/services'
     | '/control-panel/settings'
+    | '/learn/$slug'
     | '/control-panel/'
+    | '/learn/'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
+    | '/api/public/hooks/sync-n1-catalogue'
     | '/api/public/hooks/sync-orders'
     | '/api/public/hooks/sync-provider-balances'
     | '/api/public/hooks/sync-provider-catalog'
@@ -523,15 +801,35 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  AcceptableUsePolicyRoute: typeof AcceptableUsePolicyRoute
   AuthRoute: typeof AuthRoute
+  BuyInstagramFollowersRoute: typeof BuyInstagramFollowersRoute
+  BuyInstagramLikesRoute: typeof BuyInstagramLikesRoute
+  BuyInstagramViewsRoute: typeof BuyInstagramViewsRoute
+  BuyTiktokFollowersRoute: typeof BuyTiktokFollowersRoute
+  BuyTiktokLikesRoute: typeof BuyTiktokLikesRoute
+  BuyYoutubeViewsRoute: typeof BuyYoutubeViewsRoute
+  ContactRoute: typeof ContactRoute
   ControlPanelRoute: typeof ControlPanelRouteWithChildren
   FaqRoute: typeof FaqRoute
+  HelpRoute: typeof HelpRoute
+  HowItWorksRoute: typeof HowItWorksRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  RefundPolicyRoute: typeof RefundPolicyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SmmPanelRoute: typeof SmmPanelRoute
+  SocialMediaMarketingServicesRoute: typeof SocialMediaMarketingServicesRoute
   StatusRoute: typeof StatusRoute
   SupportRoute: typeof SupportRoute
+  TermsOfServiceRoute: typeof TermsOfServiceRoute
   TutorialsRoute: typeof TutorialsRoute
+  ApiContactRoute: typeof ApiContactRoute
+  ApiHealthRoute: typeof ApiHealthRoute
+  LearnSlugRoute: typeof LearnSlugRoute
+  LearnIndexRoute: typeof LearnIndexRoute
   ApiPublicHooksPaystackRoute: typeof ApiPublicHooksPaystackRoute
   ApiPublicHooksSyncFxRateRoute: typeof ApiPublicHooksSyncFxRateRoute
+  ApiPublicHooksSyncN1CatalogueRoute: typeof ApiPublicHooksSyncN1CatalogueRoute
   ApiPublicHooksSyncOrdersRoute: typeof ApiPublicHooksSyncOrdersRoute
   ApiPublicHooksSyncProviderBalancesRoute: typeof ApiPublicHooksSyncProviderBalancesRoute
   ApiPublicHooksSyncProviderCatalogRoute: typeof ApiPublicHooksSyncProviderCatalogRoute
@@ -561,11 +859,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/acceptable-use-policy': {
+      id: '/acceptable-use-policy'
+      path: '/acceptable-use-policy'
+      fullPath: '/acceptable-use-policy'
+      preLoaderRoute: typeof AcceptableUsePolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-instagram-followers': {
+      id: '/buy-instagram-followers'
+      path: '/buy-instagram-followers'
+      fullPath: '/buy-instagram-followers'
+      preLoaderRoute: typeof BuyInstagramFollowersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-instagram-likes': {
+      id: '/buy-instagram-likes'
+      path: '/buy-instagram-likes'
+      fullPath: '/buy-instagram-likes'
+      preLoaderRoute: typeof BuyInstagramLikesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-instagram-views': {
+      id: '/buy-instagram-views'
+      path: '/buy-instagram-views'
+      fullPath: '/buy-instagram-views'
+      preLoaderRoute: typeof BuyInstagramViewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-tiktok-followers': {
+      id: '/buy-tiktok-followers'
+      path: '/buy-tiktok-followers'
+      fullPath: '/buy-tiktok-followers'
+      preLoaderRoute: typeof BuyTiktokFollowersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-tiktok-likes': {
+      id: '/buy-tiktok-likes'
+      path: '/buy-tiktok-likes'
+      fullPath: '/buy-tiktok-likes'
+      preLoaderRoute: typeof BuyTiktokLikesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buy-youtube-views': {
+      id: '/buy-youtube-views'
+      path: '/buy-youtube-views'
+      fullPath: '/buy-youtube-views'
+      preLoaderRoute: typeof BuyYoutubeViewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/control-panel': {
@@ -582,11 +936,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/smm-panel': {
+      id: '/smm-panel'
+      path: '/smm-panel'
+      fullPath: '/smm-panel'
+      preLoaderRoute: typeof SmmPanelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/social-media-marketing-services': {
+      id: '/social-media-marketing-services'
+      path: '/social-media-marketing-services'
+      fullPath: '/social-media-marketing-services'
+      preLoaderRoute: typeof SocialMediaMarketingServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/status': {
@@ -601,6 +997,13 @@ declare module '@tanstack/react-router' {
       path: '/support'
       fullPath: '/support'
       preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms-of-service': {
+      id: '/terms-of-service'
+      path: '/terms-of-service'
+      fullPath: '/terms-of-service'
+      preLoaderRoute: typeof TermsOfServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tutorials': {
@@ -715,6 +1118,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/contact': {
+      id: '/api/contact'
+      path: '/api/contact'
+      fullPath: '/api/contact'
+      preLoaderRoute: typeof ApiContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/control-panel/': {
       id: '/control-panel/'
       path: '/'
@@ -743,6 +1160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ControlPanelCatalogRouteImport
       parentRoute: typeof ControlPanelRoute
     }
+    '/control-panel/currency': {
+      id: '/control-panel/currency'
+      path: '/currency'
+      fullPath: '/control-panel/currency'
+      preLoaderRoute: typeof ControlPanelCurrencyRouteImport
+      parentRoute: typeof ControlPanelRoute
+    }
     '/control-panel/customers': {
       id: '/control-panel/customers'
       path: '/customers'
@@ -755,6 +1179,20 @@ declare module '@tanstack/react-router' {
       path: '/financials'
       fullPath: '/control-panel/financials'
       preLoaderRoute: typeof ControlPanelFinancialsRouteImport
+      parentRoute: typeof ControlPanelRoute
+    }
+    '/control-panel/n1': {
+      id: '/control-panel/n1'
+      path: '/n1'
+      fullPath: '/control-panel/n1'
+      preLoaderRoute: typeof ControlPanelN1RouteImport
+      parentRoute: typeof ControlPanelRoute
+    }
+    '/control-panel/n1-orders': {
+      id: '/control-panel/n1-orders'
+      path: '/n1-orders'
+      fullPath: '/control-panel/n1-orders'
+      preLoaderRoute: typeof ControlPanelN1OrdersRouteImport
       parentRoute: typeof ControlPanelRoute
     }
     '/control-panel/orders': {
@@ -785,6 +1223,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ControlPanelSettingsRouteImport
       parentRoute: typeof ControlPanelRoute
     }
+    '/learn/': {
+      id: '/learn/'
+      path: '/learn'
+      fullPath: '/learn/'
+      preLoaderRoute: typeof LearnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn/$slug': {
+      id: '/learn/$slug'
+      path: '/learn/$slug'
+      fullPath: '/learn/$slug'
+      preLoaderRoute: typeof LearnSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/paystack': {
       id: '/api/public/hooks/paystack'
       path: '/api/public/hooks/paystack'
@@ -797,6 +1249,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/sync-fx-rate'
       fullPath: '/api/public/hooks/sync-fx-rate'
       preLoaderRoute: typeof ApiPublicHooksSyncFxRateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/sync-n1-catalogue': {
+      id: '/api/public/hooks/sync-n1-catalogue'
+      path: '/api/public/hooks/sync-n1-catalogue'
+      fullPath: '/api/public/hooks/sync-n1-catalogue'
+      preLoaderRoute: typeof ApiPublicHooksSyncN1CatalogueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/sync-orders': {
@@ -873,8 +1332,11 @@ interface ControlPanelRouteChildren {
   ControlPanelAlertsRoute: typeof ControlPanelAlertsRoute
   ControlPanelAuditRoute: typeof ControlPanelAuditRoute
   ControlPanelCatalogRoute: typeof ControlPanelCatalogRoute
+  ControlPanelCurrencyRoute: typeof ControlPanelCurrencyRoute
   ControlPanelCustomersRoute: typeof ControlPanelCustomersRoute
   ControlPanelFinancialsRoute: typeof ControlPanelFinancialsRoute
+  ControlPanelN1Route: typeof ControlPanelN1Route
+  ControlPanelN1OrdersRoute: typeof ControlPanelN1OrdersRoute
   ControlPanelOrdersRoute: typeof ControlPanelOrdersRoute
   ControlPanelProvidersRoute: typeof ControlPanelProvidersRoute
   ControlPanelServicesRoute: typeof ControlPanelServicesRoute
@@ -886,8 +1348,11 @@ const ControlPanelRouteChildren: ControlPanelRouteChildren = {
   ControlPanelAlertsRoute: ControlPanelAlertsRoute,
   ControlPanelAuditRoute: ControlPanelAuditRoute,
   ControlPanelCatalogRoute: ControlPanelCatalogRoute,
+  ControlPanelCurrencyRoute: ControlPanelCurrencyRoute,
   ControlPanelCustomersRoute: ControlPanelCustomersRoute,
   ControlPanelFinancialsRoute: ControlPanelFinancialsRoute,
+  ControlPanelN1Route: ControlPanelN1Route,
+  ControlPanelN1OrdersRoute: ControlPanelN1OrdersRoute,
   ControlPanelOrdersRoute: ControlPanelOrdersRoute,
   ControlPanelProvidersRoute: ControlPanelProvidersRoute,
   ControlPanelServicesRoute: ControlPanelServicesRoute,
@@ -903,15 +1368,35 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  AcceptableUsePolicyRoute: AcceptableUsePolicyRoute,
   AuthRoute: AuthRoute,
+  BuyInstagramFollowersRoute: BuyInstagramFollowersRoute,
+  BuyInstagramLikesRoute: BuyInstagramLikesRoute,
+  BuyInstagramViewsRoute: BuyInstagramViewsRoute,
+  BuyTiktokFollowersRoute: BuyTiktokFollowersRoute,
+  BuyTiktokLikesRoute: BuyTiktokLikesRoute,
+  BuyYoutubeViewsRoute: BuyYoutubeViewsRoute,
+  ContactRoute: ContactRoute,
   ControlPanelRoute: ControlPanelRouteWithChildren,
   FaqRoute: FaqRoute,
+  HelpRoute: HelpRoute,
+  HowItWorksRoute: HowItWorksRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
+  RefundPolicyRoute: RefundPolicyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SmmPanelRoute: SmmPanelRoute,
+  SocialMediaMarketingServicesRoute: SocialMediaMarketingServicesRoute,
   StatusRoute: StatusRoute,
   SupportRoute: SupportRoute,
+  TermsOfServiceRoute: TermsOfServiceRoute,
   TutorialsRoute: TutorialsRoute,
+  ApiContactRoute: ApiContactRoute,
+  ApiHealthRoute: ApiHealthRoute,
+  LearnSlugRoute: LearnSlugRoute,
+  LearnIndexRoute: LearnIndexRoute,
   ApiPublicHooksPaystackRoute: ApiPublicHooksPaystackRoute,
   ApiPublicHooksSyncFxRateRoute: ApiPublicHooksSyncFxRateRoute,
+  ApiPublicHooksSyncN1CatalogueRoute: ApiPublicHooksSyncN1CatalogueRoute,
   ApiPublicHooksSyncOrdersRoute: ApiPublicHooksSyncOrdersRoute,
   ApiPublicHooksSyncProviderBalancesRoute:
     ApiPublicHooksSyncProviderBalancesRoute,
