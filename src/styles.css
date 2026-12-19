@@ -115,6 +115,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    transition: background-color 0.2s ease, color 0.2s ease;
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     font-weight: 400;
@@ -279,4 +280,28 @@
   animation-name: popup-life;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
+}
+
+/* Light-only utility colours on public pages follow the theme tokens. */
+.dark .bg-white {
+  background-color: var(--card) !important;
+}
+.dark .text-charcoal {
+  color: var(--foreground) !important;
+}
+.dark .text-slate {
+  color: var(--secondary-foreground) !important;
+}
+.dark [class~="bg-[#faf9ff]"],
+.dark [class~="bg-[#fff4ee]"],
+.dark [class~="bg-[#fff7f2]"] {
+  background-color: var(--card) !important;
+}
+.dark .btn-secondary {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.dark .aura-surface {
+  background-color: var(--primary-light);
 }

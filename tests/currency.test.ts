@@ -29,9 +29,9 @@ test("a missing rate returns null instead of zero", () => {
   assert.equal(convert(10, "GBP", "USD", noEuro), null);
 });
 
-test("only currencies with a real rate are offered", () => {
-  assert.deepEqual(availableCurrencies({ NGN: 1500, EUR: 0.9 }), ["USD", "NGN", "EUR"]);
-  assert.deepEqual(availableCurrencies({ NGN: 1500 }), ["USD", "NGN"]);
+test("only currencies with a real rate are offered, with NGN first for the settlement currency", () => {
+  assert.deepEqual(availableCurrencies({ NGN: 1500, EUR: 0.9 }), ["NGN", "USD", "EUR"]);
+  assert.deepEqual(availableCurrencies({ NGN: 1500 }), ["NGN", "USD"]);
   assert.deepEqual(availableCurrencies({ EUR: 0 }), ["USD"]);
 });
 

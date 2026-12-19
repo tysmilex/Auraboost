@@ -91,6 +91,20 @@ Google and Bing and publish content that answers real customer questions. Search
 engines need time to learn which AuraBoost is the official one at
 `auraboost.online`; no one can promise a specific ranking or AI summary.
 
+### 2.5 Favicon and Google search results
+
+The site had a complete orange brand mark in `/favicon.svg`, but the raster files
+were small and the ICO held only one size. Google could also have kept an older
+generic icon from its cache. The branch now renders the same official brand mark
+as ICO sizes 16, 32 and 48, PNG sizes 16, 32, 48, 192 and 512, a 180 Apple touch
+icon and the web manifest. The head links use the root `/favicon.ico` and clear
+versioned URLs (`?v=3`). Every file returns 200 with the correct image type and
+is allowed by `robots.txt`.
+
+Google controls its icon cache. After the domain switch: open URL Inspection for
+`https://auraboost.online/`, request indexing, and check the result again after a
+few days. Do not promise that Google will show the new icon on a fixed date.
+
 ## 3. Keyword-to-page map
 
 | Search topic | Main page | Supporting pages |
@@ -266,8 +280,10 @@ Follow [SEARCH-VERIFICATION.md](./SEARCH-VERIFICATION.md). Use the existing DNS
 TXT record with a Domain property for `auraboost.online`. Submit
 `https://auraboost.online/sitemap.xml`. After verification, inspect the
 homepage, `/how-it-works`, `/about`, `/faq` and the service pages with URL
-Inspection. Request indexing for the important pages. Guard against indexing
-requests being reported as indexed pages; check the report later.
+Inspection. Request indexing for the important pages and for the homepage again
+after the favicon update. Google may keep an old favicon for days or weeks; check
+Search Console later instead of assuming an immediate change. Guard against
+indexing requests being reported as indexed pages; check the report later.
 
 ### 6.6 Bing and IndexNow
 

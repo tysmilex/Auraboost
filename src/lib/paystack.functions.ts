@@ -16,6 +16,16 @@ export const initPaystack = createServerFn({ method: "POST" })
     if (!data.callbackUrl || !/^https?:\/\//.test(data.callbackUrl)) {
       throw new Error("Invalid callback URL");
     }
+    // Never let a caller send Paystack back to another website after payment.
+    const callback = new URL(data.callbackUrl);
+    const allowedOrigins = new Set(["https://auraboost.online"]);
+    if (process.env.NODE_ENV !== "production") {
+      allowedOrigins.add("http://localhost:3000");
+      allowedOrigins.add("http://127.0.0.1:3000");
+    }
+    if (!allowedOrigins.has(callback.origin) || callback.pathname !== "/wallet") {
+      throw new Error("Invalid callback URL");
+    }
     return data;
   })
   .handler(async ({ data, context }) => {

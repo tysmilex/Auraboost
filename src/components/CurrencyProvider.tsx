@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getCurrencyConfig } from "@/lib/currency.functions";
@@ -53,7 +61,9 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   const rates = (data?.rates ?? {}) as Partial<Record<CurrencyCode, number>>;
   const options = useMemo(() => {
-    const list = data?.available?.length ? (data.available as CurrencyCode[]) : availableCurrencies(rates);
+    const list = data?.available?.length
+      ? (data.available as CurrencyCode[])
+      : availableCurrencies(rates);
     return list.length ? list : (["NGN"] as CurrencyCode[]);
   }, [data?.available, rates]);
 
@@ -63,6 +73,9 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrencyState] = useState<CurrencyCode>("NGN");
 
   useEffect(() => {
+    // Wait for the real settings. The temporary fallback list only has USD,
+    // so acting on it would change the label to USD while balances stay in NGN.
+    if (!data) return;
     const stored = readStored();
     if (stored && options.includes(stored)) setCurrencyState(stored);
     else if (!options.includes("NGN") && options[0]) setCurrencyState(options[0]);
@@ -79,13 +92,13 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
         .select("display_currency")
         .eq("user_id", userId)
         .maybeSingle();
-      const saved = (data as any)?.display_currency;
+      const saved = (data as { display_currency?: unknown } | null)?.display_currency;
       if (!cancelled && isCurrencyCode(saved) && options.includes(saved)) setCurrencyState(saved);
     })().catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [options]);
+  }, [data, options]);
 
   const setCurrency = useCallback((code: CurrencyCode) => {
     setCurrencyState(code);
@@ -98,7 +111,8 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       const { data: session } = await supabase.auth.getSession();
       const userId = session.session?.user.id;
       if (!userId) return;
-      await supabase.from("customer_profiles").update({ display_currency: code } as any).eq("user_id", userId);
+      const updateRow = { display_currency: code } as unknown as never;
+      await supabase.from("customer_profiles").update(updateRow).eq("user_id", userId);
     })().catch(() => {});
   }, []);
 

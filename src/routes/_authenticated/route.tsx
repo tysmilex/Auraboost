@@ -10,9 +10,24 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ShoppingCart, Layers, Sparkles, ListOrdered, Wallet, LifeBuoy,
-  LayoutDashboard, Megaphone, Handshake, FileText, Terminal,
-  UserCircle2, LogOut, Menu, X, Sun, Moon, ChevronDown, ShieldCheck, PlusCircle,
+  ShoppingCart,
+  Layers,
+  Sparkles,
+  ListOrdered,
+  Wallet,
+  LifeBuoy,
+  LayoutDashboard,
+  Megaphone,
+  Handshake,
+  FileText,
+  Terminal,
+  UserCircle2,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  ShieldCheck,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { deriveUsername } from "@/lib/username";
@@ -21,6 +36,7 @@ import { BrandMark } from "@/components/site/Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { OrderPopupProvider } from "@/components/orders/OrderStatusPopup";
+import { ThemeSelector, ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -78,33 +94,18 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [dark, setDark] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return document.documentElement.classList.contains("dark");
-  });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { format, currency } = useCurrency();
-
-  useEffect(() => {
-    const saved = localStorage.getItem("ef-theme");
-    if (saved === "dark") {
-      document.documentElement.classList.add("dark");
-      setDark(true);
-    }
-  }, []);
-
-  function toggleTheme() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("ef-theme", next ? "dark" : "light");
-  }
 
   const { data: isAdmin } = useQuery({
     queryKey: ["isAdmin", user.id],
     queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("role")
-        .eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
       return !!data;
     },
   });
@@ -112,8 +113,11 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
   const { data: wallet } = useQuery({
     queryKey: ["wallet", user.id],
     queryFn: async () => {
-      const { data } = await supabase.from("wallets").select("balance, currency")
-        .eq("user_id", user.id).maybeSingle();
+      const { data } = await supabase
+        .from("wallets")
+        .select("balance, currency")
+        .eq("user_id", user.id)
+        .maybeSingle();
       return data ?? { balance: 0, currency: "NGN" };
     },
     staleTime: 15_000,
@@ -130,27 +134,6 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
     return () => sub.subscription.unsubscribe();
   }, [navigate, qc]);
 
-  // The wallet balance in the header toggles Add Funds. On the Add Funds page it
-  // goes back to the page the user came from, so the page closes through normal
-  // navigation. A direct visit has no in-app page to return to, so it opens the
-  // dashboard instead.
-  function toggleAddFunds() {
-    if (pathname === "/wallet") {
-      const historyIndex = typeof window === "undefined"
-        ? 0
-        : Number((window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0);
-      if (historyIndex > 0) {
-        window.history.back();
-        return;
-      }
-      navigate({ to: "/dashboard", replace: true });
-      return;
-    }
-    navigate({ to: "/wallet" });
-  }
-
-  const onWalletPage = pathname === "/wallet";
-
   async function handleSignOut() {
     await qc.cancelQueries();
     qc.clear();
@@ -162,20 +145,52 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
 
   const username = deriveUsername(user.email, user.id);
   const balance = Number(wallet?.balance ?? 0);
-  const walletToggleLabel = onWalletPage
-    ? `Wallet balance ${format(balance, "NGN")}. Return to the previous page`
-    : `Wallet balance ${format(balance, "NGN")}. Open Add Funds`;
+  const formattedBalance = format(balance, "NGN");
+
+  // One wallet control for the whole header: balance and Add Funds together.
+  const walletControl = (className: string) => (
+    <Link
+      to="/wallet"
+      aria-label={`Wallet balance ${formattedBalance}. Open Add Funds`}
+      aria-current={pathname === "/wallet" ? "page" : undefined}
+      className={`group h-10 items-center gap-2 rounded-full border border-border bg-secondary pl-3 pr-1.5 text-foreground transition-colors hover:border-primary-soft hover:bg-primary-light ${className}`}
+    >
+      <Wallet className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        {currency}
+      </span>
+      <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
+        {formattedBalance}
+      </span>
+      <span
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-white transition-colors group-hover:bg-primary-hover"
+        aria-hidden="true"
+      >
+        <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
+      </span>
+    </Link>
+  );
 
   return (
     <div className="min-h-screen flex bg-secondary dark:bg-background">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-60 bg-charcoal text-white flex flex-col transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-60 bg-charcoal text-white flex flex-col transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+      >
         <div className="h-14 lg:h-16 px-5 flex items-center justify-between border-b border-white/10">
           <Link to="/services" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
             <BrandMark className="h-7 w-7 text-primary" />
-            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">AuraBoost</span>
+            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">
+              AuraBoost
+            </span>
           </Link>
-          <button onClick={() => setOpen(false)} aria-label="Close menu" className="lg:hidden p-1 rounded hover:bg-white/10"><X className="h-5 w-5" /></button>
+          <button
+            onClick={() => setOpen(false)}
+            aria-label="Close menu"
+            className="lg:hidden p-1 rounded hover:bg-white/10"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto scrollbar-hide">
@@ -201,13 +216,24 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
             );
           })}
           {isAdmin && (
-            <Link to="/admin" onClick={() => setOpen(false)}
+            <Link
+              to="/admin"
+              onClick={() => setOpen(false)}
               className={`mt-2 flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                pathname.startsWith("/admin") ? "bg-primary text-white" : "text-white/65 hover:bg-white/5 hover:text-white"
-              }`}>
+                pathname.startsWith("/admin")
+                  ? "bg-primary text-white"
+                  : "text-white/65 hover:bg-white/5 hover:text-white"
+              }`}
+            >
               <ShieldCheck className="h-4 w-4" /> Admin
             </Link>
           )}
+          <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-2.5">
+            <div className="px-1 pb-2 text-[10px] font-bold uppercase tracking-widest text-white/50">
+              Appearance
+            </div>
+            <ThemeSelector tone="sidebar" />
+          </div>
           <button
             onClick={handleSignOut}
             className="w-full mt-2 flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-white/65 hover:bg-white/5 hover:text-white transition-colors"
@@ -217,7 +243,9 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
         </nav>
       </aside>
 
-      {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && (
+        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
+      )}
 
       {/* Main */}
       <div className="flex-1 lg:ml-60 min-w-0 flex flex-col">
@@ -225,7 +253,11 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
           {/* First row: identity + actions */}
           <div className="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 gap-2 sm:gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <button onClick={() => setOpen(true)} aria-label="Open menu" className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary">
+              <button
+                onClick={() => setOpen(true)}
+                aria-label="Open menu"
+                className="lg:hidden -ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-secondary"
+              >
                 <Menu className="h-5 w-5" />
               </button>
               <Link to="/services" className="flex items-center gap-2 min-w-0 lg:hidden">
@@ -235,61 +267,18 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-3">
-              {/* Desktop wallet items */}
+              {/* Desktop wallet: balance and plus icon are one control */}
               <CurrencySelect className="hidden md:inline-flex" />
-              <button
-                type="button"
-                onClick={toggleAddFunds}
-                aria-label={walletToggleLabel}
-                aria-expanded={onWalletPage}
-                className="hidden md:flex items-center gap-2 h-10 px-3 rounded-full bg-secondary border border-border cursor-pointer"
-              >
-                <Wallet className="h-4 w-4 text-primary" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
-                <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
-                  {format(balance, "NGN")}
-                </span>
-              </button>
-              <Link
-                to="/wallet"
-                aria-label="Fund your wallet"
-                className="hidden sm:inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-primary px-2.5 sm:px-4 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-primary-hover"
-              >
-                <PlusCircle className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">Fund Wallet</span>
-              </Link>
-              <button
-                onClick={toggleTheme}
-                aria-label="Toggle theme"
-                className="hidden sm:grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-border hover:bg-secondary transition-colors"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
+              {walletControl("hidden md:inline-flex")}
+              <ThemeToggle />
               <ProfileMenu username={username} email={user.email ?? ""} onSignOut={handleSignOut} />
             </div>
           </div>
 
-          {/* Second row, phones only: currency, wallet and funding stay reachable */}
+          {/* Phones: currency and the same unified wallet control */}
           <div className="md:hidden flex items-center gap-2 border-t border-border px-3 py-1.5">
             <CurrencySelect className="shrink-0" />
-            <button
-              type="button"
-              onClick={toggleAddFunds}
-              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5 cursor-pointer"
-              aria-label={walletToggleLabel}
-              aria-expanded={onWalletPage}
-            >
-              <Wallet className="h-4 w-4 shrink-0 text-primary" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{currency}</span>
-              <span className="truncate text-[13px] font-bold tabular-nums">{format(balance, "NGN")}</span>
-            </button>
-            <Link
-              to="/wallet"
-              aria-label="Fund your wallet"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-white hover:bg-primary-hover"
-            >
-              <PlusCircle className="h-4 w-4" />
-            </Link>
+            {walletControl("flex min-w-0 flex-1 justify-center")}
           </div>
         </header>
 
@@ -301,7 +290,15 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
   );
 }
 
-function ProfileMenu({ username, email, onSignOut }: { username: string; email: string; onSignOut: () => void }) {
+function ProfileMenu({
+  username,
+  email,
+  onSignOut,
+}: {
+  username: string;
+  email: string;
+  onSignOut: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -337,10 +334,18 @@ function ProfileMenu({ username, email, onSignOut }: { username: string; email: 
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
             </div>
           </div>
-          <Link to="/account" preload="intent" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary">
+          <Link
+            to="/account"
+            preload="intent"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary"
+          >
             <UserCircle2 className="h-4 w-4" /> Account
           </Link>
-          <button onClick={onSignOut} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary text-left">
+          <button
+            onClick={onSignOut}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-secondary text-left"
+          >
             <LogOut className="h-4 w-4" /> Logout
           </button>
         </div>

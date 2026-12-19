@@ -39,7 +39,12 @@ export function parseStoredFacts(description: string | null | undefined): {
   quality: string | null;
   drop: string | null;
 } {
-  const out = { startTime: null as string | null, speed: null as string | null, quality: null as string | null, drop: null as string | null };
+  const out = {
+    startTime: null as string | null,
+    speed: null as string | null,
+    quality: null as string | null,
+    drop: null as string | null,
+  };
   for (const line of String(description ?? "").split(/\r?\n/)) {
     const match = line.match(/^\s*(Start|Speed|Quality|Drop)\s*:\s*(.+?)\s*$/i);
     if (!match) continue;
@@ -101,7 +106,7 @@ export function daysFrom(text: string): number | null {
 export function parseSpeed(name: string): { text: string | null; perDay: number | null } {
   const tag = tagsOf(name).find((t) => /^speed\b/i.test(t));
   if (!tag) return { text: null, perDay: null };
-  const body = tag.replace(/^speed\s*[:\-]?\s*/i, "").trim();
+  const body = tag.replace(/^speed\s*[:-]?\s*/i, "").trim();
   if (!body) return { text: null, perDay: null };
   if (/natural/i.test(body)) return { text: "Natural speed", perDay: null };
 
@@ -110,9 +115,12 @@ export function parseSpeed(name: string): { text: string | null; perDay: number 
   );
   if (!match) return { text: titleCase(body), perDay: null };
 
-  const first = Number(match[1]) * (match[2]?.toLowerCase() === "k" ? 1_000 : match[2]?.toLowerCase() === "m" ? 1_000_000 : 1);
+  const first =
+    Number(match[1]) *
+    (match[2]?.toLowerCase() === "k" ? 1_000 : match[2]?.toLowerCase() === "m" ? 1_000_000 : 1);
   const second = match[3]
-    ? Number(match[3]) * (match[4]?.toLowerCase() === "k" ? 1_000 : match[4]?.toLowerCase() === "m" ? 1_000_000 : 1)
+    ? Number(match[3]) *
+      (match[4]?.toLowerCase() === "k" ? 1_000 : match[4]?.toLowerCase() === "m" ? 1_000_000 : 1)
     : null;
   const unit = (match[5] ?? "").toLowerCase();
   const isDay = unit.startsWith("d");
@@ -143,11 +151,13 @@ export function buildServiceFacts(args: {
   /** Guarantee exactly as the supplier's service page states it, or "No". */
   guaranteeText?: string | null;
 }): ServiceFacts {
-  const { name, category, platform, refill, refillDays, avgTime, description, guaranteeText } = args;
+  const { name, category, platform, refill, refillDays, avgTime, description, guaranteeText } =
+    args;
   const tags = tagsOf(name);
   const hay = `${category ?? ""} ${name}`;
   const stored = parseStoredFacts(description);
-  const supplierGuarantee = guaranteeText != null && guaranteeText.trim() ? guaranteeText.trim() : null;
+  const supplierGuarantee =
+    guaranteeText != null && guaranteeText.trim() ? guaranteeText.trim() : null;
 
   const qualityKeys: Array<[RegExp, string]> = [
     [/\bmix(?:ed)?\b/i, "Mix"],
@@ -164,7 +174,9 @@ export function buildServiceFacts(args: {
   const startTag = tags.find((t) => /^start(?:\s*time)?\b/i.test(t) && !/activity/i.test(t));
   const startTime =
     stored.startTime ??
-    (startTag ? prettyDuration(startTag.replace(/^start(?:\s*time)?\s*[:\-]?\s*/i, "")) || null : null);
+    (startTag
+      ? prettyDuration(startTag.replace(/^start(?:\s*time)?\s*[:-]?\s*/i, "")) || null
+      : null);
 
   const nameSpeed = parseSpeed(name);
   const speed = { text: stored.speed ?? nameSpeed.text, perDay: nameSpeed.perDay };
@@ -198,8 +210,15 @@ export function buildServiceFacts(args: {
     }
   }
   const guarantee = guaranteePeriod != null;
-  const days = guarantee ? (daysFromGuarantee(guaranteePeriod) ?? (lifetime ? null : claimDays)) : null;
-  const conflict: string | null = null;
+  const days = guarantee
+    ? (daysFromGuarantee(guaranteePeriod) ?? (lifetime ? null : claimDays))
+    : null;
+  // A name claim cannot create a guarantee. When the supplier page has no
+  // guarantee line and the API refill flag is off, say so plainly.
+  const conflict: string | null =
+    supplierGuarantee == null && !refill && guaranteeClaim
+      ? `Service name says "${guaranteeClaim}", but the supplier API does not enable refill. Do not rely on the name claim.`
+      : null;
 
   const speedText = speed.text;
   const benefits: string[] = [`Delivered to the ${platform} link or username you submit.`];
@@ -226,8 +245,10 @@ export function buildServiceFacts(args: {
   let linkHint = `Paste the exact ${platform} link or username`;
   const cat = (category ?? name).toLowerCase();
   if (/comment|mention|repl/.test(cat)) linkHint = `Paste the ${platform} post link`;
-  else if (/follower|subscriber|member|friend|connection/.test(cat)) linkHint = `Paste the ${platform} profile, channel or group link`;
-  else if (/view|play|watch|impression|reach|traffic|visit/.test(cat)) linkHint = `Paste the ${platform} post, video or page link`;
+  else if (/follower|subscriber|member|friend|connection/.test(cat))
+    linkHint = `Paste the ${platform} profile, channel or group link`;
+  else if (/view|play|watch|impression|reach|traffic|visit/.test(cat))
+    linkHint = `Paste the ${platform} post, video or page link`;
 
   return {
     quality: qualityText,
@@ -249,9 +270,13 @@ export function buildServiceFacts(args: {
 
 /** Remove decoration from a supplier name while keeping every factual marker. */
 export function cleanServiceName(name: string): string {
-  return name
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu, " ")
-    .replace(/™/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    name
+      // Emoji ranges are intentional; the variation selector is part of them.
+      // eslint-disable-next-line no-misleading-character-class
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu, " ")
+      .replace(/™/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
