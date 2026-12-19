@@ -170,7 +170,7 @@ export function providerFingerprint(fields: N1ServiceFields): string {
   const parts = [
     fields.name, fields.category ?? "", fields.service_type ?? "", fields.provider_description ?? "",
     String(fields.cost_per_1k), String(fields.min_order), String(fields.max_order), String(fields.refill),
-    String(fields.refill_days ?? ""), String(fields.cancellable), fields.start_time ?? "", fields.delivery_time ?? "",
+    String(fields.refill_days ?? ""), String(fields.cancellable), String(fields.dripfeed), fields.start_time ?? "", fields.delivery_time ?? "",
     fields.delivery_speed ?? "", fields.retention ?? "", fields.drop_info ?? "",
   ];
   let hash = 0x811c9dc5;

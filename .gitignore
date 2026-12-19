@@ -8,6 +8,8 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+# Local database backups (may contain customer data; never commit)
+backups/
 dist
 dist-ssr
 .output

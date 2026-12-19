@@ -30,6 +30,7 @@ export type ProviderRow = {
   last_tested_at: string | null;
   last_test_ok: boolean | null;
   last_test_message: string | null;
+  last_success_at: string | null;
 };
 
 const TIMEOUT_MS = 20_000;
@@ -79,7 +80,11 @@ async function readProviderResponse(res: Response, providerName: string) {
   return json;
 }
 
-/** POST a form-encoded request to a provider's API URL. */
+/**
+ * POST a form-encoded request to a provider's API URL.
+ * Read-only actions get one retry after a network error or HTTP 5xx response.
+ * `action=add` is never retried automatically, so an order cannot be submitted twice.
+ */
 async function postProvider(
   args: { name: string; apiUrl: string; apiKey: string },
   body: Record<string, string | number>,
@@ -88,26 +93,41 @@ async function postProvider(
     key: args.apiKey,
     ...Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(v)])),
   });
-  let res: Response;
-  try {
-    res = await fetch(args.apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body: form.toString(),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (e: any) {
-    const reason =
-      e?.name === "TimeoutError"
-        ? `no response within ${TIMEOUT_MS / 1000}s`
-        : String(e?.cause?.code ?? e?.message ?? "network error");
-    throw new Error(`Could not reach ${args.name}: ${reason}`);
+  const retries = String(body.action ?? "") === "add" ? 0 : 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(args.apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: form.toString(),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (e: any) {
+      const reason =
+        e?.name === "TimeoutError"
+          ? `no response within ${TIMEOUT_MS / 1000}s`
+          : String(e?.cause?.code ?? e?.message ?? "network error");
+      lastError = new Error(`Could not reach ${args.name}: ${reason}`);
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+      throw lastError;
+    }
+    if (res.status >= 500 && attempt < retries) {
+      await res.text().catch(() => "");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      continue;
+    }
+    return readProviderResponse(res, args.name);
   }
-  return readProviderResponse(res, args.name);
+  throw lastError instanceof Error ? lastError : new Error(`Could not reach ${args.name}`);
 }
 
-/** Read the stored key for a provider (credentials table first, legacy env var second). */
-async function providerKey(provider: Pick<ProviderRow, "id" | "api_key_env" | "name">): Promise<string> {
+/** Read the stored key for a provider from the server-only credentials table. */
+export async function getProviderApiKey(provider: Pick<ProviderRow, "id" | "name">): Promise<string> {
   const { data } = await supabaseAdmin
     .from("provider_credentials")
     .select("api_key")
@@ -115,9 +135,9 @@ async function providerKey(provider: Pick<ProviderRow, "id" | "api_key_env" | "n
     .maybeSingle();
   const stored = String((data as any)?.api_key ?? "").trim();
   if (stored) return stored;
-  const envKey = provider.api_key_env ? process.env[provider.api_key_env] : undefined;
-  if (envKey) return envKey;
-  throw new Error(`No API key saved for ${provider.name}. Add one to test the connection.`);
+  throw new Error(
+    `No API key is saved for ${provider.name}. Open Admin → N1 Panel and save the key there.`,
+  );
 }
 
 /**
@@ -152,12 +172,29 @@ export async function loadProvider(code: string): Promise<ProviderRow> {
 }
 
 /** Lower-level call with an already-loaded provider row (used by cron hooks). */
+async function markProviderSuccess(providerId: string) {
+  await supabaseAdmin
+    .from("providers")
+    .update({ last_success_at: new Date().toISOString(), last_error: null, last_error_at: null })
+    .eq("id", providerId);
+}
+
 export async function callProviderRaw(provider: ProviderRow, body: Record<string, string | number>) {
   if (!provider.is_active) throw new Error(`Provider ${provider.code} is disabled`);
-  return postProvider(
-    { name: provider.name, apiUrl: provider.api_url, apiKey: await providerKey(provider) },
-    body,
-  );
+  try {
+    const result = await postProvider(
+      { name: provider.name, apiUrl: provider.api_url, apiKey: await getProviderApiKey(provider) },
+      body,
+    );
+    await markProviderSuccess(provider.id);
+    return result;
+  } catch (e: any) {
+    await supabaseAdmin
+      .from("providers")
+      .update({ last_error: String(e?.message ?? e).slice(0, 500), last_error_at: new Date().toISOString() })
+      .eq("id", provider.id);
+    throw e;
+  }
 }
 
 /** Call the provider configured as `code` (or the default provider). */
@@ -165,9 +202,10 @@ export async function callProvider(code: string, body: Record<string, string | n
   const provider = await loadProvider(code);
   try {
     const result = await postProvider(
-      { name: provider.name, apiUrl: provider.api_url, apiKey: await providerKey(provider) },
+      { name: provider.name, apiUrl: provider.api_url, apiKey: await getProviderApiKey(provider) },
       body,
     );
+    await markProviderSuccess(provider.id);
     return result;
   } catch (e: any) {
     await supabaseAdmin

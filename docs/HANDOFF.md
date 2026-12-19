@@ -21,7 +21,7 @@
 ---
 ## 1. What this is
 An SMM (social-media marketing) reseller panel for Nigeria. Customers fund a wallet (Paystack) and buy services (followers, likes...).
-Orders are sent automatically to two supplier panels: **TheKclaut** (Nigerian, prices in ₦) and **N1Panel** (foreign, prices in US dollars).
+Orders are sent automatically to **N1 Panel** (the single active supplier, prices in US dollars). The retired TheKclaut integration was removed.
 Built in Lovable; being moved OFF Lovable to **Render (hosting) + Supabase (database + login)**. The owner (non-developer, Nigeria) works with several AI agents.
 
 ## 2. Where things live (no secrets here)
@@ -32,7 +32,7 @@ Built in Lovable; being moved OFF Lovable to **Render (hosting) + Supabase (data
 | Render | workspace "Toyo's workspace" (`tea-dbhppt7b9u1s73ffct7g`). Service `pumpsybooster` (`srv-dbioolbbc2fs73atlr10`) is **Oregon, free plan, running the OLD unfixed Lovable code (commit ba400d5)**. Plan: replace it with a new **Frankfurt** service built from the new repo. |
 | GitHub | old repo `tysmilex/pumpsybooster` (private, Lovable-synced, contains Lovable leftovers). Plan: NEW private repo `boostcamp` with the new code (upload in parts; see "Upload" below). Our AI cannot reach GitHub; the owner uploads. |
 | Lovable project | id `acffb03e-a104-404b-b6c3-c261d40c7fa3` (reference only) |
-| Suppliers | TheKclaut (`thekclaut`), N1Panel (`n1panel`); API keys are env vars named in `providers.api_key_env` |
+| Suppliers | N1 Panel (`n1panel`) only; API key stored in server-only `provider_credentials` and managed from Admin → N1 Panel |
 
 ## 3. Stack and commands
 React 19 + TanStack Start (Vite 8, Tailwind 4), Nitro `node-server` build, Supabase JS, Paystack. Node 22.
@@ -47,8 +47,8 @@ Lint (`npm run lint`) reports ~2.7k items, ~90% Prettier formatting + `no-explic
 
 ## 4. Environment variables (names only — values go in Render's dashboard)
 Public, needed at BUILD time: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, plus `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `NODE_VERSION=22`.
-Secret: `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`, `THEKCLAUT_API_KEY`, `N1PANEL_API_KEY`, `CRON_SECRET` (16+ chars, used by the timers).
-Optional: `ANTHROPIC_API_KEY` (switches on the support-page "account troubleshooter"; hidden without it), `AI_MODEL`, `AI_DAILY_LIMIT`. See `.env.example`.
+Secret: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` (16+ chars, used by the timers).
+Paystack is inactive until credentials and API access are restored; `PAYSTACK_SECRET_KEY` is not configured or required, and the wallet shows an unavailable notice. Legacy TheKclaut and Anthropic/Claude integrations were removed. See `.env.example`.
 
 ## 5. Database (new Supabase project)
 15 tables in `public` (user_roles, wallets, services [legacy], products, provider_services, providers, orders, transactions, funding_requests, customer_profiles, app_settings, admin_settings, admin_audit_log, webhook_events, provider_balance_cache). RLS is on for all.
@@ -62,7 +62,7 @@ Optional: `ANTHROPIC_API_KEY` (switches on the support-page "account troubleshoo
 **Auth state:** 1 real account exists: the owner's (`toyofrancis@gmail.com`, email confirmed). It was made **admin on 2026-11-03** (the only admin). To add another admin later use `docs/make-first-admin.sql`. The admin area is `/control-panel` (log in with email + password; the account was created by normal signup, so the password is whatever the owner set).
 
 ## 6. Business rules (do not change without the owner)
-- **Pricing (per 1,000):** TheKclaut: supplier price **< ₦5,000 → +20%**, **≥ ₦5,000 → +13%** (exactly ₦5,000 = 13%). N1Panel: **+25% on everything**, dollars × daily rate. A per-product `price_override_per_1k` beats the rules.
+- **Pricing (per 1,000):** N1 Panel: **+25% on everything**, supplier USD price × daily dollar rate. A per-product `price_override_per_1k` beats the rule.
   Implemented twice, kept identical: SQL `public.customer_price_per_1k()` (what is CHARGED) and `src/lib/pricing.ts` (what is DISPLAYED). Change both + tests together. Settings live in the `providers` table and the admin screen Catalog → Markup.
 - **Dollar rate:** `/api/public/hooks/sync-fx-rate` (daily timer) fetches USD→NGN (open dataset on jsDelivr, mirror on Cloudflare; the international market rate, ≈ official; street rate is ~3% higher), saves it to providers with `fx_auto=true`. Keeps the old rate if both sources fail; refuses a >15% jump (logs to `webhook_events`, provider `fx-rate`). Admin "Refresh now" button exists. Starting rate ₦1,344.4702 (2 Nov 2026).
 - **Import tools never freeze prices** (they used to, with no dollar conversion).

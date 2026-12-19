@@ -6,6 +6,7 @@ import { ArrowLeft, FileSpreadsheet, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { adminN1Orders } from "@/lib/n1/n1-orders.functions";
 import { adminN1Export } from "@/lib/n1/n1-export.functions";
+import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
 
 export const Route = createFileRoute("/control-panel/n1-orders")({
   ssr: false,
@@ -132,6 +133,7 @@ function N1OrdersPage() {
                       <th className="p-3 font-medium">Date</th>
                       <th className="p-3 font-medium">Service</th>
                       <th className="p-3 text-right font-medium">Qty</th>
+                      <th className="p-3 font-medium">Delivery</th>
                       <th className="p-3 text-right font-medium">Customer paid</th>
                       <th className="p-3 text-right font-medium">Supplier cost</th>
                       <th className="p-3 text-right font-medium">Profit</th>
@@ -147,6 +149,7 @@ function N1OrdersPage() {
                           {o.serviceName}
                         </td>
                         <td className="p-3 text-right tabular-nums">{o.quantity.toLocaleString()}</td>
+                        <td className="p-3 text-xs text-slate-400">{dripfeedSummary(o.dripfeed, o.dripfeedRuns, o.dripfeedInterval, o.dripfeedBatchQuantity)}</td>
                         <td className="p-3 text-right tabular-nums">{ngn(o.priceNgn)}</td>
                         <td className="p-3 text-right tabular-nums text-slate-400">{o.costNgn == null ? "not recorded" : ngn(o.costNgn)}</td>
                         <td className="p-3 text-right tabular-nums text-emerald-300">{o.costNgn == null ? "—" : ngn(o.priceNgn - o.costNgn)}</td>

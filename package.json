@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --import ./tests/register-alias.mjs --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --import ./tests/register-alias.mjs --test tests/*.test.ts",
+    "backup": "node scripts/supabase-backup.mjs backup --out backups",
+    "backup:verify": "node scripts/supabase-backup.mjs verify --dir latest"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

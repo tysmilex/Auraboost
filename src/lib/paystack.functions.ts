@@ -2,11 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const PAYSTACK_BASE = "https://api.paystack.co";
+const UNAVAILABLE = "Online card funding is temporarily unavailable. Your wallet balance and transaction history are unchanged. Contact support for funding help.";
 
 /**
- * Initialize a Paystack transaction. Returns { authorization_url, reference }.
- * Amount is in Naira (we convert to kobo for Paystack).
+ * Whether online card funding can start. Paystack is intentionally inactive
+ * until its production credentials and API access are restored. Only a boolean
+ * is returned; no configuration value is exposed.
  */
+export const getPaystackStatus = createServerFn({ method: "GET" }).handler(async () => {
+  return { enabled: Boolean(String(process.env.PAYSTACK_SECRET_KEY ?? "").trim()) };
+});
+
 export const initPaystack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { amount: number; callbackUrl: string }) => {
@@ -16,7 +22,6 @@ export const initPaystack = createServerFn({ method: "POST" })
     if (!data.callbackUrl || !/^https?:\/\//.test(data.callbackUrl)) {
       throw new Error("Invalid callback URL");
     }
-    // Never let a caller send Paystack back to another website after payment.
     const callback = new URL(data.callbackUrl);
     const allowedOrigins = new Set(["https://auraboost.online"]);
     if (process.env.NODE_ENV !== "production") {
@@ -29,8 +34,8 @@ export const initPaystack = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data, context }) => {
-    const key = process.env.PAYSTACK_SECRET_KEY;
-    if (!key) throw new Error("Paystack not configured");
+    const key = String(process.env.PAYSTACK_SECRET_KEY ?? "").trim();
+    if (!key) throw new Error(UNAVAILABLE);
 
     const email = context.claims?.email as string | undefined;
     if (!email) throw new Error("User email missing");
@@ -43,7 +48,7 @@ export const initPaystack = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         email,
-        amount: Math.round(data.amount * 100), // kobo
+        amount: Math.round(data.amount * 100),
         currency: "NGN",
         callback_url: data.callbackUrl,
         metadata: { user_id: context.userId, purpose: "wallet_funding" },
@@ -63,10 +68,6 @@ export const initPaystack = createServerFn({ method: "POST" })
     };
   });
 
-/**
- * Verify a Paystack reference and credit the user's wallet (idempotent).
- * Called after user returns from Paystack (webhook is the primary path).
- */
 export const verifyPaystack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { reference: string }) => {
@@ -74,8 +75,8 @@ export const verifyPaystack = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data, context }) => {
-    const key = process.env.PAYSTACK_SECRET_KEY;
-    if (!key) throw new Error("Paystack not configured");
+    const key = String(process.env.PAYSTACK_SECRET_KEY ?? "").trim();
+    if (!key) throw new Error(UNAVAILABLE);
 
     const res = await fetch(
       `${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(data.reference)}`,

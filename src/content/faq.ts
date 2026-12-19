@@ -73,6 +73,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
           "Orders shows every order you have placed with its current status, quantity, charge and link. Open an order to see its full detail. Statuses update as the order moves from pending to processing to completed.",
       },
       {
+        question: "What is drip-feed delivery?",
+        answer:
+          "Drip-feed delivery splits one order into smaller scheduled batches. On services that support it, tick Drip-feed delivery, choose the number of batches and the minutes between batches, and check the batch size shown before you confirm. The total quantity and price stay the same. The option is disabled for services where the supplier does not offer drip-feed.",
+      },
+      {
         question: "What happens if my order is delayed?",
         answer:
           "Delivery speed depends on the service and the platform. If an order stays pending longer than the delivery estimate shown on the service, open a support request from that order and include the order reference.",
@@ -87,6 +92,11 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
         question: "What should I do if an order is incomplete?",
         answer:
           "Wait until the order shows completed, then compare the delivered quantity with what you ordered. If it is short, open a support request on that order. Never place a second order for the same link while the first is still active.",
+      },
+      {
+        question: "Does AuraBoost have a loyalty programme?",
+        answer:
+          "Yes. AuraBoost Loyalty recognises customers with membership levels from Starter to Diamond, earned badges and a membership history. Membership is based on eligible completed order spending in Naira; wallet deposits and failed, cancelled or refunded orders do not count. The programme is recognition only and does not add cash, wallet credits, free services or discounts.",
       },
       {
         question: "Do I need to give my social media password?",

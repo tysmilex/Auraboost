@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import priceList from "./price-list.seed.json";
 import { costInNgn, sellingPricePer1k, pricingFromRow, type ProviderPricing } from "@/lib/pricing";
 
 /** Provider-aware call: routes to the right API URL + key based on the provider code. */
@@ -43,7 +42,7 @@ export const syncProviderCatalog = createServerFn({ method: "POST" })
   .inputValidator((d?: { code?: string; autoCreateProducts?: boolean }) => d ?? {})
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const code = data.code ?? "thekclaut";
+    const code = data.code ?? "n1panel";
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const services = await callProvider(code, { action: "services" });
     if (!Array.isArray(services)) throw new Error("Provider did not return an array");
@@ -64,6 +63,7 @@ export const syncProviderCatalog = createServerFn({ method: "POST" })
         max_order: Math.max(1, Number(s.max ?? 100000)),
         refill: Boolean(s.refill),
         cancellable: Boolean(s.cancel),
+        dripfeed: Boolean(s.dripfeed),
         raw: s,
         last_synced_at: new Date().toISOString(),
       };
@@ -276,7 +276,7 @@ export const createProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const provider = data.provider || "thekclaut";
+    const provider = data.provider || "n1panel";
     const { data: ps, error: psErr } = await supabaseAdmin.from("provider_services")
       .select("service_id, name, cost_per_1k").eq("provider", provider).eq("service_id", data.provider_service_id).maybeSingle();
     if (psErr || !ps) throw new Error("provider_service_id not found for provider " + provider);
@@ -307,7 +307,7 @@ export const updateProduct = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.patch.provider_service_id) {
       const { data: existing } = await supabaseAdmin.from("products").select("provider").eq("id", data.id).maybeSingle();
-      const provider = existing?.provider ?? "thekclaut";
+      const provider = existing?.provider ?? "n1panel";
       const { data: ps } = await supabaseAdmin.from("provider_services").select("service_id").eq("provider", provider).eq("service_id", data.patch.provider_service_id).maybeSingle();
       if (!ps) throw new Error("provider_service_id not found for provider " + provider);
     }
@@ -337,77 +337,6 @@ export const wipeCatalog = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Admin: import the bundled live-catalog seed. Verifies each Code against live TheKclaut and inserts as active products using LIVE cost/min/max. */
-export const importLiveCatalog = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const seed = (await import("./live-catalog.seed.json")).default as Array<{
-      platform: string; category: string | null; code: string; display_name: string;
-      refill_status: string | null; avg_time: string | null;
-    }>;
-
-    const live = await callProvider("thekclaut", { action: "services" });
-    if (!Array.isArray(live)) throw new Error("Provider did not return an array");
-    const liveMap = new Map<string, any>();
-    for (const s of live) liveMap.set(String(s.service ?? s.id ?? "").trim(), s);
-
-    const psRows: any[] = [];
-    const productRows: any[] = [];
-    const missing: Array<{ code: string; display_name: string; platform: string }> = [];
-    const seenCodes = new Set<string>();
-
-    for (const row of seed) {
-      const code = String(row.code).trim();
-      if (seenCodes.has(code)) continue;
-      seenCodes.add(code);
-      const up = liveMap.get(code);
-      if (!up) { missing.push({ code, display_name: row.display_name, platform: row.platform }); continue; }
-      const name = String(up.name ?? row.display_name).trim();
-      const cost = Number(up.rate ?? 0);
-      const min = Math.max(1, Number(up.min ?? 1));
-      const max = Math.max(min, Number(up.max ?? 100000));
-      psRows.push({
-        provider: "thekclaut", service_id: code, name, category: row.category ?? (String(up.category ?? "") || null),
-        platform: row.platform, service_type: up.type ? String(up.type) : null,
-        cost_per_1k: cost, min_order: min, max_order: max,
-        refill: Boolean(up.refill), cancellable: Boolean(up.cancel),
-        raw: up, last_synced_at: new Date().toISOString(),
-      });
-      productRows.push({
-        provider: "thekclaut", provider_service_id: code,
-        platform: row.platform, category: row.category ?? null,
-        display_name: row.display_name, refill_status: row.refill_status,
-        avg_time: row.avg_time, is_active: true, sort_order: 0,
-      });
-    }
-
-    // Upsert provider_services in chunks
-    for (let i = 0; i < psRows.length; i += 200) {
-      const { error } = await supabaseAdmin.from("provider_services")
-        .upsert(psRows.slice(i, i + 200), { onConflict: "provider,service_id" });
-      if (error) throw new Error(`provider_services: ${error.message}`);
-    }
-    // Insert products in chunks
-    for (let i = 0; i < productRows.length; i += 200) {
-      const { error } = await supabaseAdmin.from("products").insert(productRows.slice(i, i + 200));
-      if (error) throw new Error(`products: ${error.message}`);
-    }
-
-    await supabaseAdmin.from("admin_audit_log").insert({
-      admin_id: context.userId, action: "import_live_catalog", entity_type: "products", entity_id: null,
-      details: { total_seed: seed.length, imported: productRows.length, missing: missing.length },
-    });
-
-    return {
-      totalSeed: seed.length,
-      imported: productRows.length,
-      liveCount: live.length,
-      missing,
-    };
-  });
-
 /** Admin: preview the exact provider payload for a product without submitting. */
 export const previewProviderPayload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -418,7 +347,7 @@ export const previewProviderPayload = createServerFn({ method: "POST" })
     const { data: p, error } = await supabaseAdmin.from("products").select("*").eq("id", data.productId).single();
     if (error || !p) throw new Error("Product not found");
     const { loadProvider } = await import("@/lib/providers/provider.server");
-    const prov = await loadProvider(String(p.provider ?? "thekclaut"));
+    const prov = await loadProvider(String(p.provider ?? "n1panel"));
     return {
       product: { id: p.id, display_name: p.display_name, platform: p.platform, category: p.category },
       provider: prov.code,
@@ -426,7 +355,7 @@ export const previewProviderPayload = createServerFn({ method: "POST" })
       method: "POST",
       contentType: "application/x-www-form-urlencoded",
       payload: {
-        key: `<${prov.api_key_env}>`,
+        key: "<stored server-side>",
         action: "add",
         service: p.provider_service_id,
         link: (data.link ?? "https://example.com/target").trim(),
@@ -549,101 +478,6 @@ export const refreshFxRate = createServerFn({ method: "POST" })
   });
 
 
-// ---------- Seed products from the uploaded price list ----------
-function normalize(s: string) {
-  return s.toLowerCase()
-    .replace(/[|_\-–—:().,'"“”]/g, " ")
-    .replace(/\brecommended\b/g, "")
-    .replace(/\bbasic\b/g, "")
-    .replace(/\b(higher\s+volume)\b/g, "hv")
-    .replace(/\s+/g, " ").trim();
-}
-function tokens(s: string) { return new Set(normalize(s).split(" ").filter(Boolean)); }
-function score(a: string, b: string) {
-  const A = tokens(a), B = tokens(b);
-  if (!A.size || !B.size) return 0;
-  let hits = 0;
-  for (const t of A) if (B.has(t)) hits++;
-  return hits / Math.max(A.size, B.size);
-}
-
-/** Admin: for each row in the uploaded price list, find the closest provider_service match and create products. */
-export const seedProductsFromPriceList = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { dryRun?: boolean; minScore?: number; skipExisting?: boolean } | undefined) => d ?? {})
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const dryRun = data.dryRun ?? false;
-    const minScore = data.minScore ?? 0.5;
-    const skipExisting = data.skipExisting ?? true;
-
-    const { data: ps } = await supabaseAdmin.from("provider_services").select("service_id, name, platform, category, cost_per_1k").eq("provider", "thekclaut");
-    if (!ps || ps.length === 0) throw new Error("provider_services is empty — run catalog sync first");
-
-    const byPlatform = new Map<string, any[]>();
-    for (const s of ps) {
-      const key = String(s.platform ?? "Other");
-      const arr = byPlatform.get(key) ?? [];
-      arr.push(s); byPlatform.set(key, arr);
-    }
-
-    const { data: existingProducts } = await supabaseAdmin.from("products").select("provider_service_id");
-    const existingIds = new Set((existingProducts ?? []).map((p: any) => String(p.provider_service_id)));
-
-    const results: Array<{ input: string; platform: string; match?: string; service_id?: string; cost?: number; score: number; status: "matched" | "low_score" | "no_candidates" | "duplicate" | "inserted" | "skipped_existing" }> = [];
-    const toInsert: any[] = [];
-
-    for (const row of priceList as any[]) {
-      const candidates = byPlatform.get(row.platform) ?? ps;
-      let best: any = null; let bestScore = 0;
-      for (const c of candidates) {
-        const sc = score(row.display_name, c.name);
-        if (sc > bestScore) { bestScore = sc; best = c; }
-      }
-      if (!best || bestScore < minScore) {
-        results.push({ input: row.display_name, platform: row.platform, score: bestScore, status: best ? "low_score" : "no_candidates", match: best?.name, service_id: best?.service_id });
-        continue;
-      }
-      if (skipExisting && existingIds.has(String(best.service_id))) {
-        results.push({ input: row.display_name, platform: row.platform, match: best.name, service_id: best.service_id, cost: Number(best.cost_per_1k), score: bestScore, status: "skipped_existing" });
-        continue;
-      }
-      results.push({ input: row.display_name, platform: row.platform, match: best.name, service_id: best.service_id, cost: Number(best.cost_per_1k), score: bestScore, status: dryRun ? "matched" : "inserted" });
-      if (!dryRun) {
-        toInsert.push({
-          platform: row.platform,
-          category: row.category,
-          display_name: row.display_name,
-          description: row.notes ?? null,
-          provider: "thekclaut",
-          provider_service_id: String(best.service_id),
-          is_active: true,
-        });
-        existingIds.add(String(best.service_id));
-      }
-    }
-
-    if (!dryRun && toInsert.length) {
-      const { error } = await supabaseAdmin.from("products").insert(toInsert as any);
-      if (error) throw new Error(error.message);
-      await supabaseAdmin.from("admin_audit_log").insert({
-        admin_id: context.userId, action: "products_seed_from_pricelist", entity_type: "products", entity_id: null,
-        details: { inserted: toInsert.length, total_rows: (priceList as any[]).length, min_score: minScore },
-      });
-    }
-
-    return {
-      totalRows: (priceList as any[]).length,
-      inserted: dryRun ? 0 : toInsert.length,
-      matched: results.filter((r) => r.status === "matched").length,
-      lowScore: results.filter((r) => r.status === "low_score").length,
-      noCandidates: results.filter((r) => r.status === "no_candidates").length,
-      skippedExisting: results.filter((r) => r.status === "skipped_existing").length,
-      results,
-    };
-  });
-
 /** Place a product order (customer). Debits wallet, creates order, submits to provider, refunds on failure. */
 /** Reject links that could run code if someone clicks them (admins click customer links). */
 function assertSafeLink(link: string) {
@@ -669,14 +503,20 @@ export const placeProductOrder = createServerFn({ method: "POST" })
     if (error) return { ok: false as const, error: error.message };
 
     // 2) Submit to provider using the SNAPSHOTTED provider code + service id (never re-looked-up)
-    const providerCode = String((order as any).provider ?? "thekclaut");
+    const providerCode = String((order as any).provider ?? "n1panel");
     try {
-      const res = await callProvider(providerCode, {
+      const providerBody: Record<string, string | number> = {
         action: "add",
         service: (order as any).provider_service_id_snapshot,
         link: (order as any).link,
         quantity: (order as any).quantity,
-      });
+      };
+      if ((order as any).dripfeed) {
+        providerBody.dripfeed = 1;
+        providerBody.runs = Number((order as any).dripfeed_runs);
+        providerBody.interval = Number((order as any).dripfeed_interval);
+      }
+      const res = await callProvider(providerCode, providerBody);
       const providerOrderId = String(res.order ?? res.orderId ?? "");
       if (!providerOrderId) throw new Error("Provider did not return an order id");
       await supabaseAdmin.from("orders").update({
@@ -720,7 +560,7 @@ export const checkOrdersStatus = createServerFn({ method: "POST" })
     // Group by the order's own provider so each batch hits the right API.
     const byProvider = new Map<string, any[]>();
     for (const o of orders as any[]) {
-      const code = String(o.provider ?? "thekclaut");
+      const code = String(o.provider ?? "n1panel");
       const arr = byProvider.get(code) ?? [];
       arr.push(o);
       byProvider.set(code, arr);

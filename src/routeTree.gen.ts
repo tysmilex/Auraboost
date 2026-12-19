@@ -58,6 +58,7 @@ import { Route as ControlPanelCatalogRouteImport } from './routes/control-panel.
 import { Route as ControlPanelCurrencyRouteImport } from './routes/control-panel.currency'
 import { Route as ControlPanelCustomersRouteImport } from './routes/control-panel.customers'
 import { Route as ControlPanelFinancialsRouteImport } from './routes/control-panel.financials'
+import { Route as ControlPanelLoyaltyRouteImport } from './routes/control-panel.loyalty'
 import { Route as ControlPanelN1RouteImport } from './routes/control-panel.n1'
 import { Route as ControlPanelN1OrdersRouteImport } from './routes/control-panel.n1-orders'
 import { Route as ControlPanelOrdersRouteImport } from './routes/control-panel.orders'
@@ -321,6 +322,11 @@ const ControlPanelFinancialsRoute = ControlPanelFinancialsRouteImport.update({
   path: '/financials',
   getParentRoute: () => ControlPanelRoute,
 } as any)
+const ControlPanelLoyaltyRoute = ControlPanelLoyaltyRouteImport.update({
+  id: '/loyalty',
+  path: '/loyalty',
+  getParentRoute: () => ControlPanelRoute,
+} as any)
 const ControlPanelN1Route = ControlPanelN1RouteImport.update({
   id: '/n1',
   path: '/n1',
@@ -451,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/loyalty': typeof ControlPanelLoyaltyRoute
   '/control-panel/n1': typeof ControlPanelN1Route
   '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
@@ -515,6 +522,7 @@ export interface FileRoutesByTo {
   '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/loyalty': typeof ControlPanelLoyaltyRoute
   '/control-panel/n1': typeof ControlPanelN1Route
   '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
@@ -582,6 +590,7 @@ export interface FileRoutesById {
   '/control-panel/currency': typeof ControlPanelCurrencyRoute
   '/control-panel/customers': typeof ControlPanelCustomersRoute
   '/control-panel/financials': typeof ControlPanelFinancialsRoute
+  '/control-panel/loyalty': typeof ControlPanelLoyaltyRoute
   '/control-panel/n1': typeof ControlPanelN1Route
   '/control-panel/n1-orders': typeof ControlPanelN1OrdersRoute
   '/control-panel/orders': typeof ControlPanelOrdersRoute
@@ -649,6 +658,7 @@ export interface FileRouteTypes {
     | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/loyalty'
     | '/control-panel/n1'
     | '/control-panel/n1-orders'
     | '/control-panel/orders'
@@ -713,6 +723,7 @@ export interface FileRouteTypes {
     | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/loyalty'
     | '/control-panel/n1'
     | '/control-panel/n1-orders'
     | '/control-panel/orders'
@@ -779,6 +790,7 @@ export interface FileRouteTypes {
     | '/control-panel/currency'
     | '/control-panel/customers'
     | '/control-panel/financials'
+    | '/control-panel/loyalty'
     | '/control-panel/n1'
     | '/control-panel/n1-orders'
     | '/control-panel/orders'
@@ -1181,6 +1193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ControlPanelFinancialsRouteImport
       parentRoute: typeof ControlPanelRoute
     }
+    '/control-panel/loyalty': {
+      id: '/control-panel/loyalty'
+      path: '/loyalty'
+      fullPath: '/control-panel/loyalty'
+      preLoaderRoute: typeof ControlPanelLoyaltyRouteImport
+      parentRoute: typeof ControlPanelRoute
+    }
     '/control-panel/n1': {
       id: '/control-panel/n1'
       path: '/n1'
@@ -1335,6 +1354,7 @@ interface ControlPanelRouteChildren {
   ControlPanelCurrencyRoute: typeof ControlPanelCurrencyRoute
   ControlPanelCustomersRoute: typeof ControlPanelCustomersRoute
   ControlPanelFinancialsRoute: typeof ControlPanelFinancialsRoute
+  ControlPanelLoyaltyRoute: typeof ControlPanelLoyaltyRoute
   ControlPanelN1Route: typeof ControlPanelN1Route
   ControlPanelN1OrdersRoute: typeof ControlPanelN1OrdersRoute
   ControlPanelOrdersRoute: typeof ControlPanelOrdersRoute
@@ -1351,6 +1371,7 @@ const ControlPanelRouteChildren: ControlPanelRouteChildren = {
   ControlPanelCurrencyRoute: ControlPanelCurrencyRoute,
   ControlPanelCustomersRoute: ControlPanelCustomersRoute,
   ControlPanelFinancialsRoute: ControlPanelFinancialsRoute,
+  ControlPanelLoyaltyRoute: ControlPanelLoyaltyRoute,
   ControlPanelN1Route: ControlPanelN1Route,
   ControlPanelN1OrdersRoute: ControlPanelN1OrdersRoute,
   ControlPanelOrdersRoute: ControlPanelOrdersRoute,

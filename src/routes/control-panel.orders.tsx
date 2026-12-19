@@ -5,6 +5,7 @@ import { listAllOrders, getOrderDetail, adminOrderAction } from "@/lib/admin/adm
 import { useState } from "react";
 import { Loader2, Search, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
+import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
 
 export const Route = createFileRoute("/control-panel/orders")({
   head: () => ({ meta: [{ title: "Orders | Admin" }, { name: "robots", content: "noindex" }] }),
@@ -40,7 +41,7 @@ function OrdersPage() {
         </div>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="px-3 py-2 bg-slate-900 border border-slate-800 rounded-md text-sm">
           <option value="">All statuses</option>
-          {["pending", "processing", "completed", "cancelled", "refunded"].map((s) => <option key={s} value={s}>{s}</option>)}
+          {["pending", "processing", "completed", "partial", "failed", "cancelled", "refunded"].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
 
@@ -49,11 +50,11 @@ function OrdersPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-950/50 text-xs uppercase text-slate-500">
               <tr>
-                {["ID", "Customer", "Service", "Link", "Qty", "Price", "Cost", "Profit", "Status", "Created", ""].map((h) => <th key={h} className="text-left px-3 py-2 whitespace-nowrap">{h}</th>)}
+                {["ID", "Customer", "Service", "Link", "Qty", "Delivery", "Price", "Cost", "Profit", "Status", "Created", ""].map((h) => <th key={h} className="text-left px-3 py-2 whitespace-nowrap">{h}</th>)}
               </tr>
             </thead>
             <tbody>
-              {isLoading && <tr><td colSpan={11} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
+              {isLoading && <tr><td colSpan={12} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
               {(data?.rows ?? []).map((o: any) => {
                 const cost = Number(o.provider_cost_ngn || 0);
                 const profit = Number(o.price) - cost;
@@ -64,6 +65,7 @@ function OrdersPage() {
                     <td className="px-3 py-2 text-slate-300">{o.services?.platform} · {o.services?.name}</td>
                     <td className="px-3 py-2 text-slate-400 truncate max-w-[200px]">{o.link}</td>
                     <td className="px-3 py-2 text-right">{o.quantity}</td>
+                    <td className="px-3 py-2 text-xs text-slate-300">{dripfeedSummary(o.dripfeed, o.dripfeed_runs, o.dripfeed_interval, o.dripfeed_batch_quantity)}</td>
                     <td className="px-3 py-2 text-right">{money(o.price)}</td>
                     <td className="px-3 py-2 text-right text-amber-400">{money(cost)}</td>
                     <td className={`px-3 py-2 text-right ${profit >= 0 ? "text-emerald-400" : "text-red-400"}`}>{money(profit)}</td>
@@ -73,7 +75,7 @@ function OrdersPage() {
                   </tr>
                 );
               })}
-              {!isLoading && (data?.rows ?? []).length === 0 && <tr><td colSpan={11} className="p-6 text-center text-slate-500">No orders</td></tr>}
+              {!isLoading && (data?.rows ?? []).length === 0 && <tr><td colSpan={12} className="p-6 text-center text-slate-500">No orders</td></tr>}
             </tbody>
           </table>
         </div>
@@ -98,6 +100,8 @@ function StatusBadge({ status }: { status: string }) {
     processing: "bg-blue-950 text-blue-300 border-blue-800",
     pending: "bg-slate-800 text-slate-300 border-slate-700",
     cancelled: "bg-red-950 text-red-300 border-red-800",
+    failed: "bg-red-950 text-red-300 border-red-800",
+    partial: "bg-orange-950 text-orange-300 border-orange-800",
     refunded: "bg-amber-950 text-amber-300 border-amber-800",
   };
   return <span className={`px-2 py-0.5 rounded text-xs border ${map[status] || "bg-slate-800 border-slate-700 text-slate-300"}`}>{status}</span>;
@@ -131,6 +135,10 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
             <Row label="Service" value={`${data.order.services?.platform} · ${data.order.services?.name}`} />
             <Row label="Link" value={data.order.link} />
             <Row label="Quantity" value={data.order.quantity} />
+            <Row label="Delivery" value={dripfeedSummary((data.order as any).dripfeed, (data.order as any).dripfeed_runs, (data.order as any).dripfeed_interval, (data.order as any).dripfeed_batch_quantity)} />
+            {(data.order as any).dripfeed && (
+              <Row label="Drip-feed batches" value={`${(data.order as any).dripfeed_runs ?? "—"} batches · ${(data.order as any).dripfeed_batch_quantity ?? "—"} per batch · interval ${(data.order as any).dripfeed_interval ?? "—"} min`} />
+            )}
             <Row label="Price" value={money(data.order.price)} />
             <Row label="Provider cost" value={money(data.order.provider_cost_ngn ?? 0)} />
             <Row label="Status" value={data.order.status} />
@@ -161,7 +169,6 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
               <div className="text-xs font-semibold uppercase text-slate-400">Actions</div>
               <div className="flex flex-wrap gap-2">
                 <button disabled={mut.isPending} onClick={() => mut.mutate({ action: "resync" })} className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-xs">Resync status</button>
-                <button disabled={mut.isPending} onClick={() => mut.mutate({ action: "mark_complete" })} className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-xs">Mark complete</button>
               </div>
               <div className="space-y-2">
                 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Refund reason" className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-sm" />

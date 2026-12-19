@@ -2,30 +2,48 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { displayPlatform } from "./taxonomy";
 import { validateOrderLink } from "./order-input";
+import { validateDripfeed, type DripfeedSettings } from "./dripfeed";
 
 /**
  * Marketplace order submission.
  *
- * The legacy product-order function debits the wallet and submits the order,
- * but it trusted the browser for the link and had no duplicate guard. This
- * wrapper adds those checks without changing the wallet transaction itself:
- *
- *  1. Check the product, platform link and quantity limit before money moves.
+ *  1. Check the product, platform link, quantity and optional drip-feed input.
  *  2. Refuse a repeat of the same order inside 90 seconds.
  *  3. Debit and create the order atomically with the database RPC.
  *  4. Refund at once if the charge is below the minimum.
  *  5. Submit with the product's exact mapped supplier service ID.
- *  6. Refund the full amount if the supplier rejects the order.
+ *  6. Send drip-feed parameters only when the database stored a valid drip-feed.
+ *  7. Refund the full amount if the supplier rejects the order.
  */
 export const placeMarketplaceOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { productId: string; link: string; quantity: number }) => {
-    if (!d.productId) throw new Error("Choose a service first.");
-    if (!d.link || d.link.trim().length < 2) throw new Error("A valid link is required.");
-    if (d.link.length > 500) throw new Error("That link is too long.");
-    if (!Number.isInteger(d.quantity) || d.quantity <= 0) throw new Error("Invalid quantity.");
-    return d;
-  })
+  .inputValidator(
+    (d: {
+      productId: string;
+      link: string;
+      quantity: number;
+      dripfeed?: DripfeedSettings | null;
+    }) => {
+      if (!d.productId) throw new Error("Choose a service first.");
+      if (!d.link || d.link.trim().length < 2) throw new Error("A valid link is required.");
+      if (d.link.length > 500) throw new Error("That link is too long.");
+      if (!Number.isInteger(d.quantity) || d.quantity <= 0) throw new Error("Invalid quantity.");
+      let dripfeed: DripfeedSettings | null = null;
+      if (d.dripfeed) {
+        const runs = Number(d.dripfeed.runs);
+        const interval = Number(d.dripfeed.interval);
+        const check = validateDripfeed({
+          supported: true,
+          quantity: d.quantity,
+          runs,
+          interval,
+        });
+        if (!check.ok) throw new Error(check.error);
+        dripfeed = { runs, interval };
+      }
+      return { productId: d.productId, link: d.link, quantity: d.quantity, dripfeed };
+    },
+  )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callProvider } = await import("@/lib/providers/provider.server");
@@ -61,11 +79,15 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: order, error } = await supabaseAdmin.rpc("place_product_order", {
+    const rpc = supabaseAdmin.rpc as any;
+    const { data: order, error } = await rpc("place_product_order", {
       p_user_id: context.userId,
       p_product_id: data.productId,
       p_link: linkCheck.value,
       p_quantity: data.quantity,
+      p_dripfeed: Boolean(data.dripfeed),
+      p_runs: data.dripfeed?.runs ?? null,
+      p_interval: data.dripfeed?.interval ?? null,
     });
     if (error) return { ok: false as const, error: error.message };
 
@@ -83,14 +105,23 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
       };
     }
 
-    const providerCode = String((order as any).provider ?? "thekclaut");
+    const providerCode = String((order as any).provider ?? "n1panel");
+    const dripfeed = Boolean((order as any).dripfeed);
     try {
-      const res = await callProvider(providerCode, {
+      const providerBody: Record<string, string | number> = {
         action: "add",
         service: (order as any).provider_service_id_snapshot,
         link: (order as any).link,
         quantity: (order as any).quantity,
-      });
+      };
+      // N1 Panel / standard SMM v2 drip-feed fields: runs = batches, interval = minutes.
+      // Only sent when the database accepted the service as drip-feed capable.
+      if (dripfeed) {
+        providerBody.dripfeed = 1;
+        providerBody.runs = Number((order as any).dripfeed_runs);
+        providerBody.interval = Number((order as any).dripfeed_interval);
+      }
+      const res = await callProvider(providerCode, providerBody);
       const providerOrderId = String(res.order ?? res.orderId ?? "");
       if (!providerOrderId) throw new Error("Provider did not return an order id");
 
@@ -101,9 +132,10 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
           provider: providerCode,
           provider_status: "Pending",
           status: "processing",
+          provider_raw: res,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-        })
+        } as any)
         .eq("id", (order as any).id);
 
       return { ok: true as const, order: { ...(order as any), provider_order_id: providerOrderId } };

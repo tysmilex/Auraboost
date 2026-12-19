@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, RefreshCw, Search, Plus, Trash2, AlertTriangle, Sparkles, Download } from "lucide-react";
-import { listProviderServices, listProductsAdmin, createProduct, updateProduct, deleteProduct, seedProductsFromPriceList, getMarkup } from "@/lib/catalog/catalog.functions";
+import { Loader2, RefreshCw, Search, Plus, Trash2, AlertTriangle, Download } from "lucide-react";
+import { listProviderServices, listProductsAdmin, createProduct, updateProduct, deleteProduct, getMarkup } from "@/lib/catalog/catalog.functions";
 import { syncProviderServices, importProviderServicesAsProducts, listProviders } from "@/lib/providers/providers.functions";
 import { ProviderBadge } from "@/components/ProviderBadge";
 import { ProviderMarkupEditor } from "@/components/ProviderMarkupEditor";
@@ -165,10 +165,8 @@ function ProductsTab() {
   const list = useServerFn(listProductsAdmin);
   const del = useServerFn(deleteProduct);
   const upd = useServerFn(updateProduct);
-  const seed = useServerFn(seedProductsFromPriceList);
   const qc = useQueryClient();
   const [showNew, setShowNew] = useState(false);
-  const [showSeed, setShowSeed] = useState(false);
   const { data, isLoading } = useQuery({ queryKey: ["products", "all"], queryFn: () => list({ data: { includeInactive: true } }) });
 
   const delMut = useMutation({
@@ -186,10 +184,7 @@ function ProductsTab() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <div className="text-xs text-slate-500">{data?.products.length ?? 0} products · Markup: {Math.round(Number(data?.markup_percent ?? 0) * 100)}%</div>
-        <button onClick={() => setShowSeed(true)} className="ml-auto flex items-center gap-2 px-3 py-2 bg-slate-800 text-slate-100 rounded text-sm hover:bg-slate-700">
-          <Sparkles className="h-4 w-4" /> Seed from price list
-        </button>
-        <button onClick={() => setShowNew(true)} className="flex items-center gap-2 px-3 py-2 bg-slate-100 text-slate-900 rounded text-sm font-medium">
+        <button onClick={() => setShowNew(true)} className="ml-auto flex items-center gap-2 px-3 py-2 bg-slate-100 text-slate-900 rounded text-sm font-medium">
           <Plus className="h-4 w-4" /> New product
         </button>
       </div>
@@ -231,14 +226,13 @@ function ProductsTab() {
                 </tr>
               ))}
               {(data?.products ?? []).length === 0 && (
-                <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500 text-sm">No products yet. Sync provider services first, then click "New product" or "Seed from price list".</td></tr>
+                <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500 text-sm">No products yet. Import the N1 Panel catalogue, publish services, or click "New product".</td></tr>
               )}
             </tbody>
           </table>
         </div>
       )}
       {showNew && <NewProductModal onClose={() => setShowNew(false)} />}
-      {showSeed && <SeedModal onClose={() => setShowSeed(false)} />}
     </div>
   );
 }
@@ -320,67 +314,4 @@ function NewProductModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function SeedModal({ onClose }: { onClose: () => void }) {
-  const seed = useServerFn(seedProductsFromPriceList);
-  const qc = useQueryClient();
-  const [minScore, setMinScore] = useState(0.6);
-  const [preview, setPreview] = useState<any | null>(null);
-  const dry = useMutation({ mutationFn: () => seed({ data: { dryRun: true, minScore } }), onSuccess: (r) => setPreview(r), onError: (e: any) => toast.error(e.message) });
-  const commit = useMutation({
-    mutationFn: () => seed({ data: { dryRun: false, minScore } }),
-    onSuccess: (r) => { toast.success(`Inserted ${r.inserted} products`); qc.invalidateQueries({ queryKey: ["products"] }); onClose(); },
-    onError: (e: any) => toast.error(e.message),
-  });
-  return (
-    <div className="fixed inset-0 bg-black/60 grid place-items-center z-50 p-4" onClick={onClose}>
-      <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="text-lg font-semibold">Seed products from Engageflow price list</div>
-        <p className="text-sm text-slate-400">73 rows from your price list will be fuzzy-matched against synced provider services by platform + name. Existing mappings are skipped.</p>
-        <div className="flex items-center gap-3 text-sm">
-          <label>Minimum match score
-            <input type="number" min={0.3} max={0.95} step={0.05} value={minScore} onChange={(e) => setMinScore(Number(e.target.value))}
-              className="ml-2 w-24 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded" />
-          </label>
-          <button onClick={() => dry.mutate()} disabled={dry.isPending} className="px-3 py-1.5 bg-slate-800 rounded text-slate-100 disabled:opacity-50">Preview</button>
-        </div>
-        {preview && (
-          <>
-            <div className="grid grid-cols-4 gap-2 text-xs">
-              <Stat label="Matched" value={preview.matched} />
-              <Stat label="Low score" value={preview.lowScore} />
-              <Stat label="No candidate" value={preview.noCandidates} />
-              <Stat label="Already mapped" value={preview.skippedExisting} />
-            </div>
-            <div className="max-h-72 overflow-y-auto border border-slate-800 rounded">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-950 sticky top-0"><tr><th className="text-left px-2 py-1.5">Price list row</th><th className="text-left px-2 py-1.5">Match</th><th className="text-right px-2 py-1.5">Score</th><th className="text-left px-2 py-1.5">Status</th></tr></thead>
-                <tbody>
-                  {preview.results.map((r: any, i: number) => (
-                    <tr key={i} className="border-t border-slate-800">
-                      <td className="px-2 py-1.5">{r.platform} · {r.input}</td>
-                      <td className="px-2 py-1.5 text-slate-400">{r.match ?? "—"} {r.service_id && <span className="text-slate-600">#{r.service_id}</span>}</td>
-                      <td className="px-2 py-1.5 text-right">{(r.score * 100).toFixed(0)}%</td>
-                      <td className={`px-2 py-1.5 ${r.status === "matched" ? "text-emerald-400" : r.status === "skipped_existing" ? "text-slate-500" : "text-amber-400"}`}>{r.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={onClose} className="px-3 py-2 text-sm text-slate-400">Cancel</button>
-              <button disabled={commit.isPending || preview.matched === 0} onClick={() => commit.mutate()}
-                className="px-4 py-2 bg-slate-100 text-slate-900 rounded text-sm font-medium disabled:opacity-50">
-                Insert {preview.matched} products
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return <div className="bg-slate-950 border border-slate-800 rounded px-3 py-2"><div className="text-slate-500">{label}</div><div className="text-slate-100 text-base font-semibold">{value}</div></div>;
-}
 function Spinner() { return <div className="flex items-center gap-2 text-slate-400 py-6"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>; }

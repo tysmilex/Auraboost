@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { syncOrderStatus } from "@/lib/smm.functions";
 import { listMyOrders } from "@/lib/customer-orders.functions";
 import { ORDER_TABS, matchesTab, statusMeta, type OrderTab } from "@/lib/order-status";
+import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({ meta: [{ title: "Orders | AuraBoost" }] }),
@@ -381,6 +382,11 @@ function OrdersPage() {
                             {order.services?.platform}
                           </span>
                           <span className="line-clamp-2 text-xs font-semibold">{order.services?.name}</span>
+                          {order.dripfeed && (
+                            <span className="mt-0.5 block text-[10px] font-semibold text-primary-dark">
+                              {dripfeedSummary(order.dripfeed, order.dripfeed_runs, order.dripfeed_interval, order.dripfeed_batch_quantity)}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-3 align-top">
                           <div className="flex items-center gap-1.5">
@@ -468,6 +474,11 @@ function OrdersPage() {
                           <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
+                      {order.dripfeed && (
+                        <p className="rounded-lg border border-primary/25 bg-primary-light px-2.5 py-1.5 text-[11px] font-medium text-primary-dark">
+                          {dripfeedSummary(order.dripfeed, order.dripfeed_runs, order.dripfeed_interval, order.dripfeed_batch_quantity)}
+                        </p>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <p className="text-muted-foreground">Start count</p>

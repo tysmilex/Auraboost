@@ -100,7 +100,7 @@ export const ORDER_TABS: { key: OrderTab; label: string }[] = [
   { key: "completed", label: "Completed" },
   { key: "partial", label: "Partial" },
   { key: "processing", label: "Processing" },
-  { key: "canceled", label: "Canceled" },
+  { key: "canceled", label: "Failed / Canceled" },
 ];
 
 /** True when an order belongs to the selected tab. */

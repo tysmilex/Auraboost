@@ -32,6 +32,7 @@ export type MarketplaceService = {
   /** Guarantee exactly as the supplier's service page states it: "No" or a period. */
   guarantee_text: string;
   cancellable: boolean;
+  dripfeed: boolean;
   service_type: string | null;
   facts: ServiceFacts;
   mapping_ok: boolean;
@@ -75,7 +76,7 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
       const { data, error } = await db
         .from("provider_services")
         .select(
-          "provider, service_id, name, category, service_type, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, start_time, delivery_time, delivery_speed, retention, drop_info, availability",
+          "provider, service_id, name, category, service_type, cost_per_1k, min_order, max_order, refill, refill_days, cancellable, dripfeed, start_time, delivery_time, delivery_speed, retention, drop_info, availability, is_published",
         )
         .range(from, from + PAGE - 1);
       if (error) throw new Error(error.message);
@@ -98,7 +99,8 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     for (const p of products) {
       const spec = specByKey.get(`${p.provider}::${p.provider_service_id}`);
       if (!spec) continue;
-      if (spec.availability === "unavailable") continue;
+      if (spec.availability !== "available") continue;
+      if (spec.is_published === false) continue;
 
       // A name with no letters or numbers is a supplier placeholder, and a test
       // category is not a product. Neither is shown to a customer.
@@ -150,6 +152,7 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
         refill_days: spec.refill_days != null ? Number(spec.refill_days) : null,
         guarantee_text: guaranteeText,
         cancellable: Boolean(spec.cancellable),
+        dripfeed: Boolean(spec.dripfeed),
         service_type: serviceType,
         facts,
         mapping_ok: true,

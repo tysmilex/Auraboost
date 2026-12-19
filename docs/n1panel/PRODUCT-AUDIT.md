@@ -9,7 +9,7 @@ Both supplier sources were read on the same day:
 1. **Supplier website, signed in** with the owner's account: the order page object
    `window.modules.siteOrder.services` holds 1,421 services with the HTML description,
    `min`, `max` and `average_time`. Raw copy: `docs/n1panel/account-services.json`.
-2. **Supplier API v2** (`action=services`, key `N1PANEL_API_KEY`): 1,421 services with
+2. **Supplier API v2** (`action=services`, key stored in the server-only `provider_credentials` table): 1,421 services with
    `service`, `name`, `rate`, `min`, `max`, `dripfeed`, `refill`, `cancel`, `category`.
 3. **AuraBoost database**: `products` and `provider_services` for provider `n1panel`.
 

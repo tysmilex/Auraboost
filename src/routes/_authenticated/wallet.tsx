@@ -4,17 +4,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Wallet, Loader2, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { StatusBadge } from "./dashboard";
-import { initPaystack, verifyPaystack } from "@/lib/paystack.functions";
+import { Wallet, Loader2, ArrowDownLeft, ArrowUpRight, Info } from "lucide-react";
+import { getPaystackStatus, initPaystack, verifyPaystack } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Add Funds | AuraBoost" }] }),
   component: WalletPage,
 });
 
-type Method = "paystack";
-const METHODS: { id: Method; label: string }[] = [{ id: "paystack", label: "Paystack" }];
 const QUICK_AMOUNTS = [1000, 5000, 10000, 20000, 50000, 100000];
 
 function WalletPage() {
@@ -22,13 +19,21 @@ function WalletPage() {
   const qc = useQueryClient();
   const verify = useServerFn(verifyPaystack);
   const init = useServerFn(initPaystack);
+  const paystackStatus = useServerFn(getPaystackStatus);
 
-  const [method, setMethod] = useState<Method>("paystack");
   const [amount, setAmount] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
-  // Handle Paystack return
+  const { data: fundingStatus, isLoading: statusLoading } = useQuery({
+    queryKey: ["paystack-status"],
+    queryFn: () => paystackStatus({}),
+    staleTime: 60_000,
+  });
+  const onlineFundingEnabled = Boolean(fundingStatus?.enabled);
+
+  // Handle a Paystack return only when the funding feature is active.
   useEffect(() => {
+    if (!onlineFundingEnabled) return;
     const url = new URL(window.location.href);
     const ref = url.searchParams.get("paystack") || url.searchParams.get("reference") || url.searchParams.get("trxref");
     if (!ref || ref === "1") { url.searchParams.delete("paystack"); return; }
@@ -53,7 +58,7 @@ function WalletPage() {
         toast.error(e instanceof Error ? e.message : "Verification failed");
       }
     })();
-  }, [verify, qc]);
+  }, [onlineFundingEnabled, verify, qc]);
 
   const { data: wallet } = useQuery({
     queryKey: ["wallet", user.id],
@@ -74,6 +79,10 @@ function WalletPage() {
   });
 
   async function pay() {
+    if (!onlineFundingEnabled) {
+      toast.error("Online card funding is temporarily unavailable.");
+      return;
+    }
     const amt = Number(amount);
     if (!amt || amt < 100) return toast.error("Minimum funding is ₦100");
     setLoading(true);
@@ -91,7 +100,7 @@ function WalletPage() {
     <div className="space-y-8 animate-float-up">
       <div>
         <h1 className="text-2xl sm:text-3xl font-black">Add Funds</h1>
-        <p className="text-muted-foreground mt-1">Top up your wallet to place orders.</p>
+        <p className="text-muted-foreground mt-1">View your wallet, funding options and transaction history.</p>
       </div>
 
       <div className="rounded-3xl bg-[#FF6A00] p-6 sm:p-8 text-white shadow-xl shadow-[#FF6A00]/30">
@@ -105,62 +114,71 @@ function WalletPage() {
       </div>
 
       <div className="rounded-3xl bg-card border border-border p-6 space-y-5">
-        <div>
-          <label className="text-sm font-bold mb-1.5 block">Method</label>
-          <select
-            value={method}
-            onChange={(e) => setMethod(e.target.value as Method)}
-            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
-          >
-            {METHODS.map((m) => (
-              <option key={m.id} value={m.id}>{m.label}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="text-sm font-bold mb-1.5 block">Quick Amount</label>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            {QUICK_AMOUNTS.map((a) => {
-              const active = Number(amount) === a;
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  onClick={() => setAmount(String(a))}
-                  className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition ${
-                    active ? "bg-[#FF6A00] text-white border-[#FF6A00]" : "bg-background border-border hover:border-[#FF6A00]"
-                  }`}
-                >
-                  ₦{a.toLocaleString()}
-                </button>
-              );
-            })}
+        {statusLoading ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Checking funding availability…
+          </p>
+        ) : !onlineFundingEnabled ? (
+          <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <Info className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="space-y-1.5">
+              <p className="font-bold">Online card funding is temporarily unavailable</p>
+              <p className="leading-6">
+                Paystack funding is switched off while payment credentials are being restored. Your existing balance and
+                transaction history are unchanged. To fund your wallet, contact support from the Tickets page.
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div>
+              <label className="text-sm font-bold mb-1.5 block" htmlFor="funding-method">Method</label>
+              <select id="funding-method" value="paystack" disabled className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]">
+                <option value="paystack">Paystack</option>
+              </select>
+            </div>
 
-        <div>
-          <label className="text-sm font-bold mb-1.5 block">Amount (₦)</label>
-          <input
-            type="number" min={100} step={100} value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Enter amount in Naira"
-            className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
-          />
-        </div>
+            <div>
+              <label className="text-sm font-bold mb-1.5 block">Quick Amount</label>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {QUICK_AMOUNTS.map((a) => {
+                  const active = Number(amount) === a;
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      onClick={() => setAmount(String(a))}
+                      className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition ${
+                        active ? "bg-[#FF6A00] text-white border-[#FF6A00]" : "bg-background border-border hover:border-[#FF6A00]"
+                      }`}
+                    >
+                      ₦{a.toLocaleString()}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        <button
-          onClick={pay}
-          disabled={loading}
-          className="w-full px-6 py-3.5 rounded-2xl bg-[#FF6A00] text-white font-bold shadow-lg shadow-[#FF6A00]/30 disabled:opacity-60 transition hover:shadow-xl inline-flex items-center justify-center gap-2"
-        >
-          {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting…</> : "Pay"}
-        </button>
+            <div>
+              <label className="text-sm font-bold mb-1.5 block" htmlFor="funding-amount">Amount (₦)</label>
+              <input
+                id="funding-amount"
+                type="number" min={100} step={100} value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Enter amount in Naira"
+                className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
+              />
+            </div>
 
-        <p className="text-xs leading-5 text-muted-foreground">
-          Payments are handled by Paystack. If the payment window does not open, send a message
-          through the contact form and support will help you fund your account.
-        </p>
+            <button
+              onClick={pay}
+              disabled={loading}
+              className="w-full px-6 py-3.5 rounded-2xl bg-[#FF6A00] text-white font-bold shadow-lg shadow-[#FF6A00]/30 disabled:opacity-60 transition hover:shadow-xl inline-flex items-center justify-center gap-2"
+            >
+              {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting…</> : "Pay with Paystack"}
+            </button>
+          </>
+        )}
       </div>
 
       <div className="rounded-3xl bg-card border border-border overflow-hidden">
@@ -186,8 +204,6 @@ function WalletPage() {
           <div className="p-8 text-center text-sm text-muted-foreground">No transactions yet.</div>
         )}
       </div>
-      {/* keep StatusBadge import used */}
-      <span className="hidden"><StatusBadge status="pending" /></span>
     </div>
   );
 }

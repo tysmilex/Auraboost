@@ -38,7 +38,15 @@ export type N1Provider = {
   services_synced_at: string | null;
   balance: number | string | null;
   balance_currency: string | null;
+  balance_updated_at: string | null;
   last_error: string | null;
+  last_error_at: string | null;
+  last_success_at: string | null;
+  last_sync_status: string | null;
+  last_sync_message: string | null;
+  last_tested_at: string | null;
+  last_test_ok: boolean | null;
+  last_test_message: string | null;
 };
 
 export async function loadN1Provider(): Promise<N1Provider> {
@@ -123,9 +131,15 @@ export async function syncN1Catalogue(options?: { dryRun?: boolean }): Promise<N
   try {
     payload = await callProviderRaw(provider as any, { action: "services" });
   } catch (e: any) {
+    const message = String(e?.message ?? e).slice(0, 500);
     await db()
       .from("providers")
-      .update({ last_error: String(e?.message ?? e).slice(0, 500), last_error_at: new Date().toISOString() })
+      .update({
+        last_error: message,
+        last_error_at: new Date().toISOString(),
+        last_sync_status: "failed",
+        last_sync_message: message,
+      })
       .eq("id", provider.id);
     throw e;
   }
@@ -334,7 +348,14 @@ export async function syncN1Catalogue(options?: { dryRun?: boolean }): Promise<N
 
   await db()
     .from("providers")
-    .update({ services_synced_at: now, last_error: null, last_error_at: null })
+    .update({
+      services_synced_at: now,
+      last_success_at: now,
+      last_error: null,
+      last_error_at: null,
+      last_sync_status: "success",
+      last_sync_message: `${raw.length} listed, ${created} new, ${updated} updated, ${plan.counts.missing} unavailable`,
+    })
     .eq("id", provider.id);
 
   return {
@@ -353,16 +374,14 @@ export async function syncN1Catalogue(options?: { dryRun?: boolean }): Promise<N
   };
 }
 
-/** Where the API key comes from, without ever returning the key. */
-export async function n1KeySource(provider: N1Provider): Promise<"database" | "environment" | "none"> {
+/** N1 Panel uses one credential source: the server-only provider_credentials table. */
+export async function n1KeySource(provider: N1Provider): Promise<"database" | "none"> {
   const { data } = await db()
     .from("provider_credentials")
     .select("provider_id")
     .eq("provider_id", provider.id)
     .maybeSingle();
-  if (data) return "database";
-  if (provider.api_key_env && process.env[provider.api_key_env]) return "environment";
-  return "none";
+  return data ? "database" : "none";
 }
 
 /** Product row keyed to an imported N1 service, if it exists. */

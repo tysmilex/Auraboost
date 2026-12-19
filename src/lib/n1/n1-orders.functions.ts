@@ -57,7 +57,7 @@ export const adminN1Orders = createServerFn({ method: "GET" })
     const { data: orders, error } = await db
       .from("orders")
       .select(
-        "id, provider_order_id, provider_service_id_snapshot, quantity, price, provider_cost_ngn, status, provider_status, error_message, created_at",
+        "id, provider_order_id, provider_service_id_snapshot, quantity, price, provider_cost_ngn, status, provider_status, error_message, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity",
       )
       .eq("provider", "n1panel")
       .order("created_at", { ascending: false })
@@ -110,6 +110,10 @@ export const adminN1Orders = createServerFn({ method: "GET" })
         serviceName:
           nameByService.get(String(row.provider_service_id_snapshot ?? "")) ?? `Service ${row.provider_service_id_snapshot ?? "?"}`,
         quantity: Number(row.quantity ?? 0),
+        dripfeed: Boolean(row.dripfeed),
+        dripfeedRuns: row.dripfeed_runs ?? null,
+        dripfeedInterval: row.dripfeed_interval ?? null,
+        dripfeedBatchQuantity: row.dripfeed_batch_quantity ?? null,
         priceNgn: Number(row.price ?? 0),
         costNgn: row.provider_cost_ngn != null ? Number(row.provider_cost_ngn) : null,
         status: row.status ?? "pending",

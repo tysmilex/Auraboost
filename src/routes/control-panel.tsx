@@ -21,6 +21,7 @@ import {
   Menu,
   X,
   Zap,
+  Award,
 } from "lucide-react";
 
 export const Route = createFileRoute("/control-panel")({
@@ -44,6 +45,7 @@ const NAV: NavGroup[] = [
     items: [
       { to: "/control-panel/orders", label: "Orders", icon: ListOrdered },
       { to: "/control-panel/customers", label: "Customers", icon: Users },
+      { to: "/control-panel/loyalty", label: "Loyalty", icon: Award },
       { to: "/control-panel/catalog", label: "Catalog", icon: Package },
       { to: "/control-panel/services", label: "Services", icon: Wrench },
       { to: "/control-panel/providers", label: "Providers", icon: Plug },

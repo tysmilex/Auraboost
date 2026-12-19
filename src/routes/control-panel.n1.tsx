@@ -133,8 +133,12 @@ function N1CataloguePage() {
 
   const testMut = useMutation({
     mutationFn: () => test({}),
-    onSuccess: (r: any) => (r.ok ? toast.success(r.message) : toast.error(r.message)),
-    onError: (e: any) => toast.error(e?.message ?? "The test failed"),
+    onSuccess: (r: any) => {
+      if (r.ok) toast.success(r.message);
+      else toast.error(r.message);
+      refetchHead();
+    },
+    onError: (e: any) => { toast.error(e?.message ?? "The test failed"); refetchHead(); },
   });
 
   const keyMut = useMutation({
@@ -189,7 +193,7 @@ function N1CataloguePage() {
             disabled={testMut.isPending}
             className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
           >
-            {testMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plug className="h-4 w-4" />} Test connection
+            {testMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plug className="h-4 w-4" />} Test connection &amp; balance
           </button>
           <button
             onClick={() => syncMut.mutate()}
@@ -241,10 +245,63 @@ function N1CataloguePage() {
             </section>
           )}
 
+          <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">Supplier monitoring</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{head.monitor.detail}</p>
+              </div>
+              <span className={cx(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
+                head.monitor.tone === "good" ? "border-emerald-800 bg-emerald-950 text-emerald-300"
+                  : head.monitor.tone === "warn" ? "border-amber-800 bg-amber-950 text-amber-300"
+                  : head.monitor.tone === "bad" ? "border-red-800 bg-red-950 text-red-300"
+                  : "border-slate-700 bg-slate-800 text-slate-300",
+              )}>
+                {head.monitor.tone === "good" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+                {head.monitor.label}
+              </span>
+            </div>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <div>
+                <dt className="text-xs text-slate-500">Supplier balance</dt>
+                <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">
+                  {head.provider.balance != null ? `${Number(head.provider.balance).toFixed(4)} ${head.provider.balanceCurrency ?? ""}` : "Not fetched"}
+                </dd>
+                <dd className="text-[11px] text-slate-500">Updated: {head.provider.balanceUpdatedAt ? new Date(head.provider.balanceUpdatedAt).toLocaleString() : "never"}</dd>
+                {head.provider.balanceUpdatedAt && head.provider.balanceUpdatedAt === head.provider.balanceUpdatedAt && (Date.now() - new Date(head.provider.balanceUpdatedAt).getTime() > 24 * 60 * 60 * 1000) && (
+                  <dd className="text-[11px] text-amber-300">Stale — run a connection test to refresh</dd>
+                )}
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Last successful API request</dt>
+                <dd className="mt-0.5 text-slate-200">{head.provider.lastSuccessAt ? new Date(head.provider.lastSuccessAt).toLocaleString() : "None recorded"}</dd>
+                <dd className="text-[11px] text-slate-500">Last test: {head.provider.lastTestedAt ? new Date(head.provider.lastTestedAt).toLocaleString() : "never"}{head.provider.lastTestOk === true ? " · passed" : head.provider.lastTestOk === false ? " · failed" : ""}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Last synchronization</dt>
+                <dd className="mt-0.5 text-slate-200">{head.lastSync ? new Date(head.lastSync).toLocaleString() : "Never imported"}</dd>
+                <dd className="text-[11px] text-slate-500">
+                  {head.provider.lastSyncStatus === "success" ? "Succeeded" : head.provider.lastSyncStatus === "failed" ? "Failed" : "No import yet"}
+                  {head.provider.lastSyncMessage ? ` · ${head.provider.lastSyncMessage}` : ""}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">API error</dt>
+                <dd className="mt-0.5 break-words text-xs text-slate-200">{head.provider.lastError ?? "None"}</dd>
+                <dd className="text-[11px] text-slate-500">{head.provider.lastErrorAt ? new Date(head.provider.lastErrorAt).toLocaleString() : ""}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 rounded-md border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-400">
+              Catalogue check: {head.catalogue.activeProducts.toLocaleString()} active product(s), {head.catalogue.sellableLive.toLocaleString()} sellable against live available N1 service(s)
+              {head.catalogue.mismatch > 0 ? ` · ${head.catalogue.mismatch.toLocaleString()} mismatch(es) will be blocked at checkout.` : " · no mismatches."}
+            </p>
+          </section>
+
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Services at N1 Panel" value={head.counts.total} hint={`Last import: ${head.lastSync ? new Date(head.lastSync).toLocaleString() : "never"}`} />
             <Stat label="Waiting for review" value={head.counts.new} tone="amber" hint="Hidden from customers" />
-            <Stat label="Ready to publish" value={head.counts.ready} tone="sky" hint="Approved and allowed to sell" />
+            <Stat label="Ready to publish" value={head.counts.ready} tone="sky" hint={`Approved and allowed to sell · ${head.counts.dripfeed} drip-feed capable`} />
             <Stat label="Live for customers" value={head.counts.live} tone="green" hint="Shown in the catalogue" />
           </section>
 
@@ -260,7 +317,7 @@ function N1CataloguePage() {
               <span className="text-slate-400">
                 Key:{" "}
                 <span className="font-semibold text-slate-100">
-                  {head.keySource === "database" ? "saved in AuraBoost" : head.keySource === "environment" ? "from the server settings" : "missing"}
+                  {head.keySource === "database" ? "saved in AuraBoost" : "missing"}
                 </span>
               </span>
               <span className="text-slate-400">

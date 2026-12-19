@@ -73,7 +73,7 @@ export const listProviders = createServerFn({ method: "GET" })
       last_test_ok: p.last_test_ok,
       last_test_message: p.last_test_message,
       services_synced_at: p.services_synced_at,
-      has_api_key: withKey.has(p.id) || Boolean(p.api_key_env && process.env[p.api_key_env]),
+      has_api_key: withKey.has(p.id),
       service_count: serviceCount[p.code] ?? 0,
       product_count: productCount[p.code] ?? 0,
       created_at: p.created_at,
@@ -164,7 +164,10 @@ export const testProviderConnection = createServerFn({ method: "POST" })
       .select("api_key")
       .eq("provider_id", provider.id)
       .maybeSingle();
-    const apiKey = String(cred?.api_key ?? (provider.api_key_env ? process.env[provider.api_key_env] : "") ?? "");
+    const apiKey = String(cred?.api_key ?? "").trim();
+    if (!apiKey) {
+      return { ok: false, status: "not_configured" as const, message: "No API key is saved for this provider. Save a key first." };
+    }
 
     const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey });
     await recordProbe(provider.id, probe);
@@ -315,6 +318,7 @@ export const syncProviderServices = createServerFn({ method: "POST" })
           max_order: Math.max(1, Number(s.max ?? 100000)),
           refill: Boolean(s.refill),
           cancellable: Boolean(s.cancel),
+          dripfeed: Boolean(s.dripfeed),
           raw: s,
           last_synced_at: new Date().toISOString(),
         };

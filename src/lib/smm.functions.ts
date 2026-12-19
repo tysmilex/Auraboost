@@ -41,7 +41,7 @@ export const submitOrderToProvider = createServerFn({ method: "POST" })
 
     // Resolve primary provider + service id. Prefer the snapshot stored on the order,
     // fall back to the joined services row for legacy orders.
-    const primaryProvider: string = String(order.provider ?? (order as any).services?.provider ?? "thekclaut");
+    const primaryProvider: string = String(order.provider ?? (order as any).services?.provider ?? "n1panel");
     const primaryServiceId: string | undefined = (order as any).provider_service_id_snapshot
       ?? (order as any).services?.provider_service_id;
     if (!primaryServiceId) {
@@ -64,7 +64,18 @@ export const submitOrderToProvider = createServerFn({ method: "POST" })
 
     const { callProvider: callAny } = await import("@/lib/providers/provider.server");
     async function submit(providerCode: string, serviceId: string) {
-      const r = await callAny(providerCode, { action: "add", service: serviceId, link: order!.link, quantity: order!.quantity });
+      const body: Record<string, string | number> = {
+        action: "add",
+        service: serviceId,
+        link: order!.link,
+        quantity: order!.quantity,
+      };
+      if ((order as any).dripfeed) {
+        body.dripfeed = 1;
+        body.runs = Number((order as any).dripfeed_runs);
+        body.interval = Number((order as any).dripfeed_interval);
+      }
+      const r = await callAny(providerCode, body);
       const oid = String(r.order ?? r.orderId ?? "");
       if (!oid) throw new Error("Provider did not return an order id");
       return oid;
@@ -173,7 +184,7 @@ export const syncOrderStatus = createServerFn({ method: "POST" })
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (order.user_id !== context.userId && !isAdmin) throw new Error("Forbidden");
     if (!order.provider_order_id) throw new Error("Order not yet submitted to provider");
-    const res = await callProvider(String(order.provider ?? "thekclaut"), { action: "status", order: order.provider_order_id });
+    const res = await callProvider(String(order.provider ?? "n1panel"), { action: "status", order: order.provider_order_id });
     await applyStatusUpdate(supabaseAdmin, order, res);
     return res;
   });
@@ -188,17 +199,35 @@ export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any
   let localStatus: string = order.status;
   let refundAmount = 0;
   let refundReason = "";
+  let customerMessage: string | null | undefined;
+  const normalized = providerStatus.toLowerCase().replace(/[\s-]+/g, "_");
 
-  switch (providerStatus.toLowerCase()) {
-    case "completed": localStatus = "completed"; break;
-    case "in progress":
-    case "processing": localStatus = "processing"; break;
-    case "pending": localStatus = "pending"; break;
+  switch (normalized) {
+    case "completed":
+    case "complete":
+      localStatus = "completed";
+      customerMessage = null;
+      break;
+    case "in_progress":
+    case "processing":
+      localStatus = "processing";
+      break;
+    case "pending":
+      localStatus = "pending";
+      break;
     case "canceled":
     case "cancelled":
-      localStatus = "refunded";
+      localStatus = "cancelled";
       refundAmount = Number(order.price);
-      refundReason = "Refund: order cancelled";
+      refundReason = "Refund: order cancelled by supplier";
+      customerMessage = "The supplier cancelled this order. The order amount was returned to your wallet.";
+      break;
+    case "fail":
+    case "failed":
+      localStatus = "failed";
+      refundAmount = Number(order.price);
+      refundReason = "Refund: order failed at supplier";
+      customerMessage = "The supplier could not complete this order. The order amount was returned to your wallet.";
       break;
     case "partial":
       // refund proportional to undelivered portion
@@ -206,19 +235,24 @@ export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any
         refundAmount = +(Number(order.price) * (remains / order.quantity)).toFixed(2);
         refundReason = `Partial refund: ${order.quantity - remains} of ${order.quantity} delivered`;
         localStatus = "completed";
+        customerMessage = remains > 0
+          ? `The supplier delivered part of this order. ${remains.toLocaleString()} units were not delivered and were refunded to your wallet.`
+          : null;
       }
       break;
     default: break;
   }
 
-  await supabaseAdmin.from("orders").update({
+  const patch: Record<string, any> = {
     provider_status: providerStatus,
     remains,
     start_count: startCount,
     status: localStatus,
     last_synced_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-  }).eq("id", order.id);
+  };
+  if (customerMessage !== undefined) patch.error_message = customerMessage;
+  await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
 
   if (refundAmount > 0) {
     // refundAmount is the TOTAL that should have been refunded for this order.
@@ -275,7 +309,7 @@ async function fetchAppSettings(supabaseAdmin: any) {
  * Returns a summary.
  */
 export async function runCatalogImport(opts: { createNew: boolean; code?: string }) {
-  const code = opts.code ?? "thekclaut";
+  const code = opts.code ?? "n1panel";
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { cleanProductName } = await import("@/lib/catalog/clean-name");
   const services = await callProvider(code, { action: "services" });
@@ -379,7 +413,7 @@ export const verifyServiceMappings = createServerFn({ method: "POST" })
   .inputValidator((d?: { code?: string }) => d ?? {})
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const code = data.code ?? "thekclaut";
+    const code = data.code ?? "n1panel";
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const services = await callProvider(code, { action: "services" });
     if (!Array.isArray(services)) throw new Error("Provider did not return a services array");

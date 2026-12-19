@@ -2,41 +2,35 @@
  * Startup configuration check.
  *
  * A missing environment variable used to ship silently: the deploy succeeded,
- * the server started, and only a customer saw the damage (a blank page, or a
- * feature that quietly refused to work). This module names every missing
- * variable once, when the process starts, and backs the /api/health endpoint.
+ * the server started, and only a customer saw the damage. This module names
+ * missing variables once at startup and backs /api/health.
  *
- * It reports variable NAMES and what each one switches on. It never prints or
- * returns a value, a length or a prefix.
+ * It reports variable NAMES and effects only. It never prints or returns a
+ * value, a length or a prefix.
+ *
+ * Paystack is intentionally inactive until its credentials and API access are
+ * available, so PAYSTACK_SECRET_KEY is not a requirement here. N1 Panel is the
+ * single active supplier; its API key lives in the server-only
+ * provider_credentials table and is checked by /api/health.
  */
 
 type EnvMap = Record<string, string | undefined>;
 
 export type EnvStatus = {
-  /** True when every required variable is present. */
   ok: boolean;
-  /** Required variables that are absent, by name. */
   missing: string[];
-  /** Optional variables that are absent, with the feature they switch off. */
   degraded: Array<{ name: string; effect: string }>;
-  /** Non-fatal configuration notes (for example a public value missing from the build). */
   warnings: string[];
 };
 
 type Requirement = {
-  /** Names that satisfy this requirement; the first one is the documented name. */
   names: string[];
-  /** Required: the site cannot work without it. */
   required: boolean;
-  /** What stops working when it is absent. */
   effect: string;
-  /** True for VITE_* values, which Vite bakes into the browser bundle at build time. */
   builtAtBuild: boolean;
 };
 
 const REQUIREMENTS: Requirement[] = [
-  // The browser only ever sees VITE_* values: the server's SUPABASE_URL or
-  // SUPABASE_ANON_KEY cannot stand in for them, so they are not accepted here.
   {
     names: ["VITE_SUPABASE_URL"],
     required: true,
@@ -62,34 +56,16 @@ const REQUIREMENTS: Requirement[] = [
     effect: "server-side database writes (orders, wallets, catalog sync)",
   },
   {
+    names: ["SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY"],
+    required: true,
+    builtAtBuild: false,
+    effect: "authenticated server functions (user sessions and admin checks)",
+  },
+  {
     names: ["CRON_SECRET"],
     required: false,
     builtAtBuild: false,
     effect: "the background sync timers (they answer 503 without it)",
-  },
-  {
-    names: ["PAYSTACK_SECRET_KEY"],
-    required: false,
-    builtAtBuild: false,
-    effect: "Paystack checkout verification and payment webhooks",
-  },
-  {
-    names: ["THEKCLAUT_API_KEY"],
-    required: false,
-    builtAtBuild: false,
-    effect: "orders for TheKclaut services",
-  },
-  {
-    names: ["N1PANEL_API_KEY"],
-    required: false,
-    builtAtBuild: false,
-    effect: "orders for N1Panel services",
-  },
-  {
-    names: ["ANTHROPIC_API_KEY"],
-    required: false,
-    builtAtBuild: false,
-    effect: "the account access troubleshooter on the Support page",
   },
 ];
 
@@ -102,10 +78,6 @@ function isSetAnywhere(map: EnvMap, names: string[]): boolean {
   return names.some((name) => isSet(map, name));
 }
 
-/**
- * Pure check, so it can be reasoned about (and tested) without a running
- * server. `runtime` is process.env; `built` holds the values Vite baked in.
- */
 export function evaluateEnv(runtime: EnvMap, built: EnvMap): EnvStatus {
   const missing: string[] = [];
   const degraded: Array<{ name: string; effect: string }> = [];
@@ -115,10 +87,6 @@ export function evaluateEnv(runtime: EnvMap, built: EnvMap): EnvStatus {
     const documented = requirement.names[0];
     const inRuntime = isSetAnywhere(runtime, requirement.names);
     const inBuild = isSetAnywhere(built, requirement.names);
-
-    // Server-only values are read from process.env. A public (VITE_*) value is
-    // reported through the build as well, because that is the copy the browser
-    // received; setting it after the build does not change the shipped bundle.
     const present = requirement.builtAtBuild ? inBuild || inRuntime : inRuntime;
 
     if (!present) {
@@ -147,7 +115,6 @@ function readBuiltEnv(): EnvMap {
 
 let cached: EnvStatus | undefined;
 
-/** Cached for the life of the process: the environment does not change while it runs. */
 export function getEnvStatus(): EnvStatus {
   if (!cached) cached = evaluateEnv(readRuntimeEnv(), readBuiltEnv());
   return cached;
@@ -155,10 +122,6 @@ export function getEnvStatus(): EnvStatus {
 
 let logged = false;
 
-/**
- * Print the result once, at startup. Only names and their effects are printed.
- * `sink` is injectable so the output can be checked without a real console.
- */
 export function logEnvStatus(
   status: EnvStatus = getEnvStatus(),
   sink: Pick<Console, "error" | "info" | "warn"> = console,

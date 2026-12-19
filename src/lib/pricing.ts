@@ -7,9 +7,10 @@
  *     Otherwise use the normal markup.
  *  3. Customer price per 1,000 = Naira price x (1 + markup).
  *
- * Current rules:
- *   TheKclaut (Naira):  price below N5,000 per 1,000 -> +20%   |   N5,000 and above -> +13%
- *   N1Panel (US dollars): +25% on everything, using the daily dollar rate.
+ * Active supplier:
+ *   N1 Panel (US dollars): +25% on everything, using the daily dollar rate.
+ * The tier fields remain generic so another supplier can use a high-price tier
+ * without code changes.
  */
 export const DEFAULT_MARKUP = 0.2;
 

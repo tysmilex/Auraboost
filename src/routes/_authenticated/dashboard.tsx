@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlatformOrderCount } from "@/lib/stats.functions";
 import { getMyDashboard } from "@/lib/customer-orders.functions";
+import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -104,6 +105,8 @@ function Dashboard() {
         <StatCard label="In Progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#f59e0b" />
       </div>
 
+      <LoyaltyCard userId={user.id} />
+
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
         <Link to="/services" className="card-hover rounded-2xl bg-[#FF6A00] p-4 text-white shadow-lg shadow-[#FF6A00]/30 sm:rounded-3xl sm:p-6">
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-90 sm:text-xs">New order</div>
@@ -169,6 +172,7 @@ export function StatusBadge({ status }: { status: string }) {
     processing: "bg-blue-100 text-blue-700",
     completed: "bg-emerald-100 text-emerald-700",
     cancelled: "bg-gray-100 text-gray-700",
+    failed: "bg-red-100 text-red-700",
     refunded: "bg-purple-100 text-purple-700",
     approved: "bg-emerald-100 text-emerald-700",
     rejected: "bg-red-100 text-red-700",

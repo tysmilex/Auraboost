@@ -68,7 +68,9 @@ export const adminN1Overview = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const { loadN1Provider, n1Markup, n1FxRate, n1KeySource } = await import("./n1-sync.server");
+    const { classifyN1Status, describeN1Status } = await import("./n1-monitor");
     const provider = await loadN1Provider();
+    const keySource = await n1KeySource(provider);
     const db = await admin();
 
     const countOf = async (extra: (q: any) => any) => {
@@ -79,14 +81,33 @@ export const adminN1Overview = createServerFn({ method: "GET" })
       return count ?? 0;
     };
 
-    const [total, newCount, approvedCount, readyCount, liveCount, unavailableCount] = await Promise.all([
+    const [total, newCount, approvedCount, readyCount, liveCount, unavailableCount, dripfeedCount] = await Promise.all([
       countOf((q) => q),
       countOf((q) => q.eq("approved", false).neq("availability", "unavailable")),
       countOf((q) => q.eq("approved", true).eq("enabled", false)),
       countOf((q) => q.eq("approved", true).eq("enabled", true).eq("is_published", false)),
       countOf((q) => q.eq("is_published", true)),
       countOf((q) => q.eq("availability", "unavailable")),
+      countOf((q) => q.eq("dripfeed", true)),
     ]);
+
+    const { data: activeProducts } = await db
+      .from("products")
+      .select("provider_service_id")
+      .eq("provider", "n1panel")
+      .eq("is_active", true);
+    const { data: publishedSources } = await db
+      .from("provider_services")
+      .select("service_id, availability, is_published, enabled")
+      .eq("provider", "n1panel");
+    const publishedById = new Map<string, any>();
+    for (const row of publishedSources ?? []) publishedById.set(String(row.service_id), row);
+    let sellableLive = 0;
+    for (const row of activeProducts ?? []) {
+      const source = publishedById.get(String(row.provider_service_id));
+      if (source && source.availability === "available" && source.is_published) sellableLive += 1;
+    }
+    const catalogueMismatch = (activeProducts ?? []).length - sellableLive;
 
     const { data: platforms } = await db
       .from("provider_services")
@@ -112,6 +133,18 @@ export const adminN1Overview = createServerFn({ method: "GET" })
       .eq("provider", "n1panel")
       .eq("seen", false);
 
+    const monitorStatus = classifyN1Status({
+      isActive: provider.is_active,
+      keySource,
+      lastTestOk: provider.last_test_ok,
+      lastTestMessage: provider.last_test_message,
+      lastError: provider.last_error,
+      lastErrorAt: provider.last_error_at,
+      lastSuccessAt: provider.last_success_at,
+      servicesSyncedAt: provider.services_synced_at,
+      lastSyncStatus: provider.last_sync_status,
+    });
+
     return {
       provider: {
         name: provider.name,
@@ -120,8 +153,23 @@ export const adminN1Overview = createServerFn({ method: "GET" })
         currency: String(provider.currency ?? "USD").toUpperCase(),
         balance: provider.balance != null ? Number(provider.balance) : null,
         balanceCurrency: provider.balance_currency,
+        balanceUpdatedAt: provider.balance_updated_at,
+        lastSuccessAt: provider.last_success_at,
+        lastError: provider.last_error,
+        lastErrorAt: provider.last_error_at,
+        lastTestedAt: provider.last_tested_at,
+        lastTestOk: provider.last_test_ok,
+        lastTestMessage: provider.last_test_message,
+        lastSyncStatus: provider.last_sync_status,
+        lastSyncMessage: provider.last_sync_message,
       },
-      keySource: await n1KeySource(provider),
+      monitor: describeN1Status(monitorStatus),
+      catalogue: {
+        activeProducts: (activeProducts ?? []).length,
+        sellableLive,
+        mismatch: catalogueMismatch,
+      },
+      keySource,
       markup: n1Markup(provider),
       fxRateToNgn: n1FxRate(provider),
       lastSync: provider.services_synced_at,
@@ -133,6 +181,7 @@ export const adminN1Overview = createServerFn({ method: "GET" })
         ready: readyCount,
         live: liveCount,
         unavailable: unavailableCount,
+        dripfeed: dripfeedCount,
       },
       platforms: Object.entries(platformCounts)
         .map(([platform, count]) => ({ platform, count }))
@@ -159,30 +208,29 @@ export const adminN1TestConnection = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const { loadN1Provider, n1KeySource } = await import("./n1-sync.server");
-    const { probeProvider } = await import("@/lib/providers/provider.server");
+    const { probeProvider, recordProbe, getProviderApiKey } = await import("@/lib/providers/provider.server");
     const provider = await loadN1Provider();
-
-    let key = "";
-    const db = await admin();
-    const { data: cred } = await db
-      .from("provider_credentials")
-      .select("api_key")
-      .eq("provider_id", provider.id)
-      .maybeSingle();
-    key = String(cred?.api_key ?? "");
-    if (!key && provider.api_key_env) key = String(process.env[provider.api_key_env] ?? "");
-
     const source = await n1KeySource(provider);
-    if (!key) {
+
+    if (source === "none") {
       return {
         ok: false,
         message:
-          "No N1 Panel API key is saved. Add it below, or set N1PANEL_API_KEY in the Render environment, then try again.",
+          "No N1 Panel API key is saved. Paste it below to check and store it on the server, then try again.",
         keySource: source,
       };
     }
-    const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey: key });
-    return { ...probe, keySource: source };
+    try {
+      const key = await getProviderApiKey(provider);
+      const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey: key });
+      await recordProbe(provider.id, probe);
+      await audit(context, "n1panel_connection_test", provider.id, { ok: probe.ok, message: probe.message.slice(0, 200) });
+      return { ...probe, keySource: source };
+    } catch (e: any) {
+      const probe = { ok: false, status: "failed" as const, message: String(e?.message ?? e) };
+      await recordProbe(provider.id, probe);
+      return { ...probe, keySource: source };
+    }
   });
 
 /** Admin: save an API key after checking it works. The key is never returned. */
@@ -196,7 +244,7 @@ export const adminN1SaveKey = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { loadN1Provider } = await import("./n1-sync.server");
-    const { probeProvider } = await import("@/lib/providers/provider.server");
+    const { probeProvider, recordProbe } = await import("@/lib/providers/provider.server");
     const provider = await loadN1Provider();
     const probe = await probeProvider({ name: provider.name, apiUrl: provider.api_url, apiKey: data.apiKey });
     if (!probe.ok) throw new Error(`The key did not work, so it was not saved. ${probe.message}`);
@@ -205,7 +253,8 @@ export const adminN1SaveKey = createServerFn({ method: "POST" })
       .from("provider_credentials")
       .upsert({ provider_id: provider.id, api_key: data.apiKey, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
-    await audit(context, "n1panel_key_saved", provider.id);
+    await recordProbe(provider.id, probe);
+    await audit(context, "n1panel_key_saved", provider.id, { ok: probe.ok });
     return { ok: true, message: probe.message };
   });
 

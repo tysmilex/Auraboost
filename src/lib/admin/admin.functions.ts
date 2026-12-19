@@ -165,10 +165,7 @@ export const adminOrderAction = createServerFn({ method: "POST" })
     }
 
     if (data.action === "mark_complete") {
-      const { error } = await supabaseAdmin.from("orders").update({ status: "completed", updated_at: new Date().toISOString() }).eq("id", data.orderId);
-      if (error) throw new Error(error.message);
-      await audit(supabaseAdmin, context.userId, "mark_complete", "order", data.orderId, {});
-      return { ok: true };
+      throw new Error("Completed status is set only after the supplier confirms it. Use Resync status instead.");
     }
 
     if (data.action === "add_note") {
@@ -184,14 +181,10 @@ export const adminOrderAction = createServerFn({ method: "POST" })
       const { callProvider } = await import("@/lib/providers/provider.server");
       const { data: order } = await supabaseAdmin.from("orders").select("*").eq("id", data.orderId).single();
       if (!order?.provider_order_id) throw new Error("Order has no provider reference");
-      const res = await callProvider(String(order.provider ?? "thekclaut"), { action: "status", order: order.provider_order_id });
-      await supabaseAdmin.from("orders").update({
-        provider_status: String(res.status ?? ""),
-        remains: res.remains != null ? Number(res.remains) : null,
-        start_count: res.start_count != null ? Number(res.start_count) : null,
-        provider_raw: res,
-        last_synced_at: new Date().toISOString(),
-      }).eq("id", data.orderId);
+      const res = await callProvider(String(order.provider ?? "n1panel"), { action: "status", order: order.provider_order_id });
+      await supabaseAdmin.from("orders").update({ provider_raw: res }).eq("id", data.orderId);
+      const { applyStatusUpdate } = await import("@/lib/smm.functions");
+      await applyStatusUpdate(supabaseAdmin, order, res);
       await audit(supabaseAdmin, context.userId, "resync_order", "order", data.orderId, res);
       return { ok: true, providerStatus: res };
     }
@@ -334,12 +327,17 @@ export const refreshProviderBalance = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callProvider } = await import("@/lib/providers/provider.server");
     try {
-      const res = await callProvider("thekclaut", { action: "balance" });
-      const { data: fx } = await supabaseAdmin.from("app_settings").select("fx_rate_ngn_per_usd").eq("id", 1).single();
+      const res = await callProvider("n1panel", { action: "balance" });
       const usd = Number(res.balance ?? 0);
-      const ngn = usd * Number(fx?.fx_rate_ngn_per_usd ?? 1500);
+      const currency = String(res.currency ?? "USD").toUpperCase();
+      const { data: provider } = await supabaseAdmin.from("providers").select("fx_rate_to_ngn").eq("code", "n1panel").maybeSingle();
+      const fxRate = Number((provider as any)?.fx_rate_to_ngn ?? 1500);
+      const ngn = currency === "NGN" ? usd : usd * fxRate;
+      await supabaseAdmin.from("providers").update({
+        balance: usd, balance_currency: currency, balance_updated_at: new Date().toISOString(),
+      }).eq("code", "n1panel");
       await supabaseAdmin.from("provider_balance_cache").update({
-        balance_usd: usd, balance_ngn: ngn, currency: String(res.currency ?? "USD"), fetched_at: new Date().toISOString(), error: null,
+        balance_usd: usd, balance_ngn: ngn, currency, fetched_at: new Date().toISOString(), error: null,
       }).eq("id", 1);
       return { ok: true, balance_usd: usd, balance_ngn: ngn };
     } catch (e: any) {
@@ -354,7 +352,7 @@ export const resyncCatalog = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callProvider } = await import("@/lib/providers/provider.server");
-    const list = await callProvider("thekclaut", { action: "services" });
+    const list = await callProvider("n1panel", { action: "services" });
     if (!Array.isArray(list)) throw new Error("Provider did not return a list");
     let changed = 0;
     for (const s of list) {

@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listProductsAdmin, updateProduct,
-  wipeCatalog, importLiveCatalog, previewProviderPayload,
+  wipeCatalog, previewProviderPayload,
 } from "@/lib/catalog/catalog.functions";
 import { useMemo, useState } from "react";
 import { Loader2, Search, RefreshCw, Trash2, Eye } from "lucide-react";
@@ -26,7 +26,6 @@ function ServicesPage() {
   const listFn = useServerFn(listProductsAdmin);
   const updateFn = useServerFn(updateProduct);
   const wipeFn = useServerFn(wipeCatalog);
-  const importFn = useServerFn(importLiveCatalog);
   const previewFn = useServerFn(previewProviderPayload);
 
   const products = useQuery({ queryKey: ["admin-products"], queryFn: () => listFn({ data: { includeInactive: true } }) });
@@ -58,16 +57,6 @@ function ServicesPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const importMut = useMutation({
-    mutationFn: () => importFn({}),
-    onSuccess: (r: any) => {
-      toast.success(`Imported ${r.imported} of ${r.totalSeed} (${r.missing.length} missing on live)`);
-      if (r.missing.length) console.warn("Missing from live TheKclaut:", r.missing);
-      qc.invalidateQueries({ queryKey: ["admin-products"] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-
   const previewMut = useMutation({
     mutationFn: (productId: string) => previewFn({ data: { productId, quantity: 100 } }),
     onSuccess: (r) => setPreviewResult(r),
@@ -84,10 +73,6 @@ function ServicesPage() {
             disabled={wipeMut.isPending}
             className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-900/40 hover:bg-red-900/60 border border-red-800 rounded-md text-sm text-red-200">
             {wipeMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Wipe catalog
-          </button>
-          <button onClick={() => importMut.mutate()} disabled={importMut.isPending}
-            className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 rounded-md text-sm">
-            {importMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Import live catalog (291)
           </button>
         </div>
       </div>
@@ -126,7 +111,7 @@ function ServicesPage() {
             </thead>
             <tbody>
               {products.isLoading && <tr><td colSpan={10} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
-              {!products.isLoading && filtered.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-slate-500">No products. Click "Import live catalog" to load 291 items.</td></tr>}
+              {!products.isLoading && filtered.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-slate-500">No products match this search. Import the N1 Panel catalogue and publish services to add products.</td></tr>}
               {filtered.map((p: any) => {
                 const cost = Number(p.cost_per_1k_ngn ?? p.cost_per_1k ?? 0);
                 const pMarkup = Number(

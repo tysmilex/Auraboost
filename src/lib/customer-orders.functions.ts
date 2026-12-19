@@ -12,7 +12,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 
 const ORDER_COLUMNS =
-  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, created_at, services(platform, name)";
+  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity, services(platform, name)";
 
 export const listMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
