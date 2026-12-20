@@ -57,7 +57,7 @@ export const GUIDES: Guide[] = [
           "Most panels follow the same steps, even when they look different on the surface:",
         ],
         bullets: [
-          "You create an account and add funds to a wallet.",
+          "You create an account and keep a wallet balance for orders.",
           "You choose a platform, then a service from a list that shows the price per 1,000 and the quantity limits.",
           "You paste a public link, for example a profile, post or video link, and set the quantity.",
           "The panel charges the wallet and shows the order with a status such as pending, processing or completed.",
@@ -520,7 +520,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Payments and wallets",
         paragraphs: [
-          "Most panels use a wallet. You add funds, orders are charged from the balance, and the transaction appears in your history. On AuraBoost, wallet transactions and order charges are kept in your account so you can check them at any time. Only use payment methods that are shown as available on the Add Funds page.",
+          "Most panels use a wallet. You add funds, orders are charged from the balance, and the transaction appears in your history. On AuraBoost, wallet transactions and order charges are kept in your account so you can check them at any time. Self-serve funding is paused for now; Wallet shows the real balance and points you to support for funding help.",
         ],
       },
       {

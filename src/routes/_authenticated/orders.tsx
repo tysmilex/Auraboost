@@ -19,6 +19,7 @@ import { syncOrderStatus } from "@/lib/smm.functions";
 import { listMyOrders } from "@/lib/customer-orders.functions";
 import { ORDER_TABS, matchesTab, statusMeta, type OrderTab } from "@/lib/order-status";
 import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({ meta: [{ title: "Orders | AuraBoost" }] }),
@@ -44,6 +45,7 @@ function OrderStatusBadge({ status }: { status: string | null | undefined }) {
 function OrdersPage() {
   const { user } = Route.useRouteContext();
   const { order: focusOrder } = Route.useSearch();
+  const { format } = useCurrency();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const sync = useServerFn(syncOrderStatus);
@@ -227,38 +229,38 @@ function OrdersPage() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by order ID, service, link or platform"
             aria-label="Search orders"
-            className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-12 w-full rounded-xl border border-input bg-card pl-10 pr-12 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-11 sm:text-sm"
           />
           {query && (
             <button
               type="button"
               onClick={clearFocus}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
+              className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
         <div className="flex gap-2">
-          <label className="inline-flex h-11 flex-1 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm sm:flex-none">
+          <label className="inline-flex h-12 flex-1 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm sm:h-11 sm:flex-none">
             <ArrowUpDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <span className="sr-only">Sort orders</span>
             <select
               value={sort}
               onChange={(event) => setSort(event.target.value as "newest" | "oldest")}
-              className="-mr-1 cursor-pointer appearance-none bg-transparent pr-4 font-medium outline-none"
+              className="-mr-1 cursor-pointer appearance-none rounded bg-transparent pr-4 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
             </select>
           </label>
-          <label className="inline-flex h-11 flex-1 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm sm:flex-none">
+          <label className="inline-flex h-12 flex-1 items-center gap-2 rounded-xl border border-input bg-card px-3 text-sm sm:h-11 sm:flex-none">
             <span className="text-muted-foreground">Show</span>
             <select
               value={pageSize}
               onChange={(event) => setPageSize(Number(event.target.value))}
-              className="-mr-1 cursor-pointer appearance-none bg-transparent pr-4 font-medium outline-none"
+              className="-mr-1 cursor-pointer appearance-none rounded bg-transparent pr-4 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -304,7 +306,7 @@ function OrdersPage() {
                         aria-label="Select all orders on this page"
                         checked={paged.length > 0 && paged.every((order: any) => selected.has(String(order.id)))}
                         onChange={toggleAllOnPage}
-                        className="h-3.5 w-3.5 accent-[#FF6A00]"
+                        className="h-4 w-4 accent-[#b84800]"
                       />
                     </th>
                     <th className="px-3 py-2.5 text-left">ID</th>
@@ -330,7 +332,7 @@ function OrdersPage() {
                             aria-label={`Select order ${id}`}
                             checked={selected.has(id)}
                             onChange={() => toggleSelected(id)}
-                            className="h-3.5 w-3.5 accent-[#FF6A00]"
+                            className="h-4 w-4 accent-[#b84800]"
                           />
                         </td>
                         <td className="px-3 py-3 align-top">
@@ -357,7 +359,7 @@ function OrdersPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-start gap-1 text-xs text-muted-foreground hover:text-primary-dark"
                           >
-                            <span className="line-clamp-2 break-all">{order.link}</span>
+                            <span className="break-all">{order.link}</span>
                             <ExternalLink className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                           </a>
                           <button
@@ -369,7 +371,7 @@ function OrdersPage() {
                           </button>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right align-top font-semibold tabular-nums">
-                          ₦{Number(order.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {format(Number(order.price))}
                         </td>
                         <td className="px-3 py-3 text-right align-top tabular-nums">
                           {order.start_count != null ? Number(order.start_count).toLocaleString() : "—"}
@@ -381,7 +383,7 @@ function OrdersPage() {
                           <span className="block text-[10px] font-bold uppercase tracking-wider text-primary-dark">
                             {order.services?.platform}
                           </span>
-                          <span className="line-clamp-2 text-xs font-semibold">{order.services?.name}</span>
+                          <span className="break-words text-xs font-semibold">{order.services?.name}</span>
                           {order.dripfeed && (
                             <span className="mt-0.5 block text-[10px] font-semibold text-primary-dark">
                               {dripfeedSummary(order.dripfeed, order.dripfeed_runs, order.dripfeed_interval, order.dripfeed_batch_quantity)}
@@ -437,14 +439,14 @@ function OrdersPage() {
                       <span className="font-mono text-xs font-bold">#{id.slice(0, 8)}</span>
                       <OrderStatusBadge status={order.status} />
                     </div>
-                    <p className="mt-1.5 text-sm font-semibold leading-snug">{order.services?.name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-1.5 break-words text-sm font-semibold leading-snug">{order.services?.name}</p>
+                    <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
                       {order.services?.platform} · {new Date(order.created_at).toLocaleString()}
                     </p>
                     <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
                       <div>
                         <p className="text-muted-foreground">Charge</p>
-                        <p className="font-bold tabular-nums">₦{Number(order.price).toLocaleString()}</p>
+                        <p className="break-words font-bold tabular-nums">{format(Number(order.price))}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Quantity</p>
@@ -470,8 +472,8 @@ function OrdersPage() {
                         <a href={order.link} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 break-all font-medium hover:text-primary-dark">
                           {order.link}
                         </a>
-                        <button type="button" onClick={() => copy(order.link, "Link")} aria-label="Copy link" className="shrink-0 text-muted-foreground hover:text-primary-dark">
-                          <Copy className="h-3.5 w-3.5" />
+                        <button type="button" onClick={() => copy(order.link, "Link")} aria-label="Copy link" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-primary-dark">
+                          <Copy className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
                       {order.dripfeed && (
@@ -491,21 +493,28 @@ function OrdersPage() {
                           <p className={`font-semibold ${meta.key === "completed" ? "text-emerald-600" : ""}`}>{meta.label}</p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <button type="button" onClick={() => copy(id, "Order ID")} className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
-                          <Copy className="h-3 w-3" /> Copy order ID
+                      <div className="flex flex-wrap items-center gap-1 pt-1">
+                        <button type="button" onClick={() => copy(id, "Order ID")} className="inline-flex min-h-11 items-center gap-1 px-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy order ID
                         </button>
                         {["pending", "processing"].includes(order.status) && order.provider_order_id && (
                           <button
                             type="button"
                             onClick={() => refresh(id)}
                             disabled={syncing === id}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-dark disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center gap-1 px-2 text-[11px] font-semibold text-primary-dark disabled:opacity-50"
                           >
-                            {syncing === id ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                            {syncing === id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                             Refresh status
                           </button>
                         )}
+                        <Link
+                          to="/tickets"
+                          search={{ order: id }}
+                          className="inline-flex min-h-11 items-center gap-1 px-2 text-[11px] font-semibold text-primary-dark underline underline-offset-2"
+                        >
+                          Get help
+                        </Link>
                       </div>
                       {order.error_message && <p className="text-[11px] text-red-600">{order.error_message}</p>}
                     </div>

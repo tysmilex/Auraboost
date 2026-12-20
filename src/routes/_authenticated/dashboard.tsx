@@ -5,8 +5,10 @@ import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlatformOrderCount } from "@/lib/stats.functions";
 import { getMyDashboard } from "@/lib/customer-orders.functions";
+import { statusMeta } from "@/lib/order-status";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
-import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity } from "lucide-react";
+import { useCurrency } from "@/components/CurrencyProvider";
+import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity, LifeBuoy } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard | AuraBoost" }] }),
@@ -15,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const { user } = Route.useRouteContext();
+  const { format } = useCurrency();
   const qc = useQueryClient();
   const countFn = useServerFn(getPlatformOrderCount);
   const dashboardFn = useServerFn(getMyDashboard);
@@ -45,31 +48,37 @@ function Dashboard() {
   }, [qc, user.id]);
 
   const lastOrder: any = stats?.recent?.[0] ?? null;
+  const balance = Number(stats?.balance ?? 0);
+  const totalOrders = Number(stats?.totalOrders ?? 0);
 
   return (
     <div className="space-y-5 sm:space-y-8 animate-float-up">
       <div>
-        <h1 className="text-xl font-black sm:text-3xl">Welcome back 👋</h1>
+        <h1 className="text-xl font-black sm:text-3xl">Welcome back</h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">Here's an overview of your account.</p>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#FF6A00]/10 text-[#B34700] sm:h-11 sm:w-11 sm:rounded-2xl">
-            <Activity className="h-4 w-4 sm:h-5 sm:w-5" />
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-light text-primary-dark sm:h-11 sm:w-11 sm:rounded-2xl">
+            <Activity className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground sm:text-xs">Total orders placed</div>
             <div className="text-2xl font-black tabular-nums sm:text-3xl">{(liveCount?.count ?? 0).toLocaleString()}</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-2 text-[11px] font-bold text-emerald-600 sm:text-xs">
-          <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 sm:h-2.5 sm:w-2.5" />
+        {(liveCount?.count ?? 0) > 0 ? (
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold text-emerald-700 sm:text-xs dark:text-emerald-300">
+            <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 sm:h-2.5 sm:w-2.5" />
+            </span>
+            Live count
           </span>
-          Live
-        </span>
+        ) : (
+          <span className="text-[11px] text-muted-foreground sm:text-xs">Updates as orders arrive</span>
+        )}
       </div>
 
       <div className="rounded-2xl border border-primary-soft bg-primary-light p-4 text-foreground sm:rounded-3xl sm:p-6">
@@ -78,75 +87,91 @@ function Dashboard() {
           <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4">
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Last service ordered</div>
-              <div className="truncate text-sm font-bold sm:text-base">{lastOrder.services?.platform} · {lastOrder.services?.name}</div>
+              <div className="break-words text-sm font-bold leading-snug sm:text-base">
+                {lastOrder.services?.platform} · {lastOrder.services?.name}
+              </div>
               <div className="text-xs text-muted-foreground">Qty {Number(lastOrder.quantity).toLocaleString()}</div>
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Amount deducted</div>
-              <div className="text-lg font-black sm:text-xl">−₦{Number(lastOrder.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+              <div className="break-words text-lg font-black tabular-nums sm:text-xl">−{format(Number(lastOrder.price))}</div>
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Remaining balance</div>
-              <div className="text-lg font-black sm:text-xl">₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+              <div className="break-words text-lg font-black tabular-nums sm:text-xl">{format(balance)}</div>
             </div>
           </div>
         ) : (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm">No purchases yet. Your balance is ₦{(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}.</p>
-            <Link to="/services" className="text-sm font-bold underline">Place your first order</Link>
+            <p className="text-sm">No purchases yet. Your balance is {format(balance)}.</p>
+            <Link to="/services" className="inline-flex min-h-11 items-center text-sm font-bold text-primary-dark underline">
+              Place your first order
+            </Link>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Wallet Balance" value={`₦${(stats?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} icon={Wallet} color="#FF6A00" />
-        <StatCard label="Total Orders" value={String(stats?.totalOrders ?? 0)} icon={ShoppingBag} color="#3b82f6" />
-        <StatCard label="Completed" value={String(stats?.completed ?? 0)} icon={CheckCircle2} color="#10b981" />
-        <StatCard label="In Progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#f59e0b" />
+        <StatCard label="Wallet balance" value={format(balance)} icon={Wallet} color="var(--primary)" />
+        <StatCard label="Total orders" value={totalOrders.toLocaleString()} icon={ShoppingBag} color="#2563eb" />
+        <StatCard label="Completed" value={String(stats?.completed ?? 0)} icon={CheckCircle2} color="#059669" />
+        <StatCard label="In progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#b45309" />
       </div>
 
       <LoyaltyCard userId={user.id} />
 
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
-        <Link to="/services" className="card-hover rounded-2xl bg-[#FF6A00] p-4 text-white shadow-lg shadow-[#FF6A00]/30 sm:rounded-3xl sm:p-6">
+        <Link to="/services" className="card-hover rounded-2xl bg-primary p-4 text-primary-foreground shadow-lg shadow-primary/25 sm:rounded-3xl sm:p-6">
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-90 sm:text-xs">New order</div>
           <div className="mt-1 text-lg font-black sm:text-xl">Browse services</div>
           <p className="mt-1.5 text-sm opacity-90">Pick a platform, paste your link, choose a quantity.</p>
-          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold">Start ordering <ArrowRight className="h-4 w-4" /></div>
+          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold">Start ordering <ArrowRight className="h-4 w-4" aria-hidden="true" /></div>
         </Link>
         <Link to="/wallet" className="card-hover rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-6">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#B34700] sm:text-xs">Fund wallet</div>
-          <div className="mt-1 text-lg font-black sm:text-xl">Top up your balance</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-primary-dark sm:text-xs">Wallet</div>
+          <div className="mt-1 text-lg font-black sm:text-xl">Check balance and history</div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Top up through Paystack when online funding is available, or ask support for help.
+            Self-serve funding is paused while payment setup is completed. Use a support ticket to add funds.
           </p>
-          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[#B34700]">Add funds <ArrowRight className="h-4 w-4" /></div>
+          <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary-dark">Open wallet <ArrowRight className="h-4 w-4" aria-hidden="true" /></div>
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-border p-4 sm:p-5">
+      <div className="rounded-2xl border border-border bg-card sm:rounded-3xl">
+        <div className="flex items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
           <h2 className="text-sm font-bold sm:text-base">Recent orders</h2>
-          <Link to="/orders" className="text-sm font-semibold text-[#B34700]">View all</Link>
+          <Link to="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-dark">View all</Link>
         </div>
         {stats?.recent.length ? (
           <div className="divide-y divide-border">
             {stats.recent.map((o: any) => (
-              <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3.5 sm:p-5">
+              <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3.5 sm:p-5">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">{o.services?.platform} · {o.services?.name} × {o.quantity}</div>
-                  <div className="truncate text-xs text-muted-foreground">{o.link}</div>
+                  <div className="break-words text-sm font-bold leading-snug">
+                    {o.services?.platform} · {o.services?.name} × {o.quantity}
+                  </div>
+                  <div className="mt-0.5 break-all text-xs text-muted-foreground">{o.link}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-black text-[#B34700] sm:text-base">₦{Number(o.price).toLocaleString()}</div>
+                  <div className="whitespace-nowrap text-sm font-black tabular-nums text-primary-dark sm:text-base">{format(Number(o.price))}</div>
                   <StatusBadge status={o.status} />
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="p-6 text-center text-sm text-muted-foreground">No orders yet. <Link to="/services" className="font-bold text-[#B34700]">Place your first order</Link>.</div>
+          <div className="p-6 text-center text-sm text-muted-foreground">
+            No orders yet. <Link to="/services" className="inline-flex min-h-11 items-center font-bold text-primary-dark">Place your first order</Link>.
+          </div>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-bold"><LifeBuoy className="h-4 w-4 text-primary" aria-hidden="true" /> Need help with an order?</p>
+          <p className="mt-1 text-sm text-muted-foreground">Open a ticket and keep the whole conversation in your account.</p>
+        </div>
+        <Link to="/tickets" className="btn-secondary h-11 px-4 text-sm">Open support tickets</Link>
       </div>
     </div>
   );
@@ -157,25 +182,21 @@ function StatCard({ label, value, icon: Icon, color }: { label: string; value: s
     <div className="card-hover rounded-2xl border border-border bg-card p-3.5 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[10px] font-bold uppercase leading-tight tracking-wider text-muted-foreground sm:text-xs">{label}</div>
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl" style={{ background: `${color}15`, color }}>
-          <Icon className="h-4 w-4" />
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl" style={{ background: "var(--primary-light)", color }}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </div>
       </div>
-      <div className="mt-2 text-lg font-black tabular-nums sm:mt-3 sm:text-2xl">{value}</div>
+      <div className="mt-2 break-words text-lg font-black tabular-nums sm:mt-3 sm:text-2xl">{value}</div>
     </div>
   );
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    pending: "bg-amber-100 text-amber-700",
-    processing: "bg-blue-100 text-blue-700",
-    completed: "bg-emerald-100 text-emerald-700",
-    cancelled: "bg-gray-100 text-gray-700",
-    failed: "bg-red-100 text-red-700",
-    refunded: "bg-purple-100 text-purple-700",
-    approved: "bg-emerald-100 text-emerald-700",
-    rejected: "bg-red-100 text-red-700",
-  };
-  return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${map[status] ?? "bg-gray-100"}`}>{status}</span>;
+  const meta = statusMeta(status);
+  return (
+    <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
+      {meta.label}
+    </span>
+  );
 }

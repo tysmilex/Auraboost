@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag } from "lucide-react";
+import { RefreshCw, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency } from "@/components/CurrencyProvider";
@@ -14,7 +14,7 @@ import { getMyDashboard } from "@/lib/customer-orders.functions";
 import { ALL_CATEGORIES, ALL_PLATFORMS, PLATFORMS, compareCategories } from "@/lib/marketplace/taxonomy";
 
 export const Route = createFileRoute("/_authenticated/services")({
-  head: () => ({ meta: [{ title: "New Order | AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "New order | AuraBoost" }] }),
   validateSearch: (search: Record<string, unknown>): { service?: string } =>
     typeof search.service === "string" ? { service: search.service } : {},
   component: NewOrderPage,
@@ -29,7 +29,7 @@ function NewOrderPage() {
   const dashboardFn = useServerFn(getMyDashboard);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["marketplace"],
     queryFn: () => listFn({}),
     staleTime: 5 * 60_000,
@@ -136,11 +136,10 @@ function NewOrderPage() {
     return { services: services.length, platforms: platforms.size };
   }, [services]);
 
+  // No forced scroll: the order panel sits in normal flow and has a
+  // "Change service" control, so a tap never moves the page under the thumb.
   function choose(id: string) {
     setSelectedId(id);
-    if (typeof window !== "undefined" && window.innerWidth < 1280) {
-      window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    }
   }
 
   async function toggleFavourite(id: string) {
@@ -176,7 +175,7 @@ function NewOrderPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-dark">AuraBoost marketplace</p>
-          <h1 className="mt-1 text-2xl font-black sm:text-3xl">New Order</h1>
+          <h1 className="mt-1 text-2xl font-black sm:text-3xl">New order</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Choose a platform, narrow it by the supplier's category, then pick a service. Every service shows its exact
             ID, price, limits, guarantee and stated delivery facts before you pay.
@@ -184,7 +183,7 @@ function NewOrderPage() {
         </div>
         <dl className="flex shrink-0 gap-2">
           <div className="rounded-xl border border-border bg-card px-3 py-2">
-            <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Orders</dt>
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total orders</dt>
             <dd className="text-sm font-bold tabular-nums">{(stats?.totalOrders ?? 0).toLocaleString()}</dd>
           </div>
           <div className="rounded-xl border border-border bg-card px-3 py-2">
@@ -198,97 +197,110 @@ function NewOrderPage() {
         </dl>
       </header>
 
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4" aria-label="Platform selection">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose a platform</h2>
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">Step 1 of 4</span>
+      {isError ? (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+          <p className="font-bold">The service catalogue could not load.</p>
+          <p className="mt-1">{error?.message ?? "This is a connection or server problem, not an empty catalogue."}</p>
+          <button type="button" onClick={() => refetch()} className="btn-secondary mt-3 h-11 px-4 text-sm">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry
+          </button>
         </div>
-        {isLoading ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="h-[62px] animate-pulse rounded-xl border border-border bg-secondary" />
-            ))}
-          </div>
-        ) : (
-          <PlatformGrid items={platformItems} value={platform} onChange={changePlatform} totalCount={services.length} />
-        )}
-      </section>
+      ) : (
+        <>
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4" aria-label="Platform selection">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose a platform</h2>
+              <span className="text-[11px] text-muted-foreground">Step 1 of 4</span>
+            </div>
+            {isLoading ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="h-[62px] animate-pulse rounded-xl border border-border bg-secondary" />
+                ))}
+              </div>
+            ) : (
+              <PlatformGrid items={platformItems} value={platform} onChange={changePlatform} totalCount={services.length} />
+            )}
+          </section>
 
-      {categoryItems.length > 0 && (
-        <section className="space-y-2" aria-label="Category selection">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
-              Choose a Category
-            </h2>
-            <span className="hidden text-[11px] text-muted-foreground sm:inline">Step 2 of 4</span>
+          {categoryItems.length > 0 && (
+            <section className="space-y-2" aria-label="Category selection">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  Choose a category
+                </h2>
+                <span className="text-[11px] text-muted-foreground">Step 2 of 4</span>
+              </div>
+              <CategorySelect
+                items={categoryItems}
+                value={subcategory}
+                onChange={setSubcategory}
+                platformLabel={platform === ALL_PLATFORMS ? "all" : platform}
+              />
+            </section>
+          )}
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="min-w-0 space-y-3">
+              {isLoading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 6 }).map((_, index) => (
+                    <div key={index} className="h-[70px] animate-pulse rounded-xl border border-border bg-card" />
+                  ))}
+                </div>
+              ) : services.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-14 text-center">
+                  <ShoppingBag className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                  <p className="mt-3 text-sm font-semibold">No services are ready to order yet.</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                    The catalogue is being prepared. Services appear here as soon as they are published and mapped to a
+                    supplier service ID.
+                  </p>
+                </div>
+              ) : (
+                <ServiceBrowser
+                  services={services}
+                  platform={platform}
+                  subcategory={subcategory}
+                  selectedId={selectedId}
+                  onSelect={choose}
+                  favouriteIds={favouriteIds}
+                  onToggleFavourite={toggleFavourite}
+                />
+              )}
+            </div>
+
+            <div ref={panelRef} className="min-w-0 scroll-mt-20">
+              {selected ? (
+                <OrderPanel
+                  service={selected}
+                  balance={wallet?.balance ?? 0}
+                  favourite={favouriteIds.has(selected.id)}
+                  onToggleFavourite={() => toggleFavourite(selected.id)}
+                  onChangeService={() => setSelectedId("")}
+                />
+              ) : (
+                <aside className="rounded-2xl border border-dashed border-border bg-card p-6 text-center lg:sticky lg:top-24">
+                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-primary-light">
+                    <ShoppingBag className="h-6 w-6 text-primary" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-sm font-semibold">Select a service</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    Its full facts, conditions, limits and order form will appear here.
+                  </p>
+                  <ol className="mt-4 space-y-1.5 text-left text-[12px] text-muted-foreground">
+                    <li>1. Choose a platform.</li>
+                    <li>2. Choose a supplier category.</li>
+                    <li>3. Pick a service and check its details.</li>
+                    <li>4. Enter the link and quantity, then place the order.</li>
+                  </ol>
+                  <p className="mt-3 text-[11px] text-muted-foreground">Step 4 of 4</p>
+                </aside>
+              )}
+            </div>
           </div>
-          <CategorySelect
-            items={categoryItems}
-            value={subcategory}
-            onChange={setSubcategory}
-            platformLabel={platform === ALL_PLATFORMS ? "all" : platform}
-          />
-        </section>
+        </>
       )}
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="min-w-0 space-y-3">
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="h-[70px] animate-pulse rounded-xl border border-border bg-card" />
-              ))}
-            </div>
-          ) : services.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-14 text-center">
-              <ShoppingBag className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-              <p className="mt-3 text-sm font-semibold">No services are ready to order yet.</p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                The catalogue is being prepared. Services appear here as soon as they are published and mapped to a
-                supplier service ID.
-              </p>
-            </div>
-          ) : (
-            <ServiceBrowser
-              services={services}
-              platform={platform}
-              subcategory={subcategory}
-              selectedId={selectedId}
-              onSelect={choose}
-              favouriteIds={favouriteIds}
-              onToggleFavourite={toggleFavourite}
-            />
-          )}
-        </div>
-
-        <div ref={panelRef} className="min-w-0 scroll-mt-20">
-          {selected ? (
-            <OrderPanel
-              service={selected}
-              balance={wallet?.balance ?? 0}
-              favourite={favouriteIds.has(selected.id)}
-              onToggleFavourite={() => toggleFavourite(selected.id)}
-            />
-          ) : (
-            <aside className="rounded-2xl border border-dashed border-border bg-card p-6 text-center lg:sticky lg:top-24">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-primary-light">
-                <ShoppingBag className="h-6 w-6 text-primary" aria-hidden="true" />
-              </span>
-              <p className="mt-3 text-sm font-semibold">Select a service</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Its full facts, conditions, limits and order form will appear here.
-              </p>
-              <ol className="mt-4 space-y-1.5 text-left text-[12px] text-muted-foreground">
-                <li>1. Choose a platform.</li>
-                <li>2. Choose a supplier category.</li>
-                <li>3. Pick a service and check its details.</li>
-                <li>4. Enter the link and quantity, then place the order.</li>
-              </ol>
-              <p className="mt-3 text-[11px] text-muted-foreground">Step 4 of 4</p>
-            </aside>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

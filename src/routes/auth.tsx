@@ -322,7 +322,7 @@ function AuthPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <div className="p-6">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Back to home</Link>
+        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to home</Link>
       </div>
       <div className="flex-1 grid place-items-center px-4 pb-12">
         <div className="w-full max-w-md">
@@ -406,10 +406,11 @@ function AuthPage() {
                   </div>
                   {!signingIn && <p className="mt-1.5 text-xs text-muted-foreground">You need this password every time you sign in, so keep it safe.</p>}
                 </div>
-                {signingIn && <div className="flex items-center justify-between"><Button type="button" variant="link" className="h-auto p-0" onClick={() => setView("forgot")}>Forgot password?</Button><Link to="/support" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">Can't get in? Get help</Link></div>}
+                {signingIn && <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" variant="link" className="h-11 px-1" onClick={() => setView("forgot")}>Forgot password?</Button><Link to="/support" className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">Can't get in? Get help</Link></div>}
                 <Button type="submit" size="lg" disabled={loading} className="w-full">{loading && <Loader2 className="animate-spin" />} {signingIn ? "Sign in" : "Create account"}</Button>
               </form>
-              <p className="mt-5 text-center text-sm text-muted-foreground">{signingIn ? "New here?" : "Already have an account?"}{" "}<Button type="button" variant="link" className="h-auto p-0 font-bold" onClick={() => setView(signingIn ? "signup" : "signin")}>{signingIn ? "Create an account" : "Sign in"}</Button></p>
+              <p className="mt-5 flex flex-wrap items-center justify-center gap-1 text-center text-sm text-muted-foreground">{signingIn ? "New here?" : "Already have an account?"}{" "}<Button type="button" variant="link" className="h-11 px-1 font-bold" onClick={() => setView(signingIn ? "signup" : "signin")}>{signingIn ? "Create an account" : "Sign in"}</Button></p>
+              <p className="mt-3 text-center text-xs text-muted-foreground">By continuing you agree to the <Link to="/terms-of-service" className="inline-flex min-h-11 items-center font-semibold text-primary-dark underline">Terms &amp; Conditions</Link>.</p>
             </>}
           </div>
         </div>

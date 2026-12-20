@@ -13,17 +13,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { X } from "lucide-react";
 import { listMyOrders } from "@/lib/customer-orders.functions";
 import { statusMeta } from "@/lib/order-status";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 /**
  * Order status pop-up.
  *
  * One small card shows the real details of an order when its status changes.
  * The card appears at the top of the page, closes by itself, and has a close
- * button. There is no bell, no centre and no list.
- *
- * Two real sources:
- *  - A placed order is shown at once.
- *  - A status change is found when the shared order list is read again.
+ * button. There is no bell, no centre and no list. The on-page confirmation
+ * card in the order panel stays until dismissed.
  */
 
 export type OrderUpdate = {
@@ -66,15 +64,9 @@ function readSeen(userId: string): Record<string, string> {
   }
 }
 
-function naira(amount: number) {
-  return `₦${Number(amount || 0).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export function OrderPopupProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const listOrders = useServerFn(listMyOrders);
+  const { format } = useCurrency();
 
   const seen = useRef<Record<string, string>>(readSeen(userId));
   const [queue, setQueue] = useState<OrderUpdate[]>([]);
@@ -162,9 +154,9 @@ export function OrderPopupProvider({ userId, children }: { userId: string; child
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-x-0 top-[7.5rem] z-[70] mx-auto w-[min(25rem,calc(100vw-1.5rem))] animate-float-up overflow-hidden rounded-2xl border border-white/10 bg-charcoal text-white shadow-2xl shadow-black/30 md:top-20"
+          className="fixed inset-x-0 top-[7.5rem] z-[70] mx-auto w-[min(25rem,calc(100vw-1.5rem))] animate-float-up rounded-2xl border border-white/10 bg-charcoal text-white shadow-2xl shadow-black/30 md:top-20"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2">
             <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
               Order update
@@ -173,21 +165,21 @@ export function OrderPopupProvider({ userId, children }: { userId: string; child
               type="button"
               onClick={advance}
               aria-label="Close order update"
-              className="-mr-1 grid h-7 w-7 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+              className="-mr-2 grid h-11 w-11 place-items-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5">
             <div className="col-span-2 min-w-0">
-              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Order Reference</dt>
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Order reference</dt>
               <dd className="mt-0.5 break-all font-mono text-[11px] font-semibold leading-snug">#{current.orderRef}</dd>
             </div>
 
             <div className="col-span-2 min-w-0">
-              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Service Name</dt>
-              <dd className="mt-0.5 text-[13px] font-semibold leading-snug">{current.service}</dd>
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Service name</dt>
+              <dd className="mt-0.5 break-words text-[13px] font-semibold leading-snug">{current.service}</dd>
             </div>
 
             <div className="min-w-0">
@@ -196,8 +188,8 @@ export function OrderPopupProvider({ userId, children }: { userId: string; child
             </div>
 
             <div className="min-w-0">
-              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Amount Paid</dt>
-              <dd className="mt-0.5 text-[13px] font-semibold tabular-nums">{naira(current.amount)}</dd>
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">Amount paid</dt>
+              <dd className="mt-0.5 break-words text-[13px] font-semibold tabular-nums">{format(current.amount)}</dd>
             </div>
 
             <div className="min-w-0">

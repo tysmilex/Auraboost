@@ -23,7 +23,7 @@ export function applyTheme(theme: Theme, persist = true) {
   root.style.colorScheme = theme;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#111111" : "#FF6A00");
+    ?.setAttribute("content", theme === "dark" ? "#111111" : "#B84800");
   if (persist) {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);

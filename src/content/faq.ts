@@ -113,18 +113,17 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "How do I fund my account?",
         answer:
-          "Your wallet balance is what pays for orders. Open Add Funds to see the funding options currently enabled for your account. Only options shown as available can be used. A method that is switched off will say so rather than failing silently.",
+          "Your wallet balance is what pays for orders. Self-serve wallet funding is paused until payment setup is complete. The Wallet page says so and does not show a live payment method. To add funds, open a support ticket from your account and include the payment reference if you have one.",
       },
       {
         question: "How does the AuraBoost wallet work?",
         answer:
-          "Your wallet is the balance that pays for orders. Add funds to your wallet, then each order deducts its total from that balance when you confirm it. Wallet shows your balance and every credit and charge, and each order also appears under Orders with its amount. Only funding methods shown as available on Add Funds can be used.",
+          "Your wallet is the balance that pays for orders. Each order deducts its total from that balance when you confirm it. Wallet shows your balance and every credit and charge, and each order also appears under Orders with its amount. Funding is paused while payment setup is completed; support can help you add funds through a ticket.",
       },
       {
         question: "Which payment methods are supported?",
         answer:
-          "Online card payment is being reconnected. Until it is switched back on, Add Funds will show that automatic funding is temporarily unavailable and point you to support for the current manual funding instructions.",
-        pending: true,
+          "Self-serve card and bank funding is paused until payment setup is complete. The Wallet page states this clearly and does not present a payment method as live. Support can help with funding through a ticket while the gateway is being connected.",
       },
       {
         question: "How can I check my transaction history?",
@@ -139,8 +138,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "Why is my balance not updating after a transfer?",
         answer:
-          "Manual funding is applied by the support team once a transfer is confirmed. Keep the reference you were given and share it in your support request so the credit can be traced.",
-        pending: true,
+          "If support gave you a payment reference, keep it and share it in your ticket so the credit can be traced. Never send card numbers or one-time codes.",
       },
     ],
   },
@@ -185,7 +183,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "How does AuraBoost work?",
         answer:
-          "Create an account, add funds to your wallet, choose a platform and service under New Order, paste the public link the service asks for, set the quantity and confirm. You can follow the order under Orders and open a support request from that order if something goes wrong.",
+          "Create an account, choose a platform and service under New order, paste the public link the service asks for, set the quantity and confirm using your wallet balance. You can follow the order under Orders and open a support request from that order if something goes wrong.",
       },
       {
         question: "What services does AuraBoost provide?",
@@ -215,7 +213,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "Is AuraBoost available internationally?",
         answer:
-          "AuraBoost is an online service. You can create an account and use the dashboard from any country where the site is available. The funding options shown on Add Funds are the only ones available for your account.",
+          "AuraBoost is an online service. You can create an account and use the dashboard from any country where the site is available. Wallet funding is paused for now; open a support ticket if you need to add funds.",
       },
     ],
   },

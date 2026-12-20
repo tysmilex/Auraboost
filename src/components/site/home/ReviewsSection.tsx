@@ -81,8 +81,8 @@ function WhatsAppThread({ review }: { review: Review }) {
       <header className="flex items-center gap-3 bg-[#075E54] px-4 py-3 text-white">
         <Avatar review={review} size="h-9 w-9" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{review.name}</div>
-          <div className="truncate text-[11px] text-white/70">{review.handle}</div>
+          <div className="break-words text-sm font-semibold">{review.name}</div>
+          <div className="break-words text-[11px] text-white/70">{review.handle}</div>
         </div>
         <PlatformMark kind="whatsapp" size="h-4 w-4" />
       </header>
@@ -116,8 +116,8 @@ function XPost({ review }: { review: Review }) {
         <Avatar review={review} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="truncate text-sm font-semibold text-charcoal">{review.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{review.handle}</span>
+            <span className="break-words text-sm font-semibold text-charcoal">{review.name}</span>
+            <span className="break-words text-xs text-muted-foreground">{review.handle}</span>
             <span aria-hidden="true" className="text-xs text-muted-foreground">
               ·
             </span>
@@ -151,7 +151,7 @@ function InstagramComment({ review }: { review: Review }) {
             <span className="text-charcoal/90">{review.text}</span>
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted-foreground">
-            <span className="truncate">{review.handle}</span>
+            <span className="break-words">{review.handle}</span>
             <span>{review.time}</span>
             <span>Reply</span>
           </div>
@@ -180,7 +180,7 @@ function FacebookComment({ review }: { review: Review }) {
             <p className="mt-1 text-[13.5px] leading-6 text-charcoal">{review.text}</p>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
-            <span className="truncate">{review.handle}</span>
+            <span className="break-words">{review.handle}</span>
             <span>{review.time}</span>
             <span>Like</span>
             <span>Reply</span>

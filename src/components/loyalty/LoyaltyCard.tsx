@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Award, Crown, Medal, Sparkles, Star, Trophy } from "lucide-react";
 import { getMyLoyalty } from "@/lib/loyalty/loyalty.functions";
-import { badgeDefinition, loyaltyProgress, NGN, normalizeLevels } from "@/lib/loyalty/levels";
+import { badgeDefinition, loyaltyProgress, normalizeLevels } from "@/lib/loyalty/levels";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 function levelIcon(code: string) {
   if (code === "diamond" || code === "platinum") return Crown;
@@ -23,9 +24,13 @@ function formatDate(value: string | null | undefined) {
  * Customer loyalty card: membership level, eligible completed-order spending,
  * progress to the next level, earned badges and membership history.
  * No cash, credits, free services or discounts are offered here.
+ *
+ * Thresholds are set in NGN (the settlement currency). Amounts display in the
+ * customer's chosen display currency using the shared formatter.
  */
 export function LoyaltyCard({ userId }: { userId: string }) {
   const loyaltyFn = useServerFn(getMyLoyalty);
+  const { format, currency, settlementCurrency } = useCurrency();
   const { data, isLoading } = useQuery({
     queryKey: ["loyalty", userId],
     queryFn: () => loyaltyFn({}),
@@ -59,11 +64,11 @@ export function LoyaltyCard({ userId }: { userId: string }) {
     .map((row: any) => ({ ...row, def: badgeDefinition(row.badge_code) }))
     .filter((row) => row.def.kind === "achievement");
   const Icon = levelIcon(current?.code ?? "starter");
-  const levelColor = current?.color ?? "#FF6A00";
+  const levelColor = current?.color ?? "#b84800";
 
   return (
     <section
-      className="overflow-hidden rounded-2xl border border-border bg-card sm:rounded-3xl"
+      className="rounded-2xl border border-border bg-card sm:rounded-3xl"
       aria-labelledby="loyalty-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5 sm:px-6">
@@ -78,8 +83,8 @@ export function LoyaltyCard({ userId }: { userId: string }) {
       <div className="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <div
-            className="relative overflow-hidden rounded-2xl p-5 text-white shadow-lg"
-            style={{ background: `linear-gradient(135deg, ${levelColor} 0%, #1f2937 120%)` }}
+            className="rounded-2xl border border-white/10 bg-charcoal p-5 text-white shadow-lg"
+            style={{ borderTopColor: levelColor, borderTopWidth: 4 }}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -96,21 +101,22 @@ export function LoyaltyCard({ userId }: { userId: string }) {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/65">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/70">
                   Eligible spending
                 </p>
-                <p className="mt-0.5 text-xl font-black tabular-nums">{NGN(spend)}</p>
+                <p className="mt-0.5 break-words text-xl font-black tabular-nums">{format(spend)}</p>
               </div>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/65">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/70">
                   Latest upgrade
                 </p>
                 <p className="mt-0.5 text-sm font-bold">{formatDate(account?.last_upgrade_at)}</p>
               </div>
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-white/75">
-              Based on completed, non-refunded orders in Naira. Wallet deposits, failed, cancelled
-              and refunded orders do not count.
+              Based on completed, non-refunded orders. Thresholds are set in {settlementCurrency}
+              {currency !== settlementCurrency ? ` and shown in ${currency} at today's display rate` : ""}.
+              Wallet deposits, failed, cancelled and refunded orders do not count.
             </p>
           </div>
 
@@ -120,11 +126,11 @@ export function LoyaltyCard({ userId }: { userId: string }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <span className="font-bold">Next: {progress.next.name}</span>
                   <span className="text-xs font-semibold text-primary-dark">
-                    {NGN(progress.remaining)} to go
+                    {format(progress.remaining)} to go
                   </span>
                 </div>
                 <div
-                  className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-secondary"
+                  className="mt-2.5 h-2.5 w-full rounded-full bg-secondary"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -136,12 +142,12 @@ export function LoyaltyCard({ userId }: { userId: string }) {
                     style={{ width: `${progress.percent}%` }}
                   />
                 </div>
-                <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+                <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   <span>
-                    {current?.name} · {NGN(current?.min_spend_ngn ?? 0)}
+                    {current?.name} · {format(current?.min_spend_ngn ?? 0)}
                   </span>
                   <span>
-                    {progress.next.name} · {NGN(progress.next.min_spend_ngn)}
+                    {progress.next.name} · {format(progress.next.min_spend_ngn)}
                   </span>
                 </div>
               </>
@@ -180,7 +186,7 @@ export function LoyaltyCard({ userId }: { userId: string }) {
                     title={
                       earned
                         ? `Earned ${formatDate(badgeByCode.get(level.code)?.awarded_at)}`
-                        : `Reach ${NGN(level.min_spend_ngn)} eligible spending`
+                        : `Reach ${format(level.min_spend_ngn)} eligible spending`
                     }
                   >
                     <Star className="h-3 w-3" aria-hidden="true" /> {level.name}
@@ -208,7 +214,7 @@ export function LoyaltyCard({ userId }: { userId: string }) {
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground">{badge.def.name}</p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
                         {badge.def.description}
                       </p>
                       <p className="mt-1 text-[10px] font-semibold text-primary-dark">
@@ -245,7 +251,7 @@ export function LoyaltyCard({ userId }: { userId: string }) {
                       key={event.id}
                       className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2"
                     >
-                      <span className="text-[11px] font-semibold text-foreground">{title}</span>
+                      <span className="break-words text-[11px] font-semibold text-foreground">{title}</span>
                       <span className="shrink-0 text-[10px] text-muted-foreground">
                         {formatDate(event.created_at)}
                       </span>

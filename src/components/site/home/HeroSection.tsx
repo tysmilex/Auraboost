@@ -127,8 +127,8 @@ export function AccountAccess() {
               Already have an account?
             </h3>
             <p className="mt-4 text-sm leading-6 text-slate">
-              Pick up where you left off. Check an order, top up your wallet or open a support
-              ticket. Your dashboard is exactly as you left it.
+              Pick up where you left off. Check an order, review your wallet history or open a
+              support ticket. Your dashboard is exactly as you left it.
             </p>
             <Link to="/auth" className="btn-secondary mt-6 w-full py-3.5">
               Sign in

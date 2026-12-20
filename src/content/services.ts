@@ -672,7 +672,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
       },
       {
         title: "Wallet with full history",
-        body: "Add funds to your wallet, pay for orders instantly and review every transaction.",
+        body: "Keep a wallet balance, pay for orders instantly and review every transaction.",
       },
       {
         title: "Built for resellers too",
@@ -684,7 +684,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
         heading: "What is a social media marketing panel?",
         paragraphs: [
           "A social media marketing (SMM) panel is an online service where you can order engagement for social networks. Instead of hiring separate providers for followers, likes or views, you open one account and choose from a list of services for each platform.",
-          "Most panels work on a wallet system. You add funds to your account, each order is charged from the balance, and the order is sent for delivery. A good panel shows the price, quantity limits and delivery details clearly before you confirm.",
+          "Most panels work on a wallet system. You keep a balance in your account, each order is charged from the balance, and the order is sent for delivery. A good panel shows the price, quantity limits and delivery details clearly before you confirm.",
         ],
       },
       {
@@ -722,7 +722,7 @@ export const SERVICE_LANDINGS: ServiceLanding[] = [
       {
         question: "Is AuraBoost an SMM panel?",
         answer:
-          "Yes. AuraBoost is a social media marketing (SMM) panel. You create one account, add funds to a wallet and order social media services such as followers, likes and views for the platforms listed in the live catalogue.",
+          "Yes. AuraBoost is a social media marketing (SMM) panel. You create one account, use a wallet balance to pay for orders, and order social media services such as followers, likes and views for the platforms listed in the live catalogue.",
       },
       {
         question: "How do I find an affordable SMM panel?",

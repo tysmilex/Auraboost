@@ -35,7 +35,7 @@ const PLATFORM_META: Record<string, { icon: any; color: string }> = {
   Reddit: { icon: MessageSquareQuote, color: "#FF4500" },
 };
 
-const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#FF6A00" };
+const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#b84800" };
 
 export function ServicesShowcase() {
   const { format } = useCurrency();
@@ -111,9 +111,9 @@ export function ServicesShowcase() {
                     type="button"
                     onClick={() => setActive(p.platform)}
                     aria-pressed={isActive}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
                       isActive
-                        ? "border-primary bg-primary text-white"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-white text-slate hover:border-primary-soft hover:bg-primary-light hover:text-charcoal"
                     }`}
                   >
@@ -149,10 +149,10 @@ export function ServicesShowcase() {
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-muted-foreground">{s.platform}</div>
-                        <h3 className="truncate font-semibold text-charcoal">{s.name}</h3>
+                        <h3 className="break-words font-semibold leading-snug text-charcoal">{s.name}</h3>
                       </div>
                     </div>
-                    <p className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm text-slate">
+                    <p className="mt-3 break-words text-sm text-slate">
                       {s.category ?? "Live service"} · min {s.minQuantity.toLocaleString()} · max{" "}
                       {s.maxQuantity.toLocaleString()}
                     </p>
@@ -167,9 +167,9 @@ export function ServicesShowcase() {
                       </div>
                       <Link
                         to="/auth"
-                        className="inline-flex items-center text-sm font-semibold text-primary-dark transition-colors hover:text-primary"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-dark transition-colors hover:underline"
                       >
-                        Order <ChevronRight className="h-4 w-4" />
+                        Order <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </div>
                   </div>

@@ -68,7 +68,7 @@ function SocialIcon({
       target="_blank"
       rel="noreferrer noopener"
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition-colors hover:border-primary hover:bg-primary hover:text-white"
+      className="grid h-11 w-11 place-items-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
     >
       {children}
     </a>
@@ -125,7 +125,7 @@ export function SiteFooter({
               {email && (
                 <li className="flex items-start gap-2">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <a href={email} className="hover:text-white">
+                  <a href={email} className="inline-flex min-h-11 items-center break-all hover:text-white">
                     {business.email}
                   </a>
                 </li>
@@ -133,7 +133,7 @@ export function SiteFooter({
               {tel && (
                 <li className="flex items-start gap-2">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <a href={tel} className="hover:text-white">
+                  <a href={tel} className="inline-flex min-h-11 items-center hover:text-white">
                     {business.phone}
                   </a>
                 </li>
@@ -169,7 +169,7 @@ export function SiteFooter({
           </div>
           <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {LEGAL_LINKS.map((l) => (
-              <Link key={l.href} to={l.href} className="transition-colors hover:text-white">
+              <Link key={l.href} to={l.href} className="inline-flex min-h-11 items-center transition-colors hover:text-white">
                 {l.label}
               </Link>
             ))}
@@ -193,7 +193,7 @@ function FooterColumn({
       <ul className="space-y-2.5">
         {links.map((link) => (
           <li key={link.href}>
-            <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-white">
+            <a href={link.href} className="inline-flex min-h-11 items-center text-sm text-white/70 transition-colors hover:text-white">
               {link.label}
             </a>
           </li>

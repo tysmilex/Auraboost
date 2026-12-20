@@ -22,6 +22,6 @@ function SupportPage() {
     { icon: LifeBuoy, title: "Service guidance", description: "If you are unsure which service fits your goal, mention the social platform, desired result, target quantity, and whether the account or content is public." },
     { icon: ShieldAlert, title: "Account safety", description: "AuraBoost support will not ask for your password, one-time code, or complete payment-card information. Keep those details private." },
   ]}>
-    <div className="rounded-2xl border border-primary/30 bg-primary-light p-6 sm:p-8"><h2 className="text-xl font-bold">Contact support from your account</h2><p className="mt-2 text-muted-foreground">Sign in to create a ticket and keep all replies connected to your account.</p><Link to="/tickets" className="btn-primary mt-5">Open support tickets</Link></div>
+    <div className="rounded-2xl border border-primary/30 bg-primary-light p-6 sm:p-8"><h2 className="text-xl font-bold">Contact support from your account</h2><p className="mt-2 text-muted-foreground">Sign in to open a ticket and keep all replies connected to your account. Prefer email? Use the contact form and we will answer in writing.</p><div className="mt-5 flex flex-wrap gap-2"><Link to="/tickets" className="btn-primary h-11 px-4 text-sm">Open support tickets</Link><Link to="/contact" className="btn-secondary h-11 px-4 text-sm">Use the contact form</Link></div></div>
   </PublicInfoPage>;
 }

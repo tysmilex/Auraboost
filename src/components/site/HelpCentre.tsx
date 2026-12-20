@@ -39,7 +39,7 @@ export function HelpCentre() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search the help centre…"
             aria-label="Search the help centre"
-            className="w-full rounded-2xl border border-border bg-white py-3 pl-11 pr-4 text-sm shadow-sm outline-none transition focus:border-[#a78bfa] focus:ring-2 focus:ring-[#ddd6fe]"
+            className="h-12 w-full rounded-2xl border border-border bg-white pl-11 pr-4 text-base shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 sm:text-sm"
           />
         </div>
       </PageHero>
@@ -54,8 +54,8 @@ export function HelpCentre() {
               <button
                 type="button"
                 onClick={() => setCategory("all")}
-                className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                  category === "all" ? "bg-primary text-white" : "hover:bg-primary-light"
+                className={`min-h-11 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                  category === "all" ? "bg-primary text-primary-foreground" : "hover:bg-primary-light"
                 }`}
               >
                 All questions
@@ -65,8 +65,8 @@ export function HelpCentre() {
                   key={c.id}
                   type="button"
                   onClick={() => setCategory(c.id)}
-                  className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                    category === c.id ? "bg-primary text-white" : "hover:bg-primary-light"
+                  className={`min-h-11 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                    category === c.id ? "bg-primary text-primary-foreground" : "hover:bg-primary-light"
                   }`}
                 >
                   {c.title}
@@ -81,9 +81,14 @@ export function HelpCentre() {
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Send a message and it reaches the support inbox with a reference you can follow.
             </p>
-            <Link to="/contact" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-              Contact support <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="mt-2 flex flex-col">
+              <Link to="/tickets" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-dark hover:underline">
+                Open a support ticket <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link to="/contact" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-dark hover:underline">
+                Contact form (fallback) <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </aside>
 
@@ -95,7 +100,7 @@ export function HelpCentre() {
           )}
 
           {results.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#c4b5fd] bg-white p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
               <p className="font-semibold">Nothing matched that search</p>
               <p className="mt-2 text-sm text-muted-foreground">
                 Try a different word, or send the question to support and we will answer it directly.
@@ -116,7 +121,7 @@ export function HelpCentre() {
                     {c.items.map((item) => (
                       <details
                         key={item.question}
-                        className="group rounded-2xl border border-border bg-card px-5 py-4 open:border-[#c4b5fd] open:shadow-sm"
+                        className="group rounded-2xl border border-border bg-card px-5 py-4 open:border-primary-soft open:shadow-sm"
                       >
                         <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-semibold marker:hidden">
                           <span>{item.question}</span>

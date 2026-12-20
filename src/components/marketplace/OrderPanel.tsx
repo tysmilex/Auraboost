@@ -1,8 +1,21 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Clipboard, Info, Loader2, ShieldCheck, Sparkles, Star, Timer, Zap } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  Clipboard,
+  Info,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Timer,
+  X,
+  Zap,
+} from "lucide-react";
 import { BrandIcon } from "@/components/BrandIcon";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { placeMarketplaceOrder } from "@/lib/marketplace/place-order.functions";
@@ -14,6 +27,15 @@ import { orderChargeNgn, validateOrderLink, validateQuantity } from "@/lib/marke
 
 const QUICK_QTY = [100, 500, 1000, 5000, 10000];
 
+type PlacedOrder = {
+  id: string;
+  service: string;
+  platform: string;
+  quantity: number;
+  amount: number;
+  dripfeed: boolean;
+};
+
 /**
  * Service details, then the order form. The price shown is the Naira price converted
  * for display; the database charges the wallet, so a changed browser value can never
@@ -24,11 +46,13 @@ export function OrderPanel({
   balance,
   favourite,
   onToggleFavourite,
+  onChangeService,
 }: {
   service: MarketplaceService;
   balance: number;
   favourite: boolean;
   onToggleFavourite: () => void;
+  onChangeService?: () => void;
 }) {
   const qc = useQueryClient();
   const { format } = useCurrency();
@@ -43,6 +67,7 @@ export function OrderPanel({
   const [interval, setIntervalMinutes] = useState(60);
   const [loading, setLoading] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [lastPlaced, setLastPlaced] = useState<PlacedOrder | null>(null);
 
   useEffect(() => {
     setLink("");
@@ -84,7 +109,7 @@ export function OrderPanel({
         : dripOn && dripCheck && !dripCheck.ok
           ? dripCheck.error
           : !chargeOk
-            ? `This quantity is below the ₦${minimumCharge.toFixed(2)} minimum charge. Use at least ${minQtyForCharge.toLocaleString()} units.`
+            ? `This quantity is below the ${format(minimumCharge)} minimum charge. Use at least ${minQtyForCharge.toLocaleString()} units.`
             : !fundsOk
               ? `Not enough wallet balance. This order costs ${format(charge)}.`
               : "";
@@ -118,8 +143,17 @@ export function OrderPanel({
         return;
       }
       const placed = result.order as any;
+      const orderId = String(placed?.id ?? "");
+      setLastPlaced({
+        id: orderId,
+        service: service.display_name,
+        platform: service.platform,
+        quantity: Number(placed?.quantity ?? qty),
+        amount: Number(placed?.price ?? charge),
+        dripfeed: Boolean(placed?.dripfeed),
+      });
       showOrderUpdate({
-        orderRef: String(placed?.id ?? ""),
+        orderRef: orderId,
         service: service.display_name,
         quantity: Number(placed?.quantity ?? qty),
         amount: Number(placed?.price ?? charge),
@@ -158,10 +192,10 @@ export function OrderPanel({
           <BrandIcon name={service.platform} className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary-dark">
+          <p className="break-words text-[10px] font-bold uppercase tracking-[0.14em] text-primary-dark">
             {service.platform} · {service.subcategory}
           </p>
-          <h2 className="mt-0.5 text-base font-semibold leading-snug">{service.display_name}</h2>
+          <h2 className="mt-0.5 break-words text-base font-semibold leading-snug">{service.display_name}</h2>
           <p className="mt-1.5 inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 font-mono text-[11px] font-bold tracking-wide text-foreground">
             Service ID: {service.supplier_id}
           </p>
@@ -171,15 +205,88 @@ export function OrderPanel({
           onClick={onToggleFavourite}
           aria-pressed={favourite}
           aria-label={favourite ? "Remove from favourites" : "Save to favourites"}
-          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition-colors ${
-            favourite
-              ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-              : "border-border text-muted-foreground hover:border-amber-300 hover:text-amber-600"
-          }`}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
         >
-          <Star className={`h-4 w-4 ${favourite ? "fill-current" : ""}`} />
+          <span
+            className={`grid h-9 w-9 place-items-center rounded-full border transition-colors ${
+              favourite
+                ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                : "border-border text-muted-foreground hover:border-amber-300 hover:text-amber-600"
+            }`}
+          >
+            <Star className={`h-4 w-4 ${favourite ? "fill-current" : ""}`} aria-hidden="true" />
+          </span>
         </button>
       </div>
+
+      {onChangeService && (
+        <button
+          type="button"
+          onClick={onChangeService}
+          className="btn-secondary h-11 w-full text-sm xl:hidden"
+        >
+          <ArrowLeftRight className="h-4 w-4" aria-hidden="true" /> Change service
+        </button>
+      )}
+
+      {lastPlaced && (
+        <section
+          aria-live="polite"
+          className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Order placed
+            </h3>
+            <button
+              type="button"
+              onClick={() => setLastPlaced(null)}
+              aria-label="Dismiss order confirmation"
+              className="-mr-2 -mt-2 grid h-11 w-11 place-items-center rounded-full text-emerald-800 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+            <div className="col-span-2">
+              <dt className="text-emerald-800/80 dark:text-emerald-300/80">Order ID</dt>
+              <dd className="break-all font-mono text-[11px] font-bold text-emerald-950 dark:text-emerald-100">
+                {lastPlaced.id || "—"}
+              </dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-emerald-800/80 dark:text-emerald-300/80">Service</dt>
+              <dd className="break-words font-semibold text-emerald-950 dark:text-emerald-100">
+                {lastPlaced.service}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-emerald-800/80 dark:text-emerald-300/80">Quantity</dt>
+              <dd className="font-semibold tabular-nums text-emerald-950 dark:text-emerald-100">
+                {lastPlaced.quantity.toLocaleString()}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-emerald-800/80 dark:text-emerald-300/80">Amount</dt>
+              <dd className="font-semibold tabular-nums text-emerald-950 dark:text-emerald-100">
+                {format(lastPlaced.amount)}
+              </dd>
+            </div>
+            {lastPlaced.dripfeed && (
+              <p className="col-span-2 text-[11px] text-emerald-800 dark:text-emerald-300">
+                Drip-feed order. Batches are scheduled automatically.
+              </p>
+            )}
+          </dl>
+          <Link
+            to="/orders"
+            search={{ order: lastPlaced.id }}
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-emerald-900 underline underline-offset-2 dark:text-emerald-200"
+          >
+            View this order in Orders
+          </Link>
+        </section>
+      )}
 
       <ServiceDetails service={service} />
 
@@ -198,21 +305,26 @@ export function OrderPanel({
               placeholder={service.facts.linkHint}
               inputMode="url"
               autoComplete="off"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-11 sm:text-sm"
             />
-            <button type="button" onClick={paste} className="btn-secondary h-11 shrink-0 px-3 text-sm" aria-label="Paste link">
-              <Clipboard className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={paste}
+              className="btn-secondary h-12 shrink-0 px-3 text-sm sm:h-11"
+              aria-label="Paste link"
+            >
+              <Clipboard className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground">{service.facts.linkHint}. Check it before you pay.</p>
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="order-qty" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Quantity
             </label>
-            <span className="flex items-center gap-1.5 text-[10px] font-semibold tabular-nums">
+            <span className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tabular-nums">
               <span className="rounded-md border border-border bg-background px-1.5 py-0.5 text-slate">
                 Min {service.min_order.toLocaleString()}
               </span>
@@ -229,7 +341,7 @@ export function OrderPanel({
             min={service.min_order}
             max={service.max_order}
             onChange={(event) => setQty(Math.max(0, Math.trunc(Number(event.target.value) || 0)))}
-            className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-11 sm:text-sm"
           />
           <div className="flex flex-wrap gap-1.5">
             {QUICK_QTY.filter((n) => n >= service.min_order && n <= service.max_order).map((n) => (
@@ -237,8 +349,8 @@ export function OrderPanel({
                 key={n}
                 type="button"
                 onClick={() => setQty(n)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
-                  qty === n ? "border-primary bg-primary text-white" : "border-border bg-background hover:border-primary/40"
+                className={`min-h-11 rounded-full border px-3.5 text-[12px] font-semibold tabular-nums transition-colors ${
+                  qty === n ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40"
                 }`}
               >
                 {n.toLocaleString()}
@@ -258,7 +370,7 @@ export function OrderPanel({
               checked={dripOn}
               disabled={!dripSupported}
               onChange={(event) => setDripOn(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#FF6A00]"
+              className="mt-0.5 h-5 w-5 accent-[#b84800]"
             />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-[12px] font-semibold">
@@ -288,7 +400,7 @@ export function OrderPanel({
                     step={1}
                     value={runs}
                     onChange={(event) => setRuns(Math.trunc(Number(event.target.value) || 0))}
-                    className="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    className="h-11 w-full rounded-lg border border-input bg-card px-2.5 text-base tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-10 sm:text-sm"
                   />
                 </div>
                 <div className="space-y-1">
@@ -304,7 +416,7 @@ export function OrderPanel({
                     step={1}
                     value={interval}
                     onChange={(event) => setIntervalMinutes(Math.trunc(Number(event.target.value) || 0))}
-                    className="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    className="h-11 w-full rounded-lg border border-input bg-card px-2.5 text-base tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-10 sm:text-sm"
                   />
                 </div>
               </div>
@@ -314,8 +426,8 @@ export function OrderPanel({
                     key={preset}
                     type="button"
                     onClick={() => setRuns(preset)}
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                      runs === preset ? "border-primary bg-primary text-white" : "border-border bg-card hover:border-primary/40"
+                    className={`min-h-11 rounded-full border px-3 text-[11px] font-semibold ${
+                      runs === preset ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/40"
                     }`}
                   >
                     {preset} batches
@@ -367,19 +479,20 @@ export function OrderPanel({
         >
           {loading ? (
             <span className="inline-flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> Placing order…
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Placing order…
             </span>
           ) : (
             <span className="inline-flex items-center gap-2">
-              <Zap className="h-4 w-4" /> {dripOn && dripSupported ? "Place drip-feed order" : "Place order"}
+              <Zap className="h-4 w-4" aria-hidden="true" /> {dripOn && dripSupported ? "Place drip-feed order" : "Place order"}
             </span>
           )}
         </button>
 
         <p className="flex items-start gap-1.5 text-center text-[10px] leading-relaxed text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
-            If the order is rejected, the full amount returns to your wallet.
+            If the order is rejected, the full amount returns to your wallet. Charges settle in NGN; the price shown is
+            converted for display only.
           </span>
         </p>
       </section>

@@ -18,7 +18,7 @@ export const Route = createFileRoute("/how-it-works")({
     seoHead({
       title: "How AuraBoost Works | Account, Wallet, Orders and Support",
       description:
-        "Learn how AuraBoost works: create an account, choose a social media service, add funds to your wallet, place an order, track progress and contact support.",
+        "Learn how AuraBoost works: create an account, choose a social media service, place an order from your wallet balance, track progress and contact support.",
       path: "/how-it-works",
       graph: [
         breadcrumbSchema([
@@ -53,18 +53,18 @@ const STEPS = [
   },
   {
     icon: CreditCard,
-    title: "Add funds to your wallet",
-    body: "Orders are paid from your AuraBoost wallet balance. Open Add Funds to see the funding options available for your account. A method that is switched off says so instead of failing silently.",
+    title: "Check your wallet balance",
+    body: "Orders are paid from your AuraBoost wallet balance. Wallet shows your balance and every transaction. Self-serve funding is paused until payment setup is complete, and the page says so clearly.",
     points: [
-      "Only use the payment or funding instructions shown as available on Add Funds.",
-      "If online card payment is switched off, follow the instructions shown there or contact support.",
+      "Wallet shows the real balance; it never shows a payment method that is switched off.",
+      "To add funds while funding is paused, open a support ticket for the current instructions.",
       "Your balance and every wallet transaction appear under Wallet.",
     ],
   },
   {
     icon: Link2,
     title: "Place your order",
-    body: "Open New Order, choose the platform and service, paste the public link the listing asks for, and enter a quantity within the displayed limits. Review the total before you confirm.",
+    body: "Open New order, choose the platform and service, paste the public link the listing asks for, and enter a quantity within the displayed limits. Review the total before you confirm.",
     points: [
       "AuraBoost works from public profile, post, video or channel links.",
       "Never share a social media password or two-step code.",

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { BrandLogo } from "./Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
-import { ThemeSelector, ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const LINKS = [
   { label: "Home", href: "/" },
@@ -16,6 +16,8 @@ const LINKS = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -24,14 +26,50 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Escape closes the menu, Tab stays inside it, and the page behind cannot scroll.
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function focusables(): HTMLElement[] {
+      const node = menuRef.current;
+      if (!node) return [];
+      return Array.from(node.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), select:not([disabled])')).filter(
+        (el) => el.offsetParent !== null,
+      );
+    }
+    const timer = window.setTimeout(() => focusables()[0]?.focus(), 30);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        window.setTimeout(() => buttonRef.current?.focus(), 0);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [open]);
+
+  function closeMenu() {
+    setOpen(false);
+    window.setTimeout(() => buttonRef.current?.focus(), 0);
+  }
 
   return (
     <header
@@ -47,7 +85,7 @@ export function SiteHeader() {
             <a
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-[15px] font-medium text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {link.label}
             </a>
@@ -59,48 +97,48 @@ export function SiteHeader() {
           <CurrencySelect />
           <Link
             to="/auth"
-            className="rounded-lg px-4 py-2.5 text-[15px] font-medium text-charcoal transition-colors hover:bg-secondary"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 text-[15px] font-medium text-charcoal transition-colors hover:bg-secondary"
           >
             Sign in
           </Link>
           <Link to="/auth" className="btn-primary">
             Get started
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
         <div className="flex items-center gap-1.5 lg:hidden">
           <ThemeToggle />
           <button
+            ref={buttonRef}
             type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="grid h-10 w-10 place-items-center rounded-lg text-foreground transition-colors hover:bg-secondary"
+            onClick={() => (open ? closeMenu() : setOpen(true))}
+            className="grid h-11 w-11 place-items-center rounded-lg text-foreground transition-colors hover:bg-secondary"
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
+            aria-controls="mobile-menu"
           >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {open && (
-        <div className="border-t border-border bg-card lg:hidden">
-          <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4" aria-label="Mobile">
-            {LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-3 text-[15px] font-medium text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                {link.label}
-              </a>
-            ))}
-            <div className="mt-3 rounded-xl border border-border bg-secondary/60 p-3">
-              <div className="mb-2 text-xs font-semibold text-muted-foreground">Appearance</div>
-              <ThemeSelector />
+        <div id="mobile-menu" ref={menuRef} className="border-t border-border bg-card lg:hidden">
+          <nav className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3" aria-label="Mobile">
+            <div className="grid grid-cols-2 gap-1">
+              {LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  {link.label}
+                </a>
+              ))}
             </div>
-            <div className="mt-3 flex flex-col gap-2">
+            <div className="mt-1 flex flex-col gap-2">
               <CurrencySelect className="w-full justify-between" />
               <Link
                 to="/auth"

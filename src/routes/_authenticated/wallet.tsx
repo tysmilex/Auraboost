@@ -1,64 +1,25 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-import { Wallet, Loader2, ArrowDownLeft, ArrowUpRight, Info } from "lucide-react";
-import { getPaystackStatus, initPaystack, verifyPaystack } from "@/lib/paystack.functions";
+import { ArrowDownLeft, ArrowUpRight, Info, LifeBuoy, Wallet } from "lucide-react";
+import { useCurrency } from "@/components/CurrencyProvider";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
-  head: () => ({ meta: [{ title: "Add Funds | AuraBoost" }] }),
+  head: () => ({ meta: [{ title: "Wallet | AuraBoost" }] }),
   component: WalletPage,
 });
 
-const QUICK_AMOUNTS = [1000, 5000, 10000, 20000, 50000, 100000];
-
+/**
+ * Wallet overview.
+ *
+ * Wallet funding is ON HOLD: self-serve card and bank top-up stay switched off
+ * until payment gateway keys are ready. This page never promises a live
+ * deposit method. It shows the real balance and transaction history and points
+ * funding questions to a support ticket.
+ */
 function WalletPage() {
   const { user } = Route.useRouteContext();
-  const qc = useQueryClient();
-  const verify = useServerFn(verifyPaystack);
-  const init = useServerFn(initPaystack);
-  const paystackStatus = useServerFn(getPaystackStatus);
-
-  const [amount, setAmount] = useState<string>("");
-  const [loading, setLoading] = useState(false);
-
-  const { data: fundingStatus, isLoading: statusLoading } = useQuery({
-    queryKey: ["paystack-status"],
-    queryFn: () => paystackStatus({}),
-    staleTime: 60_000,
-  });
-  const onlineFundingEnabled = Boolean(fundingStatus?.enabled);
-
-  // Handle a Paystack return only when the funding feature is active.
-  useEffect(() => {
-    if (!onlineFundingEnabled) return;
-    const url = new URL(window.location.href);
-    const ref = url.searchParams.get("paystack") || url.searchParams.get("reference") || url.searchParams.get("trxref");
-    if (!ref || ref === "1") { url.searchParams.delete("paystack"); return; }
-    url.searchParams.delete("paystack");
-    url.searchParams.delete("reference");
-    url.searchParams.delete("trxref");
-    window.history.replaceState({}, "", url.pathname + (url.search || ""));
-    (async () => {
-      const t = toast.loading("Verifying your Paystack payment…");
-      try {
-        const res = await verify({ data: { reference: ref } });
-        toast.dismiss(t);
-        if (res.credited) {
-          toast.success(`Wallet credited with ₦${res.amount?.toLocaleString()}`);
-          qc.invalidateQueries({ queryKey: ["wallet"] });
-          qc.invalidateQueries({ queryKey: ["transactions"] });
-        } else {
-          toast.error(`Payment status: ${res.status}`);
-        }
-      } catch (e) {
-        toast.dismiss(t);
-        toast.error(e instanceof Error ? e.message : "Verification failed");
-      }
-    })();
-  }, [onlineFundingEnabled, verify, qc]);
+  const { format, currency, settlementCurrency } = useCurrency();
 
   const { data: wallet } = useQuery({
     queryKey: ["wallet", user.id],
@@ -68,137 +29,120 @@ function WalletPage() {
     },
   });
 
-  const { data: txns = [] } = useQuery({
+  const { data: txns = [], isLoading: txLoading, isError: txError, error: txErrorValue } = useQuery({
     queryKey: ["transactions", user.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("transactions").select("*")
-        .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
       if (error) throw error;
-      return data;
+      return data ?? [];
     },
   });
 
-  async function pay() {
-    if (!onlineFundingEnabled) {
-      toast.error("Online card funding is temporarily unavailable.");
-      return;
-    }
-    const amt = Number(amount);
-    if (!amt || amt < 100) return toast.error("Minimum funding is ₦100");
-    setLoading(true);
-    try {
-      const callbackUrl = `${window.location.origin}/wallet?paystack=1`;
-      const res = await init({ data: { amount: amt, callbackUrl } });
-      window.location.href = res.authorization_url;
-    } catch (e) {
-      setLoading(false);
-      toast.error(e instanceof Error ? e.message : "Could not start Paystack payment");
-    }
-  }
+  const balance = Number(wallet?.balance ?? 0);
 
   return (
-    <div className="space-y-8 animate-float-up">
+    <div className="space-y-6 animate-float-up sm:space-y-8">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black">Add Funds</h1>
-        <p className="text-muted-foreground mt-1">View your wallet, funding options and transaction history.</p>
+        <h1 className="text-2xl font-black sm:text-3xl">Wallet</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your balance, funding status and recent wallet transactions.
+        </p>
       </div>
 
-      <div className="rounded-3xl bg-[#FF6A00] p-6 sm:p-8 text-white shadow-xl shadow-[#FF6A00]/30">
+      <div className="rounded-3xl bg-primary p-6 text-primary-foreground shadow-xl shadow-primary/25 sm:p-8">
         <div className="flex items-center gap-3">
-          <Wallet className="h-5 w-5" />
-          <span className="text-sm font-bold uppercase tracking-wider opacity-90">Current Balance</span>
+          <Wallet className="h-5 w-5" aria-hidden="true" />
+          <span className="text-sm font-bold uppercase tracking-wider opacity-90">Current balance</span>
         </div>
-        <div className="mt-3 text-4xl sm:text-5xl font-black">
-          ₦{(wallet?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-        </div>
+        <div className="mt-3 break-words text-4xl font-black tabular-nums sm:text-5xl">{format(balance)}</div>
+        <p className="mt-2 text-xs opacity-90">
+          Held in {settlementCurrency}
+          {currency !== settlementCurrency ? ` · shown in ${currency} at today's display rate` : ""}. Charges settle in{" "}
+          {settlementCurrency}.
+        </p>
       </div>
 
-      <div className="rounded-3xl bg-card border border-border p-6 space-y-5">
-        {statusLoading ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Checking funding availability…
-          </p>
-        ) : !onlineFundingEnabled ? (
-          <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <Info className="mt-0.5 h-5 w-5 shrink-0" />
-            <div className="space-y-1.5">
-              <p className="font-bold">Online card funding is temporarily unavailable</p>
-              <p className="leading-6">
-                Paystack funding is switched off while payment credentials are being restored. Your existing balance and
-                transaction history are unchanged. To fund your wallet, contact support from the Tickets page.
-              </p>
-            </div>
+      <div className="space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="space-y-1.5">
+            <p className="font-bold">Wallet funding is paused</p>
+            <p className="leading-6">
+              Self-serve card and bank deposits are switched off while payment setup is completed. Your existing
+              balance and transaction history are unchanged, and you can keep placing orders while your balance lasts.
+            </p>
+            <p className="leading-6">
+              Need to add funds or check a past payment? Open a support ticket and include the payment reference.
+            </p>
           </div>
-        ) : (
-          <>
-            <div>
-              <label className="text-sm font-bold mb-1.5 block" htmlFor="funding-method">Method</label>
-              <select id="funding-method" value="paystack" disabled className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]">
-                <option value="paystack">Paystack</option>
-              </select>
-            </div>
+        </div>
 
-            <div>
-              <label className="text-sm font-bold mb-1.5 block">Quick Amount</label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {QUICK_AMOUNTS.map((a) => {
-                  const active = Number(amount) === a;
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      onClick={() => setAmount(String(a))}
-                      className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition ${
-                        active ? "bg-[#FF6A00] text-white border-[#FF6A00]" : "bg-background border-border hover:border-[#FF6A00]"
-                      }`}
-                    >
-                      ₦{a.toLocaleString()}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm font-bold mb-1.5 block" htmlFor="funding-amount">Amount (₦)</label>
-              <input
-                id="funding-amount"
-                type="number" min={100} step={100} value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="Enter amount in Naira"
-                className="w-full px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
-              />
-            </div>
-
-            <button
-              onClick={pay}
-              disabled={loading}
-              className="w-full px-6 py-3.5 rounded-2xl bg-[#FF6A00] text-white font-bold shadow-lg shadow-[#FF6A00]/30 disabled:opacity-60 transition hover:shadow-xl inline-flex items-center justify-center gap-2"
-            >
-              {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting…</> : "Pay with Paystack"}
-            </button>
-          </>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link to="/tickets" className="btn-primary h-11 px-4 text-sm">
+            <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Open a support ticket
+          </Link>
+          <Link to="/contact" className="btn-secondary h-11 px-4 text-sm">
+            Contact form
+          </Link>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          AuraBoost does not ask customers to send card details, passwords or one-time codes. Never share them with
+          anyone.
+        </p>
       </div>
 
-      <div className="rounded-3xl bg-card border border-border overflow-hidden">
-        <div className="p-5 border-b border-border"><h2 className="font-bold">Transactions</h2></div>
-        {txns.length ? (
-          <div className="divide-y divide-border">
-            {txns.map((t) => (
-              <div key={t.id} className="p-4 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 items-center">
-                <div className={`grid h-9 w-9 place-items-center rounded-xl ${t.type === "credit" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                  {t.type === "credit" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold truncate">{t.description}</div>
-                  <div className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</div>
-                </div>
-                <div className={`font-black ${t.type === "credit" ? "text-emerald-600" : "text-red-600"}`}>
-                  {t.type === "credit" ? "+" : "−"}₦{Number(t.amount).toLocaleString()}
-                </div>
-              </div>
+      <div className="rounded-3xl border border-border bg-card">
+        <div className="border-b border-border p-5">
+          <h2 className="font-bold">Transactions</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Latest 20 wallet entries. Amounts convert for display only.</p>
+        </div>
+        {txLoading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="h-14 animate-pulse rounded-xl bg-secondary" />
             ))}
+          </div>
+        ) : txError ? (
+          <div role="alert" className="p-5 text-sm text-red-700 dark:text-red-300">
+            We could not load your transactions right now. Refresh the page to try again.
+            {txErrorValue instanceof Error ? ` (${txErrorValue.message})` : ""}
+          </div>
+        ) : txns.length ? (
+          <div className="divide-y divide-border">
+            {txns.map((t: any) => {
+              const credit = t.type === "credit";
+              return (
+                <div key={t.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+                  <div
+                    className={`grid h-10 w-10 place-items-center rounded-xl ${
+                      credit ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                    }`}
+                  >
+                    {credit ? <ArrowDownLeft className="h-4 w-4" aria-hidden="true" /> : <ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="break-words text-sm font-semibold">{t.description || (credit ? "Wallet credit" : "Wallet charge")}</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</div>
+                  </div>
+                  <div
+                    className={`col-span-2 pl-[3.25rem] text-sm font-black tabular-nums sm:col-span-1 sm:pl-0 sm:text-right ${
+                      credit ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"
+                    }`}
+                  >
+                    {credit ? "+" : "−"}
+                    {format(Math.abs(Number(t.amount ?? 0)), "NGN")}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="p-8 text-center text-sm text-muted-foreground">No transactions yet.</div>

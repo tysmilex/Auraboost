@@ -322,14 +322,14 @@ export function CurrencySelect({
               placeholder="Search currency or country"
               aria-label="Search currencies"
               autoComplete="off"
-              className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-8 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-11 w-full rounded-lg border border-input bg-background pl-8 pr-10 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:h-9 sm:text-sm"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear currency search"
-                className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
+                className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -372,7 +372,7 @@ export function CurrencySelect({
                           <span className="text-sm font-bold text-foreground">{code}</span>
                           <span className="text-xs font-semibold text-muted-foreground">{item.symbol}</span>
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">{item.name}</span>
+                        <span className="block break-words text-xs text-muted-foreground">{item.name}</span>
                       </span>
                       {selected ? (
                         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-white">

@@ -49,7 +49,7 @@ const BENEFITS = [
   {
     icon: Smartphone,
     title: "Built for phones too",
-    body: "Order, fund your wallet and check progress from a phone without pinching or scrolling sideways.",
+    body: "Order and check progress from a phone without pinching or scrolling sideways.",
   },
 ];
 

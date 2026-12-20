@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "AuraBoost is a social media marketing (SMM) panel to buy Instagram followers, likes and views, TikTok followers and likes, YouTube views and other social media engagement services.",
       },
       { name: "author", content: "AuraBoost" },
-      { name: "theme-color", content: "#FF6A00" },
+      { name: "theme-color", content: "#B84800" },
       { property: "og:site_name", content: "AuraBoost" },
       { property: "og:title", content: "AuraBoost | Social Media Marketing Panel (SMM)" },
       {

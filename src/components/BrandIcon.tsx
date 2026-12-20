@@ -1,23 +1,31 @@
-const SLUGS: Record<string, { slug: string; color: string }> = {
-  instagram: { slug: "instagram", color: "E4405F" },
-  tiktok: { slug: "tiktok", color: "000000" },
-  youtube: { slug: "youtube", color: "FF0000" },
-  facebook: { slug: "facebook", color: "0866FF" },
-  whatsapp: { slug: "whatsapp", color: "25D366" },
-  telegram: { slug: "telegram", color: "26A5E4" },
-  twitter: { slug: "x", color: "000000" },
-  "twitter-x": { slug: "x", color: "000000" },
-  "twitter / x": { slug: "x", color: "000000" },
-  x: { slug: "x", color: "000000" },
-  spotify: { slug: "spotify", color: "1DB954" },
-  snapchat: { slug: "snapchat", color: "FFFC00" },
-  linkedin: { slug: "linkedin", color: "0A66C2" },
+/**
+ * Platform brand icons.
+ *
+ * The main platforms are bundled as local SVG files in /public/platforms so
+ * they always load, work offline and stay visible in dark mode (X, TikTok and
+ * Threads use a white tile behind the mark). Other platforms still fall back to
+ * the Simple Icons CDN with a text badge as the last resort.
+ */
+const SLUGS: Record<string, { slug: string; color: string; local?: string }> = {
+  instagram: { slug: "instagram", color: "E4405F", local: "instagram.svg" },
+  tiktok: { slug: "tiktok", color: "000000", local: "tiktok.svg" },
+  youtube: { slug: "youtube", color: "FF0000", local: "youtube.svg" },
+  facebook: { slug: "facebook", color: "0866FF", local: "facebook.svg" },
+  whatsapp: { slug: "whatsapp", color: "25D366", local: "whatsapp.svg" },
+  telegram: { slug: "telegram", color: "26A5E4", local: "telegram.svg" },
+  twitter: { slug: "x", color: "000000", local: "x.svg" },
+  "twitter-x": { slug: "x", color: "000000", local: "x.svg" },
+  "twitter / x": { slug: "x", color: "000000", local: "x.svg" },
+  x: { slug: "x", color: "000000", local: "x.svg" },
+  spotify: { slug: "spotify", color: "1DB954", local: "spotify.svg" },
+  snapchat: { slug: "snapchat", color: "FFFC00", local: "snapchat.svg" },
+  linkedin: { slug: "linkedin", color: "0A66C2", local: "linkedin.svg" },
+  threads: { slug: "threads", color: "000000", local: "threads.svg" },
+  twitch: { slug: "twitch", color: "9146FF", local: "twitch.svg" },
   discord: { slug: "discord", color: "5865F2" },
   netflix: { slug: "netflix", color: "E50914" },
-  twitch: { slug: "twitch", color: "9146FF" },
   soundcloud: { slug: "soundcloud", color: "FF5500" },
   audiomack: { slug: "audiomack", color: "FFA200" },
-  threads: { slug: "threads", color: "000000" },
   pinterest: { slug: "pinterest", color: "BD081C" },
   reddit: { slug: "reddit", color: "FF4500" },
   quora: { slug: "quora", color: "B92B27" },
@@ -70,9 +78,12 @@ export function BrandIcon({ name, className = "h-5 w-5" }: { name: string; class
   }
 
   const brand = SLUGS[key];
+  if (brand?.local) {
+    return <img src={`/platforms/${brand.local}`} alt="" loading="lazy" className={`${className} object-contain`} />;
+  }
   if (brand) {
-    return <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.color}`} alt={`${name} logo`} loading="lazy" className={`${className} object-contain`} />;
+    return <img src={`https://cdn.simpleicons.org/${brand.slug}/${brand.color}`} alt="" loading="lazy" className={`${className} object-contain`} />;
   }
 
-  return <span className={`${className} grid place-items-center rounded-md bg-muted text-[10px] font-black uppercase`}>{key.slice(0, 2)}</span>;
+  return <span className={`${className} grid place-items-center rounded-md bg-muted text-[10px] font-black uppercase`} aria-hidden="true">{key.slice(0, 2)}</span>;
 }

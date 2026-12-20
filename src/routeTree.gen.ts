@@ -36,9 +36,6 @@ import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as TutorialsRouteImport } from './routes/tutorials'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedAffiliatesRouteImport } from './routes/_authenticated/affiliates'
-import { Route as AuthenticatedApiRouteImport } from './routes/_authenticated/api'
-import { Route as AuthenticatedChildPanelRouteImport } from './routes/_authenticated/child-panel'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMassOrderRouteImport } from './routes/_authenticated/mass-order'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
@@ -208,21 +205,6 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedAffiliatesRoute = AuthenticatedAffiliatesRouteImport.update({
-  id: '/affiliates',
-  path: '/affiliates',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedApiRoute = AuthenticatedApiRouteImport.update({
-  id: '/api',
-  path: '/api',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedChildPanelRoute = AuthenticatedChildPanelRouteImport.update({
-  id: '/child-panel',
-  path: '/child-panel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -436,9 +418,6 @@ export interface FileRoutesByFullPath {
   '/tutorials': typeof TutorialsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
-  '/affiliates': typeof AuthenticatedAffiliatesRoute
-  '/api': typeof AuthenticatedApiRoute
-  '/child-panel': typeof AuthenticatedChildPanelRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mass-order': typeof AuthenticatedMassOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
@@ -501,9 +480,6 @@ export interface FileRoutesByTo {
   '/tutorials': typeof TutorialsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
-  '/affiliates': typeof AuthenticatedAffiliatesRoute
-  '/api': typeof AuthenticatedApiRoute
-  '/child-panel': typeof AuthenticatedChildPanelRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mass-order': typeof AuthenticatedMassOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
@@ -569,9 +545,6 @@ export interface FileRoutesById {
   '/tutorials': typeof TutorialsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
-  '/_authenticated/affiliates': typeof AuthenticatedAffiliatesRoute
-  '/_authenticated/api': typeof AuthenticatedApiRoute
-  '/_authenticated/child-panel': typeof AuthenticatedChildPanelRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/mass-order': typeof AuthenticatedMassOrderRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
@@ -637,9 +610,6 @@ export interface FileRouteTypes {
     | '/tutorials'
     | '/account'
     | '/admin'
-    | '/affiliates'
-    | '/api'
-    | '/child-panel'
     | '/dashboard'
     | '/mass-order'
     | '/orders'
@@ -702,9 +672,6 @@ export interface FileRouteTypes {
     | '/tutorials'
     | '/account'
     | '/admin'
-    | '/affiliates'
-    | '/api'
-    | '/child-panel'
     | '/dashboard'
     | '/mass-order'
     | '/orders'
@@ -769,9 +736,6 @@ export interface FileRouteTypes {
     | '/tutorials'
     | '/_authenticated/account'
     | '/_authenticated/admin'
-    | '/_authenticated/affiliates'
-    | '/_authenticated/api'
-    | '/_authenticated/child-panel'
     | '/_authenticated/dashboard'
     | '/_authenticated/mass-order'
     | '/_authenticated/orders'
@@ -1039,27 +1003,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/affiliates': {
-      id: '/_authenticated/affiliates'
-      path: '/affiliates'
-      fullPath: '/affiliates'
-      preLoaderRoute: typeof AuthenticatedAffiliatesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/api': {
-      id: '/_authenticated/api'
-      path: '/api'
-      fullPath: '/api'
-      preLoaderRoute: typeof AuthenticatedApiRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/child-panel': {
-      id: '/_authenticated/child-panel'
-      path: '/child-panel'
-      fullPath: '/child-panel'
-      preLoaderRoute: typeof AuthenticatedChildPanelRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -1311,9 +1254,6 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
-  AuthenticatedAffiliatesRoute: typeof AuthenticatedAffiliatesRoute
-  AuthenticatedApiRoute: typeof AuthenticatedApiRoute
-  AuthenticatedChildPanelRoute: typeof AuthenticatedChildPanelRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedMassOrderRoute: typeof AuthenticatedMassOrderRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
@@ -1329,9 +1269,6 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
-  AuthenticatedAffiliatesRoute: AuthenticatedAffiliatesRoute,
-  AuthenticatedApiRoute: AuthenticatedApiRoute,
-  AuthenticatedChildPanelRoute: AuthenticatedChildPanelRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedMassOrderRoute: AuthenticatedMassOrderRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,

@@ -1,20 +1,22 @@
 import { PublicLayout } from "./PublicLayout";
-import { HeroSection, AccountAccess } from "./home/HeroSection";
+import { HeroSection } from "./home/HeroSection";
 import { ServicesShowcase } from "./home/ServicesShowcase";
-import { PopularServices, LearnTeaser } from "./home/PopularServices";
+import { PopularServices } from "./home/PopularServices";
 import { HowItWorks, WhyAuraBoost } from "./home/HomeSections";
 import { FaqTeaser, SupportSection } from "./home/HomeClosing";
 
+/**
+ * Homepage: kept short. Account creation is in the hero and the header, and
+ * the guides live under /learn, so the page does not repeat those sections.
+ */
 export function HomePage() {
   return (
     <PublicLayout>
       <HeroSection />
-      <AccountAccess />
       <ServicesShowcase />
       <PopularServices />
       <HowItWorks />
       <WhyAuraBoost />
-      <LearnTeaser />
       <FaqTeaser />
       <SupportSection />
     </PublicLayout>

@@ -34,7 +34,7 @@ const SUBJECTS = [
   "Payment or wallet issue",
   "Refund request",
   "Report a problem",
-  "Partnership or reseller enquiry",
+  "Partnership enquiry",
 ];
 
 type Errors = Record<string, string>;
@@ -244,7 +244,7 @@ function ContactPage() {
             <ul className="mt-4 space-y-3 text-sm">
               {wa ? (
                 <li>
-                  <a href={wa} target="_blank" rel="noreferrer noopener" className="flex items-start gap-3 rounded-xl border border-border p-3 transition hover:border-[#a78bfa]">
+                  <a href={wa} target="_blank" rel="noreferrer noopener" className="flex items-start gap-3 rounded-xl border border-border p-3 transition hover:border-primary">
                     <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#25D366]" />
                     <span>
                       <span className="block font-semibold">WhatsApp</span>
@@ -255,7 +255,7 @@ function ContactPage() {
               ) : null}
               {email ? (
                 <li>
-                  <a href={email} className="flex items-start gap-3 rounded-xl border border-border p-3 transition hover:border-[#a78bfa]">
+                  <a href={email} className="flex min-h-11 items-start gap-3 rounded-xl border border-border p-3 transition hover:border-primary">
                     <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
                       <span className="block font-semibold">{business.email}</span>
@@ -266,7 +266,7 @@ function ContactPage() {
               ) : null}
               {tel ? (
                 <li>
-                  <a href={tel} className="flex items-start gap-3 rounded-xl border border-border p-3 transition hover:border-[#a78bfa]">
+                  <a href={tel} className="flex min-h-11 items-start gap-3 rounded-xl border border-border p-3 transition hover:border-primary">
                     <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
                       <span className="block font-semibold">{business.phone}</span>
@@ -277,7 +277,7 @@ function ContactPage() {
               ) : null}
 
               {!wa && !email && !tel && (
-                <li className="rounded-xl border border-dashed border-[#c4b5fd] bg-white p-3 text-xs leading-5 text-muted-foreground">
+                <li className="rounded-xl border border-dashed border-border bg-white p-3 text-xs leading-5 text-muted-foreground">
                   Phone, WhatsApp and email details are still being confirmed, so they are not shown
                   here rather than displaying placeholder numbers. The form on this page is live and
                   reaches the support inbox today.
@@ -322,8 +322,8 @@ function ContactPage() {
               Open a support request from the order in your account so the reference and history are
               attached automatically.
             </p>
-            <Link to="/auth" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary-dark">
-              Sign in to your account <ArrowRight className="h-3.5 w-3.5" />
+            <Link to="/tickets" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary-dark hover:underline">
+              Open a support ticket <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </aside>
@@ -333,10 +333,10 @@ function ContactPage() {
 }
 
 function inputClass(error?: string) {
-  return `w-full rounded-xl border bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 ${
+  return `w-full rounded-xl border bg-white px-4 py-3 text-base outline-none transition focus:ring-2 sm:text-sm ${
     error
       ? "border-red-300 focus:border-red-400 focus:ring-red-100"
-      : "border-border focus:border-[#a78bfa] focus:ring-[#ddd6fe]"
+      : "border-border focus:border-primary focus:ring-primary/20"
   }`;
 }
 

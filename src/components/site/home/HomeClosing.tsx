@@ -46,7 +46,7 @@ export function FaqTeaser() {
                 </span>
                 <div>
                   <h3 className="font-semibold text-charcoal">{item.question}</h3>
-                  <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-slate">{item.answer}</p>
+                  <p className="mt-1.5 break-words text-sm leading-6 text-slate">{item.answer}</p>
                 </div>
               </div>
             </li>
@@ -101,14 +101,21 @@ export function SupportSection() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link to="/contact" className="btn-primary">
-              <Mail className="h-4 w-4" />
+              <Mail className="h-4 w-4" aria-hidden="true" />
               Send a message
             </Link>
             <Link
-              to="/faq"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              to="/tickets"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
             >
-              <LifeBuoy className="h-4 w-4" />
+              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              Open a ticket
+            </Link>
+            <Link
+              to="/faq"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
               Read the help centre
             </Link>
           </div>
