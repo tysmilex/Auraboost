@@ -30,21 +30,20 @@ export const UPDATE_KIND_LABELS: Record<CatalogUpdateKind, string> = {
   removed: "Removed",
 };
 
+const UPDATE_KINDS = Object.keys(UPDATE_KIND_LABELS) as CatalogUpdateKind[];
+
 export const listCatalogUpdates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: { platform?: string; kind?: string; days?: number } | undefined) => {
       const platform = d?.platform && d.platform !== "all" ? String(d.platform) : null;
       const kind =
-        d?.kind && d.kind !== "all" && ["new_service", "price_change", "service_update", "removed"].includes(d.kind)
-          ? String(d.kind)
-          : null;
+        d?.kind && d.kind !== "all" && (UPDATE_KINDS as string[]).includes(d.kind) ? String(d.kind) : null;
       const days = d?.days && Number.isFinite(Number(d.days)) ? Math.max(1, Math.min(365, Number(d.days))) : null;
       return { platform, kind, days };
     },
   )
-  .handler(async ({ data, context }) => {
-    void context;
+  .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
 
@@ -62,19 +61,30 @@ export const listCatalogUpdates = createServerFn({ method: "GET" })
       query = query.gte("created_at", since);
     }
 
-    const { data: rows, error } = await query;
-    if (error) {
-      const message = String(error.message ?? "");
+    const [updatesResult, platformResult] = await Promise.all([
+      query,
+      db
+        .from("catalog_updates")
+        .select("platform")
+        .eq("visible", true)
+        .not("platform", "is", null)
+        .order("platform", { ascending: true })
+        .limit(1000),
+    ]);
+
+    if (updatesResult.error) {
+      const message = String(updatesResult.error.message ?? "");
       if (/relation .* does not exist|schema cache|could not find the table/i.test(message)) {
         throw new Error("The updates feed is not available yet. The catalogue updates table has not been applied to this database.");
       }
       throw new Error(message || "Could not load catalogue updates.");
     }
 
-    const updates = (rows ?? []) as CatalogUpdate[];
-    const platforms = [...new Set(updates.map((row) => row.platform).filter(Boolean))].sort((a, b) =>
-      String(a).localeCompare(String(b), "en"),
-    ) as string[];
+    const updates = (updatesResult.data ?? []) as CatalogUpdate[];
+    const platformRows = (platformResult.data ?? []) as { platform: string | null }[];
+    const platforms = [
+      ...new Set(platformRows.map((row) => row.platform).filter((value): value is string => Boolean(value))),
+    ].sort((a, b) => a.localeCompare(b, "en"));
 
     return { updates, platforms };
   });

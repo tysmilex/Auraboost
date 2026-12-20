@@ -44,6 +44,8 @@ export type SupportTicketMessage = {
 export type SupportTicketThread = SupportTicket & { messages: SupportTicketMessage[] };
 
 const CATEGORY_VALUES = new Set<string>(TICKET_CATEGORIES.map((item) => item.value));
+const TICKET_FIELDS = "id, reference, category, subject, order_id, status, created_at, updated_at";
+const MESSAGE_FIELDS = "id, ticket_id, author_role, body, created_at";
 
 function cleanReference(value: string) {
   return value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
@@ -58,9 +60,7 @@ function ticketError(error: { message?: string } | null | undefined) {
 }
 
 function makeReference() {
-  const stamp = Date.now().toString(36).toUpperCase().slice(-5);
-  const random = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
-  return `TKT-${stamp}${random}`;
+  return `TKT-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
 export const listMyTickets = createServerFn({ method: "GET" })
@@ -70,7 +70,7 @@ export const listMyTickets = createServerFn({ method: "GET" })
     const db = supabaseAdmin as any;
     const { data, error } = await db
       .from("support_tickets")
-      .select("id, reference, category, subject, order_id, status, created_at, updated_at")
+      .select(TICKET_FIELDS)
       .eq("user_id", context.userId)
       .order("updated_at", { ascending: false })
       .limit(100);
@@ -89,7 +89,7 @@ export const getMyTicket = createServerFn({ method: "GET" })
     const db = supabaseAdmin as any;
     const { data: ticket, error: ticketErr } = await db
       .from("support_tickets")
-      .select("id, reference, category, subject, order_id, status, created_at, updated_at")
+      .select(TICKET_FIELDS)
       .eq("id", data.ticketId)
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -98,7 +98,7 @@ export const getMyTicket = createServerFn({ method: "GET" })
 
     const { data: messages, error: msgErr } = await db
       .from("support_ticket_messages")
-      .select("id, ticket_id, author_role, body, created_at")
+      .select(MESSAGE_FIELDS)
       .eq("ticket_id", ticket.id)
       .order("created_at", { ascending: true });
     if (msgErr) throw new Error(ticketError(msgErr));
@@ -131,25 +131,20 @@ export const createTicket = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
 
-    let inserted: SupportTicket | null = null;
-    let lastError: any = null;
-    for (let attempt = 0; attempt < 3 && !inserted; attempt += 1) {
-      const { data: row, error } = await db
-        .from("support_tickets")
-        .insert({
-          user_id: context.userId,
-          reference: makeReference(),
-          category: data.category,
-          subject: data.subject,
-          order_id: data.orderId || null,
-          status: "open",
-        })
-        .select("id, reference, category, subject, order_id, status, created_at, updated_at")
-        .single();
-      if (row) inserted = row as SupportTicket;
-      else lastError = error;
-    }
-    if (!inserted) throw new Error(ticketError(lastError));
+    const { data: row, error } = await db
+      .from("support_tickets")
+      .insert({
+        user_id: context.userId,
+        reference: makeReference(),
+        category: data.category,
+        subject: data.subject,
+        order_id: data.orderId || null,
+        status: "open",
+      })
+      .select(TICKET_FIELDS)
+      .single();
+    if (!row) throw new Error(ticketError(error));
+    const inserted = row as SupportTicket;
 
     const { error: msgError } = await db.from("support_ticket_messages").insert({
       ticket_id: inserted.id,
@@ -197,7 +192,7 @@ export const replyToTicket = createServerFn({ method: "POST" })
         author_role: "customer",
         body: data.message,
       })
-      .select("id, ticket_id, author_role, body, created_at")
+      .select(MESSAGE_FIELDS)
       .single();
     if (msgErr) throw new Error(ticketError(msgErr));
 

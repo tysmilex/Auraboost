@@ -92,7 +92,10 @@ function TicketsPage() {
 
   // Opening a ticket from an order link skips the picker.
   useEffect(() => {
-    if (search.order) setOrderId(search.order);
+    if (!search.order) return;
+    setOrderId(search.order);
+    setComposing(true);
+    setSelectedId(null);
   }, [search.order]);
 
   const tickets = ticketsQuery.data?.tickets ?? [];
@@ -117,7 +120,6 @@ function TicketsPage() {
       setComposing(false);
       setSelectedId(result.ticket.id);
       qc.invalidateQueries({ queryKey: ["support-tickets", user.id] });
-      qc.setQueryData(["support-ticket", user.id, result.ticket.id], undefined);
     },
     onError: (error: any) => {
       const text = error?.message ?? "Could not open your ticket. Please try again.";
@@ -143,6 +145,8 @@ function TicketsPage() {
   });
 
   const thread = threadQuery.data?.ticket ?? null;
+  const showCompose =
+    composing || (!selectedId && !thread && tickets.length === 0 && !ticketsQuery.isLoading);
 
   function submitTicket(event: React.FormEvent) {
     event.preventDefault();
@@ -266,7 +270,7 @@ function TicketsPage() {
 
         {/* Compose or thread */}
         <section className="min-w-0 rounded-2xl border border-border bg-card" aria-label="Ticket details">
-          {composing || (!selectedId && !thread) ? (
+          {showCompose ? (
             <form onSubmit={submitTicket} className="space-y-4 p-4 sm:p-5" noValidate>
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -317,6 +321,7 @@ function TicketsPage() {
                   <input
                     value={orderId}
                     onChange={(event) => setOrderId(event.target.value)}
+                    maxLength={40}
                     placeholder="Paste the order ID if this is about an order"
                     className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base sm:text-sm"
                   />
@@ -433,6 +438,12 @@ function TicketsPage() {
                     </Link>
                   </div>
                 </div>
+              ) : threadQuery.isLoading && selectedId ? (
+                <div role="status" className="grid flex-1 place-items-center p-8 text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading conversation…
+                  </span>
+                </div>
               ) : thread ? (
                 <>
                   <ol className="flex-1 space-y-3 p-4 sm:p-5" aria-label="Ticket messages">
@@ -511,7 +522,8 @@ function TicketsPage() {
               ) : (
                 <div className="grid flex-1 place-items-center p-8 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Select a ticket to view the conversation.
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Choose a ticket from the list or open a new
+                  ticket.
                   </span>
                 </div>
               )}

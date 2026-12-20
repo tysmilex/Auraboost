@@ -122,21 +122,27 @@ function MassOrderPage() {
   });
   const services = useMemo(() => catalogueQuery.data?.services ?? [], [catalogueQuery.data?.services]);
 
-  const { data: wallet } = useQuery({
+  const walletQuery = useQuery({
     queryKey: ["wallet", user.id],
     queryFn: async () => {
-      const { data } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
+      const { data, error } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
       return { balance: Number(data?.balance ?? 0) };
     },
   });
-  const balance = Number(wallet?.balance ?? 0);
+  const balance = Number(walletQuery.data?.balance ?? 0);
+  const walletReady = !walletQuery.isLoading && !walletQuery.isError;
 
-  const rows = useMemo(() => parseRows(text, services), [text, services]);
+  const rows = useMemo(
+    () => (catalogueQuery.data ? parseRows(text, services) : []),
+    [text, services, catalogueQuery.data],
+  );
   const validRows = rows.filter((row) => !row.error);
   const invalidRows = rows.filter((row) => row.error);
   const total = validRows.reduce((sum, row) => sum + row.charge, 0);
-  const fundsOk = balance >= total;
+  const fundsOk = walletReady && balance >= total;
   const canSubmit = rows.length > 0 && invalidRows.length === 0 && validRows.length > 0 && fundsOk && !submittingNow;
+  const placedCount = results.filter((item) => item.ok).length;
 
   async function pasteFromClipboard() {
     try {
@@ -154,62 +160,47 @@ function MassOrderPage() {
     setSubmittingNow(true);
     setResults([]);
     const collected: SubmitResult[] = [];
-    for (const row of validRows) {
-      if (!row.service) continue;
-      try {
-        const response = await placeFn({
-          data: { productId: row.service.id, link: row.link, quantity: row.quantity, dripfeed: null },
-        });
-        if (response?.ok) {
-          const placed = response.order as any;
-          collected.push({
-            line: row.line,
-            serviceId: row.serviceId,
-            link: row.link,
-            quantity: row.quantity,
-            ok: true,
-            orderId: String(placed?.id ?? ""),
+    try {
+      for (const row of validRows) {
+        if (!row.service) continue;
+        const base = { line: row.line, serviceId: row.serviceId, link: row.link, quantity: row.quantity };
+        try {
+          const response = await placeFn({
+            data: { productId: row.service.id, link: row.link, quantity: row.quantity, dripfeed: null },
           });
-        } else {
-          collected.push({
-            line: row.line,
-            serviceId: row.serviceId,
-            link: row.link,
-            quantity: row.quantity,
-            ok: false,
-            error: response?.error ?? "The order could not be placed.",
-          });
+          if (response?.ok) {
+            const placed = response.order as any;
+            collected.push({ ...base, ok: true, orderId: String(placed?.id ?? "") });
+          } else {
+            collected.push({ ...base, ok: false, error: response?.error ?? "The order could not be placed." });
+          }
+        } catch (error: any) {
+          collected.push({ ...base, ok: false, error: error?.message ?? "The order could not be placed." });
         }
-      } catch (error: any) {
-        collected.push({
-          line: row.line,
-          serviceId: row.serviceId,
-          link: row.link,
-          quantity: row.quantity,
-          ok: false,
-          error: error?.message ?? "The order could not be placed.",
-        });
       }
+      setResults(collected);
+      const succeeded = collected.filter((item) => item.ok).length;
+      const failed = collected.length - succeeded;
+      if (succeeded) {
+        toast.success(`${succeeded} order${succeeded === 1 ? "" : "s"} placed.`);
+        const placedLines = new Set(collected.filter((item) => item.ok).map((item) => item.line));
+        setText((current) =>
+          current
+            .split(/\r?\n/)
+            .filter((_, index) => !placedLines.has(index + 1))
+            .join("\n"),
+        );
+      }
+      if (failed) toast.error(`${failed} order${failed === 1 ? "" : "s"} could not be placed. Check the results below.`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["wallet"] }),
+        qc.invalidateQueries({ queryKey: ["orders"] }),
+        qc.invalidateQueries({ queryKey: ["marketplace"] }),
+      ]);
+    } finally {
+      submitting.current = false;
+      setSubmittingNow(false);
     }
-    setResults(collected);
-    const succeeded = collected.filter((item) => item.ok).length;
-    const failed = collected.length - succeeded;
-    if (succeeded) {
-      toast.success(`${succeeded} order${succeeded === 1 ? "" : "s"} placed.`);
-      const failedLines = new Set(collected.filter((item) => !item.ok).map((item) => item.line));
-      setText((current) =>
-        current
-          .split(/\r?\n/)
-          .filter((line, index) => !(validRows.some((row) => row.line === index + 1 && !failedLines.has(row.line))))
-          .join("\n"),
-      );
-    }
-    if (failed) toast.error(`${failed} order${failed === 1 ? "" : "s"} could not be placed. Check the results below.`);
-    await qc.invalidateQueries({ queryKey: ["wallet"] });
-    await qc.invalidateQueries({ queryKey: ["orders"] });
-    await qc.invalidateQueries({ queryKey: ["marketplace"] });
-    submitting.current = false;
-    setSubmittingNow(false);
   }
 
   const catalogueError = catalogueQuery.isError;
@@ -226,7 +217,12 @@ function MassOrderPage() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={pasteFromClipboard} className="btn-secondary h-10 px-3.5 text-sm">
+          <button
+            type="button"
+            onClick={pasteFromClipboard}
+            disabled={submittingNow}
+            className="btn-secondary h-10 px-3.5 text-sm disabled:opacity-50"
+          >
             <ClipboardPaste className="h-4 w-4" aria-hidden="true" /> Paste
           </button>
         </div>
@@ -243,6 +239,12 @@ function MassOrderPage() {
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry
           </button>
+        </div>
+      ) : catalogueQuery.isLoading ? (
+        <div role="status" className="grid place-items-center rounded-2xl border border-border bg-card p-10 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading the live catalogue…
+          </span>
         </div>
       ) : (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
@@ -263,6 +265,7 @@ function MassOrderPage() {
               onChange={(event) => setText(event.target.value)}
               rows={9}
               spellCheck={false}
+              readOnly={submittingNow}
               placeholder={PLACEHOLDER}
               className="w-full rounded-xl border border-input bg-background px-3 py-2.5 font-mono text-base leading-relaxed sm:text-sm"
             />
@@ -270,7 +273,8 @@ function MassOrderPage() {
               <button
                 type="button"
                 onClick={() => setText(PLACEHOLDER)}
-                className="btn-secondary h-10 px-3 text-xs"
+                disabled={submittingNow}
+                className="btn-secondary h-10 px-3 text-xs disabled:opacity-50"
               >
                 Load example
               </button>
@@ -280,7 +284,7 @@ function MassOrderPage() {
                   setText("");
                   setResults([]);
                 }}
-                disabled={!text}
+                disabled={!text || submittingNow}
                 className="btn-secondary h-10 px-3 text-xs disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Clear
@@ -311,15 +315,27 @@ function MassOrderPage() {
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted-foreground">Wallet balance</dt>
-                  <dd className="font-semibold tabular-nums">{format(balance)}</dd>
+                  <dd className="font-semibold tabular-nums">
+                    {walletQuery.isLoading ? "Loading…" : walletQuery.isError ? "Unavailable" : format(balance)}
+                  </dd>
                 </div>
               </dl>
-              {!fundsOk && validRows.length > 0 && (
+              {walletQuery.isError ? (
+                <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Could not load your wallet balance.{" "}
+                    <button type="button" onClick={() => walletQuery.refetch()} className="font-bold underline">
+                      Retry
+                    </button>
+                  </span>
+                </p>
+              ) : walletReady && validRows.length > 0 && !fundsOk ? (
                 <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Your wallet balance is below this total. Reduce the quantity or remove rows.
                 </p>
-              )}
+              ) : null}
               <button
                 type="button"
                 onClick={submit}
@@ -333,7 +349,9 @@ function MassOrderPage() {
                 )}
                 {submittingNow
                   ? "Placing orders…"
-                  : `Place ${validRows.length || ""} order${validRows.length === 1 ? "" : "s"}`}
+                  : validRows.length
+                    ? `Place ${validRows.length} order${validRows.length === 1 ? "" : "s"}`
+                    : "Place orders"}
               </button>
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                 Orders are sent one at a time and each is charged from your wallet. If an order is rejected, its amount
@@ -344,7 +362,7 @@ function MassOrderPage() {
         </div>
       )}
 
-      {rows.length > 0 && (
+      {!catalogueError && !catalogueQuery.isLoading && rows.length > 0 && (
         <section className="rounded-2xl border border-border bg-card" aria-label="Order preview">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="text-sm font-bold">Preview</h2>
@@ -398,7 +416,7 @@ function MassOrderPage() {
         <section className="rounded-2xl border border-border bg-card" aria-label="Submission results">
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-sm font-bold">
-              Results · {results.filter((item) => item.ok).length} placed, {results.filter((item) => !item.ok).length} failed
+              Results · {placedCount} placed, {results.length - placedCount} failed
             </h2>
           </div>
           <ul className="divide-y divide-border">

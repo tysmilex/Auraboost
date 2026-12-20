@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
 import { seoHead } from "@/lib/seo";
-import { TERMS_INTRO, TERMS_SECTIONS, TERMS_UPDATED } from "@/content/terms";
+import { TERMS_DRAFT_NOTE, TERMS_INTRO, TERMS_SECTIONS, TERMS_UPDATED } from "@/content/terms";
 
 export const Route = createFileRoute("/terms-of-service")({
   head: () =>
@@ -21,7 +21,7 @@ function TermsPage() {
       title="Terms & Conditions"
       intro={TERMS_INTRO}
       updated={TERMS_UPDATED}
-      pendingNote="This is a working draft for AuraBoost. Have qualified legal counsel review the final text, and confirm the contracting entity, governing law and jurisdiction before it is relied on as a final agreement."
+      pendingNote={TERMS_DRAFT_NOTE}
       sections={TERMS_SECTIONS}
     />
   );

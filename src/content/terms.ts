@@ -17,6 +17,9 @@ export const TERMS_UPDATED = "20 December 2026";
 export const TERMS_INTRO =
   "These Terms & Conditions govern your use of AuraBoost. They explain your account rules, how orders are charged and delivered, and how refunds are reviewed. Please read them before you place an order.";
 
+export const TERMS_DRAFT_NOTE =
+  "This is a working draft for AuraBoost. Have qualified legal counsel review the final text, and confirm the contracting entity, governing law and jurisdiction before it is relied on as a final agreement.";
+
 export const TERMS_SECTIONS: TermsSection[] = [
   {
     heading: "Agreement and who these terms are between",
