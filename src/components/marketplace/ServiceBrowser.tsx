@@ -178,7 +178,7 @@ export function ServiceBrowser({
               return (
                 <li key={service.id} className={active ? "bg-primary-light" : "bg-card"}>
                   <div
-                    className={`flex w-full items-start gap-2.5 p-3 transition-colors ${
+                    className={`relative flex w-full items-start gap-2.5 p-3.5 transition-colors sm:p-3 ${
                       active ? "" : "hover:bg-secondary/50"
                     }`}
                   >
@@ -186,38 +186,82 @@ export function ServiceBrowser({
                       type="button"
                       onClick={() => onSelect(service.id)}
                       aria-pressed={active}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                      className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     >
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-secondary">
-                        <BrandIcon name={service.platform} className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">
+                      {/* Mobile: stacked layout so no service text is cut off. */}
+                      <span className="flex flex-col gap-2 sm:hidden">
+                        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2 pr-10">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-secondary">
+                              <BrandIcon name={service.platform} className="h-4 w-4" />
+                            </span>
+                            <span className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                              ID {service.supplier_id}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-start gap-2">
+                            <span className="text-right">
+                              <span className="block text-[12px] font-bold tabular-nums text-foreground">
+                                {format(service.price_per_1k_ngn)}
+                              </span>
+                              <span className="block text-[10px] text-muted-foreground">per 1,000</span>
+                            </span>
+                            <span
+                              className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors ${
+                                active ? "border-primary bg-primary text-white" : "border-border text-transparent"
+                              }`}
+                              aria-hidden="true"
+                            >
+                              <Check className="h-3 w-3" strokeWidth={3} />
+                            </span>
+                          </span>
+                        </span>
+                        <span className="block break-words text-[13px] font-semibold leading-snug text-foreground">
                           {service.display_name}
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
-                          <span className="rounded border border-border bg-card px-1.5 py-0.5 font-mono font-bold text-foreground">
-                            ID {service.supplier_id}
-                          </span>
-                          <span className="truncate">{service.subcategory}</span>
+                        <span className="block break-words text-[11px] leading-snug text-muted-foreground">
+                          {service.subcategory}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
                           {service.guarantee_text.toLowerCase() !== "no" && <Badge>{service.guarantee_text}</Badge>}
                           {service.facts.speed && <span>{service.facts.speed}</span>}
                           {service.facts.drop && <span>{service.facts.drop}</span>}
                         </span>
                       </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-[12px] font-bold tabular-nums text-foreground">
-                          {format(service.price_per_1k_ngn)}
+
+                      {/* Desktop: original single-row layout. */}
+                      <span className="hidden w-full items-start gap-3 sm:flex">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-secondary">
+                          <BrandIcon name={service.platform} className="h-4 w-4" />
                         </span>
-                        <span className="block text-[10px] text-muted-foreground">per 1,000</span>
-                      </span>
-                      <span
-                        className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors ${
-                          active ? "border-primary bg-primary text-white" : "border-border text-transparent"
-                        }`}
-                        aria-hidden="true"
-                      >
-                        <Check className="h-3 w-3" strokeWidth={3} />
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">
+                            {service.display_name}
+                          </span>
+                          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
+                            <span className="rounded border border-border bg-card px-1.5 py-0.5 font-mono font-bold text-foreground">
+                              ID {service.supplier_id}
+                            </span>
+                            <span className="truncate">{service.subcategory}</span>
+                            {service.guarantee_text.toLowerCase() !== "no" && <Badge>{service.guarantee_text}</Badge>}
+                            {service.facts.speed && <span>{service.facts.speed}</span>}
+                            {service.facts.drop && <span>{service.facts.drop}</span>}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[12px] font-bold tabular-nums text-foreground">
+                            {format(service.price_per_1k_ngn)}
+                          </span>
+                          <span className="block text-[10px] text-muted-foreground">per 1,000</span>
+                        </span>
+                        <span
+                          className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors ${
+                            active ? "border-primary bg-primary text-white" : "border-border text-transparent"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
                       </span>
                     </button>
                     <button
@@ -225,7 +269,7 @@ export function ServiceBrowser({
                       onClick={() => onToggleFavourite(service.id)}
                       aria-label={favourite ? `Remove ${service.display_name} from favourites` : `Save ${service.display_name} to favourites`}
                       aria-pressed={favourite}
-                      className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors ${
+                      className={`absolute right-3.5 top-3.5 z-10 mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors sm:static sm:right-auto sm:top-auto sm:z-auto ${
                         favourite
                           ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
                           : "border-border text-muted-foreground hover:border-amber-300 hover:text-amber-600"
