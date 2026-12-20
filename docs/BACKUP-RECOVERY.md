@@ -24,7 +24,7 @@ The current Supabase plan therefore does **not** provide a restore point we can 
   - `providers`, `provider_services`, `provider_service_price_history`, `services`, `products`
   - `customer_profiles`, `wallets`, `orders`, `transactions`, `funding_requests`, `marketplace_favourites`
   - `loyalty_levels`, `customer_loyalty`, `customer_loyalty_badges`, `loyalty_events`
-  - `support_tickets`, `support_messages`, `contact_messages`, `catalogue_alerts`, `webhook_events`
+  - `support_tickets`, `support_ticket_messages`, `support_messages`, `catalog_updates`, `contact_messages`, `catalogue_alerts`, `webhook_events`
   - `user_roles`, `admin_settings`, `app_settings`, `admin_audit_log`, `fx_rates`, `provider_balance_cache`, site and Telegram settings
 - Exports `auth.users` **metadata only** (`id`, email, phone, timestamps, metadata) to `auth-users.json.gz`. Password hashes, refresh tokens, MFA secrets and recovery data are never exported.
 - Writes `manifest.json` with row counts, byte sizes and SHA-256 checksums for both gzip and uncompressed content.
