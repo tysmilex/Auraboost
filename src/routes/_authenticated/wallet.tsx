@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +18,12 @@ import {
 import { toast } from "sonner";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { getPaystackStatus, initPaystack, verifyPaystack } from "@/lib/paystack.functions";
-import { cleanPaystackReference, validateFundingAmount } from "@/lib/paystack/paystack-rules";
+import {
+  cleanPaystackReference,
+  paystackPaymentStatusLabel,
+  validateFundingAmount,
+} from "@/lib/paystack/paystack-rules";
+import { walletFundingFromTransaction } from "@/lib/wallet-funding";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet | AuraBoost" }] }),
@@ -28,7 +33,8 @@ export const Route = createFileRoute("/_authenticated/wallet")({
 type Notice = {
   tone: "success" | "pending" | "error" | "info";
   title: string;
-  text: string;
+  text?: string;
+  details?: { label: string; value: string }[];
 };
 
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000];
@@ -68,6 +74,8 @@ function WalletPage() {
       const { data } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
       return { balance: Number(data?.balance ?? 0) };
     },
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 
   const {
@@ -87,6 +95,24 @@ function WalletPage() {
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const { data: payments = [] } = useQuery({
+    queryKey: ["paystackPayments", user.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("paystack_payments")
+        .select("reference,amount,currency,status,paid_at,created_at,channel")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data ?? [];
+    },
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 
   const balance = Number(wallet?.balance ?? 0);
@@ -95,6 +121,61 @@ function WalletPage() {
   const [verifying, setVerifying] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const handledReturn = useRef(false);
+  const verifyingRef = useRef(false);
+  const shownFundingRefs = useRef<Set<string>>(new Set());
+
+  const fundingSuccessNotice = useCallback(
+    (details: { amount: number; reference: string; paidAt: string }): Notice => ({
+      tone: "success",
+      title: "Wallet funded successfully",
+      details: [
+        { label: "Amount received", value: format(details.amount, "NGN") },
+        { label: "Transaction status", value: "Successful" },
+        { label: "Transaction reference", value: details.reference },
+        { label: "Date and time", value: new Date(details.paidAt).toLocaleString() },
+      ],
+    }),
+    [format],
+  );
+
+  // Live updates: the webhook can settle a payment while this page is open.
+  useEffect(() => {
+    const invalidate = () => {
+      qc.invalidateQueries({ queryKey: ["wallet", user.id] });
+      qc.invalidateQueries({ queryKey: ["transactions", user.id] });
+      qc.invalidateQueries({ queryKey: ["paystackPayments", user.id] });
+      qc.invalidateQueries({ queryKey: ["dashboardStats", user.id] });
+    };
+
+    const channel = supabase
+      .channel(`wallet-funding-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "transactions", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          invalidate();
+          // The return-from-Paystack verification already shows this notice.
+          if (verifyingRef.current) return;
+          const details = walletFundingFromTransaction(payload.new as any);
+          if (!details) return;
+          const key = details.reference === "—" ? `${details.amount}-${details.paidAt}` : details.reference;
+          if (shownFundingRefs.current.has(key)) return;
+          shownFundingRefs.current.add(key);
+          setNotice(fundingSuccessNotice(details));
+          toast.success("Wallet funded successfully");
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "wallets", filter: `user_id=eq.${user.id}` },
+        invalidate,
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [qc, user.id, fundingSuccessNotice]);
 
   // Return from Paystack: verify with the server, then refresh balance and history.
   useEffect(() => {
@@ -147,18 +228,22 @@ function WalletPage() {
 
     let active = true;
     (async () => {
+      verifyingRef.current = true;
       setVerifying(true);
       const toastId = toast.loading("Confirming your Paystack payment…");
       try {
         const result = await verifyFn({ data: { reference } });
         if (!active) return;
         if (result.status === "success" && (result.credited || result.alreadyCredited)) {
-          setNotice({
-            tone: "success",
-            title: result.alreadyCredited ? "Payment already confirmed" : "Payment successful",
-            text: `${format(result.amount, "NGN")} was added to your wallet. Reference: ${result.reference}`,
-          });
-          toast.success("Wallet funded with Paystack", { id: toastId });
+          shownFundingRefs.current.add(result.reference);
+          setNotice(
+            fundingSuccessNotice({
+              amount: Number(result.amount),
+              reference: result.reference,
+              paidAt: result.paidAt ?? new Date().toISOString(),
+            }),
+          );
+          toast.success("Wallet funded successfully", { id: toastId });
         } else if (result.status === "pending") {
           setNotice({
             tone: "pending",
@@ -184,6 +269,7 @@ function WalletPage() {
         });
         toast.error(message, { id: toastId });
       } finally {
+        verifyingRef.current = false;
         if (active) {
           setVerifying(false);
           refresh();
@@ -239,9 +325,19 @@ function WalletPage() {
           ) : (
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           )}
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <p className="font-bold">{notice.title}</p>
-            <p className="break-words leading-6">{notice.text}</p>
+            {notice.text && <p className="break-words leading-6">{notice.text}</p>}
+            {notice.details && (
+              <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+                {notice.details.map((item) => (
+                  <div key={item.label} className="min-w-0">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-75">{item.label}</dt>
+                    <dd className="break-all font-semibold">{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
         </div>
       )}
@@ -424,8 +520,11 @@ function WalletPage() {
                     <div className="break-words text-sm font-semibold">
                       {t.description || (credit ? "Wallet credit" : "Wallet charge")}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      {new Date(t.created_at).toLocaleString()}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span>{new Date(t.created_at).toLocaleString()}</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Successful
+                      </span>
                     </div>
                   </div>
                   <div
@@ -442,6 +541,49 @@ function WalletPage() {
           </div>
         ) : (
           <div className="p-8 text-center text-sm text-muted-foreground">No transactions yet.</div>
+        )}
+      </div>
+
+      <div className="rounded-3xl border border-border bg-card">
+        <div className="border-b border-border p-5">
+          <h2 className="font-bold">Paystack payments</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Successful, pending and failed payment records.
+          </p>
+        </div>
+        {payments.length ? (
+          <div className="divide-y divide-border">
+            {payments.map((p: any) => {
+              const statusLabel = paystackPaymentStatusLabel(p.status);
+              const statusTone =
+                statusLabel === "Successful"
+                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  : statusLabel === "Failed"
+                    ? "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
+              return (
+                <div
+                  key={p.reference}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-4 sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-black tabular-nums">{format(Number(p.amount ?? 0), "NGN")}</div>
+                    <div className="mt-0.5 break-all text-[11px] text-muted-foreground">
+                      Ref: {p.reference}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      {new Date(p.paid_at ?? p.created_at).toLocaleString()}
+                    </div>
+                  </div>
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone}`}>
+                    {statusLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-8 text-center text-sm text-muted-foreground">No Paystack payments yet.</div>
         )}
       </div>
     </div>

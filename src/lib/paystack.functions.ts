@@ -140,7 +140,7 @@ export const verifyPaystack = createServerFn({ method: "POST" })
 
     const { data: payment, error: paymentError } = await db
       .from("paystack_payments")
-      .select("reference, amount, status, credited_at")
+      .select("reference, amount, status, credited_at, paid_at, created_at")
       .eq("reference", data.reference)
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -160,6 +160,7 @@ export const verifyPaystack = createServerFn({ method: "POST" })
         status: "success",
         amount: Number(payment.amount),
         reference: data.reference,
+        paidAt: payment.paid_at ?? payment.created_at ?? null,
         balance: await fetchBalance(),
       };
     }
@@ -173,7 +174,15 @@ export const verifyPaystack = createServerFn({ method: "POST" })
     }
 
     const result = await settleVerifiedPaystackPayment(data.reference, verified);
-    const balance = await fetchBalance();
+    const [{ data: freshPayment }, balance] = await Promise.all([
+      db
+        .from("paystack_payments")
+        .select("paid_at, created_at, status")
+        .eq("reference", data.reference)
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+      fetchBalance(),
+    ]);
     const status = String(result.status ?? mapGatewayStatus(verified.status));
     return {
       ok: Boolean(result.ok),
@@ -182,6 +191,7 @@ export const verifyPaystack = createServerFn({ method: "POST" })
       status,
       amount: Number(payment.amount),
       reference: data.reference,
+      paidAt: freshPayment?.paid_at ?? verified.paid_at ?? freshPayment?.created_at ?? payment.created_at ?? null,
       code: result.code ?? null,
       balance,
     };

@@ -31,7 +31,7 @@ export const getMyDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [wallet, statuses, recent] = await Promise.all([
+    const [wallet, statuses, recent, recentTransactions] = await Promise.all([
       supabaseAdmin.from("wallets").select("balance").eq("user_id", context.userId).maybeSingle(),
       supabaseAdmin.from("orders").select("status").eq("user_id", context.userId),
       supabaseAdmin
@@ -40,10 +40,17 @@ export const getMyDashboard = createServerFn({ method: "GET" })
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false })
         .limit(5),
+      supabaseAdmin
+        .from("transactions")
+        .select("id,type,amount,description,created_at")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(5),
     ]);
 
     if (statuses.error) throw new Error(statuses.error.message);
     if (recent.error) throw new Error(recent.error.message);
+    if (recentTransactions.error) throw new Error(recentTransactions.error.message);
 
     const all = statuses.data ?? [];
     return {
@@ -52,5 +59,6 @@ export const getMyDashboard = createServerFn({ method: "GET" })
       completed: all.filter((o) => o.status === "completed").length,
       pending: all.filter((o) => o.status === "pending" || o.status === "processing").length,
       recent: recent.data ?? [],
+      recentTransactions: recentTransactions.data ?? [],
     };
   });

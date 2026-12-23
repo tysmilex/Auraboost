@@ -5,6 +5,7 @@ import {
   cleanPaystackReference,
   mapGatewayStatus,
   paystackMode,
+  paystackPaymentStatusLabel,
   validateFundingAmount,
 } from "../src/lib/paystack/paystack-rules.ts";
 import {
@@ -54,6 +55,15 @@ test("gateway status mapping keeps pending states pending and failures failed", 
   assert.equal(mapGatewayStatus("pending"), "pending");
   assert.equal(mapGatewayStatus("processing"), "pending");
   assert.equal(mapGatewayStatus(""), "pending");
+});
+
+test("payment status labels are Successful, Pending or Failed", () => {
+  assert.equal(paystackPaymentStatusLabel("success"), "Successful");
+  assert.equal(paystackPaymentStatusLabel("pending"), "Pending");
+  assert.equal(paystackPaymentStatusLabel("initialized"), "Pending");
+  assert.equal(paystackPaymentStatusLabel("failed"), "Failed");
+  assert.equal(paystackPaymentStatusLabel("abandoned"), "Failed");
+  assert.equal(paystackPaymentStatusLabel("reversed"), "Failed");
 });
 
 test("key mode reports inactive, test or live without exposing the key", () => {

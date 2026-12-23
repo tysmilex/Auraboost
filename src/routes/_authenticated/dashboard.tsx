@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlatformOrderCount } from "@/lib/stats.functions";
 import { getMyDashboard } from "@/lib/customer-orders.functions";
 import { statusMeta } from "@/lib/order-status";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { useCurrency } from "@/components/CurrencyProvider";
+import { paystackPaymentStatusLabel } from "@/lib/paystack/paystack-rules";
+import { walletFundingFromTransaction, type WalletFundingDetails } from "@/lib/wallet-funding";
 import { Wallet, ShoppingBag, CheckCircle2, Clock, ArrowRight, Activity, LifeBuoy } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -34,7 +37,11 @@ function Dashboard() {
     // `orders` is server-only (no browser SELECT grant): read it through an
     // authenticated server function scoped to this user.
     queryFn: () => dashboardFn({}),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
+
+  const [fundingNotice, setFundingNotice] = useState<WalletFundingDetails | null>(null);
 
   useEffect(() => {
     const channel = supabase
@@ -43,6 +50,37 @@ function Dashboard() {
         qc.invalidateQueries({ queryKey: ["platformOrderCount"] });
         qc.invalidateQueries({ queryKey: ["dashboardStats", user.id] });
       })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [qc, user.id]);
+
+  // Live wallet updates: a verified Paystack webhook credits the wallet and
+  // this refreshes the balance, recent activity and success notice at once.
+  useEffect(() => {
+    const invalidateWallet = () => {
+      qc.invalidateQueries({ queryKey: ["dashboardStats", user.id] });
+      qc.invalidateQueries({ queryKey: ["wallet", user.id] });
+      qc.invalidateQueries({ queryKey: ["transactions", user.id] });
+    };
+    const channel = supabase
+      .channel(`dashboard-wallet-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "transactions", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          invalidateWallet();
+          const details = walletFundingFromTransaction(payload.new as any);
+          if (details) {
+            setFundingNotice(details);
+            toast.success("Wallet funded successfully");
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "wallets", filter: `user_id=eq.${user.id}` },
+        invalidateWallet,
+      )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [qc, user.id]);
@@ -57,6 +95,47 @@ function Dashboard() {
         <h1 className="text-xl font-black sm:text-3xl">Welcome back</h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">Here's an overview of your account.</p>
       </div>
+
+      {fundingNotice && (
+        <div
+          role="status"
+          className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 sm:rounded-3xl"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-bold">Wallet funded successfully</p>
+                <button
+                  type="button"
+                  onClick={() => setFundingNotice(null)}
+                  className="text-xs font-bold underline underline-offset-2"
+                >
+                  Dismiss
+                </button>
+              </div>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-75">Amount received</dt>
+                  <dd className="font-black">{format(fundingNotice.amount, "NGN")}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-75">Transaction status</dt>
+                  <dd className="font-semibold">Successful</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-75">Transaction reference</dt>
+                  <dd className="break-all font-semibold">{fundingNotice.reference}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider opacity-75">Date and time</dt>
+                  <dd className="font-semibold">{new Date(fundingNotice.paidAt).toLocaleString()}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-5">
         <div className="flex items-center gap-3">
@@ -135,6 +214,42 @@ function Dashboard() {
           </p>
           <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary-dark">Open wallet <ArrowRight className="h-4 w-4" aria-hidden="true" /></div>
         </Link>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card sm:rounded-3xl">
+        <div className="flex items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+          <h2 className="text-sm font-bold sm:text-base">Recent wallet activity</h2>
+          <Link to="/wallet" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-dark">Open wallet</Link>
+        </div>
+        {stats?.recentTransactions?.length ? (
+          <div className="divide-y divide-border">
+            {stats.recentTransactions.map((t: any) => {
+              const credit = t.type === "credit";
+              return (
+                <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3.5 sm:p-5">
+                  <div className="min-w-0">
+                    <div className="break-words text-sm font-bold leading-snug">
+                      {t.description || (credit ? "Wallet credit" : "Wallet charge")}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {new Date(t.created_at).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className={`whitespace-nowrap text-sm font-black tabular-nums ${credit ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`}>
+                      {credit ? "+" : "−"}{format(Math.abs(Number(t.amount ?? 0)), "NGN")}
+                    </div>
+                    <span className="mt-1 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {paystackPaymentStatusLabel("success")}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-6 text-center text-sm text-muted-foreground">No wallet activity yet.</div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-border bg-card sm:rounded-3xl">

@@ -2,6 +2,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { settleVerifiedPaystackPayment } from "../src/lib/paystack/paystack.server.ts";
 
 /**
  * Paystack settlement database test.
@@ -156,6 +157,43 @@ test("a successful Paystack payment credits the wallet once", { skip }, async ()
   assert.equal(txns[0].type, "credit");
   assert.equal(Number(txns[0].amount), 2500);
   assert.match(txns[0].description, /Paystack/);
+});
+
+test("the server settlement helper binds the Supabase RPC and credits once", { skip }, async () => {
+  if (!userId) await createUser();
+  const before = await balance();
+  const reference = `test_ab_${runId}_helper`;
+  await createPayment(reference, 100);
+
+  const verified = {
+    status: "success",
+    reference,
+    amount: 10000,
+    currency: "NGN",
+    channel: "bank_transfer",
+    gateway_response: "Approved",
+    paid_at: new Date().toISOString(),
+    metadata: { purpose: "wallet_funding" },
+  };
+  const first = await settleVerifiedPaystackPayment(reference, verified);
+  assert.equal(first.ok, true);
+  assert.equal(first.credited, true);
+  assert.equal(first.already_credited, false);
+  assert.equal(Number(first.amount), 100);
+  assert.equal(first.user_id, userId);
+  assert.equal(await balance(), before + 100);
+
+  // A callback refresh or webhook retry must not credit the same payment again.
+  const second = await settleVerifiedPaystackPayment(reference, verified);
+  assert.equal(second.ok, true);
+  assert.equal(second.credited, false);
+  assert.equal(second.already_credited, true);
+  assert.equal(await balance(), before + 100);
+
+  const payments = await rest(`paystack_payments?reference=eq.${reference}`);
+  assert.equal(payments[0].status, "success");
+  assert.ok(payments[0].credited_at);
+  assert.ok(payments[0].paid_at);
 });
 
 test("an amount mismatch is rejected and does not credit", { skip }, async () => {

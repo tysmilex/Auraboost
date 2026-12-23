@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getFinancials } from "@/lib/admin/admin.functions";
+import { paystackPaymentStatusLabel } from "@/lib/paystack/paystack-rules";
 import { approveFunding, rejectFunding } from "@/lib/funding.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
@@ -88,32 +89,40 @@ function FinancialsPage() {
             <div className="overflow-x-auto max-h-96">
               <table className="w-full text-sm">
                 <thead className="bg-slate-950/50 text-xs uppercase text-slate-500 sticky top-0">
-                  <tr>{["Date", "Customer", "Amount", "Reference", "Status", "Channel", "Wallet balance"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>) }</tr>
+                  <tr>{["Payment date", "Customer", "Amount", "Reference", "Status", "Channel", "Wallet balance"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>) }</tr>
                 </thead>
                 <tbody>
                   {payments.length === 0 && (
                     <tr><td colSpan={7} className="p-6 text-center text-slate-500">No Paystack payments yet.</td></tr>
                   )}
-                  {payments.slice(0, 200).map((p: any) => (
-                    <tr key={p.id} className="border-t border-slate-800">
-                      <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">{new Date(p.created_at).toLocaleString()}</td>
-                      <td className="px-3 py-2 text-xs text-slate-300 break-all">{p.customer_email}</td>
-                      <td className="px-3 py-2 font-medium whitespace-nowrap">{money(p.amount)}</td>
-                      <td className="px-3 py-2 text-xs font-mono text-slate-400 break-all">{p.reference}</td>
-                      <td className="px-3 py-2">
-                        <span className={`text-xs px-2 py-0.5 rounded capitalize ${
-                          p.status === "success" ? "bg-emerald-950 text-emerald-300"
-                            : p.status === "failed" || p.status === "abandoned" ? "bg-red-950 text-red-300"
-                            : "bg-amber-950 text-amber-300"
-                        }`}>{p.status}</span>
-                        {p.gateway_response && (p.status === "failed" || p.status === "abandoned") && (
-                          <div className="mt-0.5 text-[11px] text-slate-500 break-words">{p.gateway_response}</div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-slate-400 capitalize">{p.channel ?? "—"}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{money(p.wallet_balance)}</td>
-                    </tr>
-                  ))}
+                  {payments.slice(0, 200).map((p: any) => {
+                    const statusLabel = paystackPaymentStatusLabel(p.status);
+                    const statusTone =
+                      statusLabel === "Successful"
+                        ? "bg-emerald-950 text-emerald-300"
+                        : statusLabel === "Failed"
+                          ? "bg-red-950 text-red-300"
+                          : "bg-amber-950 text-amber-300";
+                    return (
+                      <tr key={p.id} className="border-t border-slate-800">
+                        <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">{new Date(p.paid_at ?? p.created_at).toLocaleString()}</td>
+                        <td className="px-3 py-2 text-xs text-slate-300 break-all">
+                          <div>{p.customer_email}</div>
+                          <div className="mt-0.5 font-mono text-[10px] text-slate-500">{p.user_id}</div>
+                        </td>
+                        <td className="px-3 py-2 font-medium whitespace-nowrap">{money(p.amount)}</td>
+                        <td className="px-3 py-2 text-xs font-mono text-slate-400 break-all">{p.reference}</td>
+                        <td className="px-3 py-2">
+                          <span className={`text-xs px-2 py-0.5 rounded ${statusTone}`}>{statusLabel}</span>
+                          {p.gateway_response && statusLabel === "Failed" && (
+                            <div className="mt-0.5 text-[11px] text-slate-500 break-words">{p.gateway_response}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-400 capitalize">{p.channel ?? "—"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{money(p.wallet_balance)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

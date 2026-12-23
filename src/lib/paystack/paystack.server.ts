@@ -231,7 +231,10 @@ export async function settleVerifiedPaystackPayment(
   verified: VerifiedPaystackTransaction,
 ): Promise<SettleResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const rpc = supabaseAdmin.rpc as any;
+  // Keep the Supabase client as `this`. An unbound rpc call loses `this.rest`
+  // and throws "Cannot read properties of undefined (reading 'rest')".
+  const rpc = (supabaseAdmin.rpc as any).bind(supabaseAdmin) as any;
+  const metadata = verified.metadata && typeof verified.metadata === "object" ? verified.metadata : {};
   const { data, error } = await rpc("settle_paystack_payment", {
     p_reference: reference,
     p_gateway_status: String(verified.status ?? ""),
@@ -240,7 +243,7 @@ export async function settleVerifiedPaystackPayment(
     p_channel: verified.channel ?? null,
     p_gateway_response: verified.gateway_response ?? null,
     p_paid_at: verified.paid_at ? new Date(verified.paid_at).toISOString() : null,
-    p_metadata: {},
+    p_metadata: metadata,
   });
   if (error) throw new Error(error.message);
   return (data ?? { ok: false, code: "empty_result" }) as SettleResult;

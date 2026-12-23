@@ -50,6 +50,14 @@ export function mapGatewayStatus(status: unknown): GatewayState {
   return "pending";
 }
 
+/** Clear payment status word for customer and admin screens. */
+export function paystackPaymentStatusLabel(status: unknown): "Successful" | "Pending" | "Failed" {
+  const value = String(status ?? "").trim().toLowerCase();
+  if (value === "success") return "Successful";
+  if (value === "failed" || value === "abandoned" || value === "reversed") return "Failed";
+  return "Pending";
+}
+
 export function paystackMode(secretKey: string | undefined | null): "inactive" | "test" | "live" {
   const key = String(secretKey ?? "").trim();
   if (!key) return "inactive";

@@ -79,7 +79,8 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
       };
     }
 
-    const rpc = supabaseAdmin.rpc as any;
+    // Bind the client so the rpc method keeps `this.rest`.
+    const rpc = (supabaseAdmin.rpc as any).bind(supabaseAdmin) as any;
     const { data: order, error } = await rpc("place_product_order", {
       p_user_id: context.userId,
       p_product_id: data.productId,
