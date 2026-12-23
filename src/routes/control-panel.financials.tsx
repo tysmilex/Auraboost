@@ -39,6 +39,16 @@ function FinancialsPage() {
 
   if (isLoading || !data) return <div className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   const profitChange = data.prevProfit === 0 ? 0 : ((data.profit - data.prevProfit) / Math.abs(data.prevProfit)) * 100;
+  const paystack = (data as any).paystack as
+    | {
+        totalVolume: number;
+        successful: { count: number; amount: number };
+        pending: { count: number; amount: number };
+        failed: { count: number; amount: number };
+        payments: any[];
+      }
+    | undefined;
+  const payments = paystack?.payments ?? [];
 
   return (
     <div className="space-y-6">
@@ -57,6 +67,59 @@ function FinancialsPage() {
         <Kpi label="Profit" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
         <Kpi label="Margin" value={`${data.margin.toFixed(1)}%`} />
       </div>
+
+      {paystack && (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <Kpi label="Paystack volume" value={money(paystack.totalVolume)} tone="green" sub={`${paystack.successful.count} successful payment(s)`} />
+            <Kpi label="Paystack pending" value={money(paystack.pending.amount)} tone="amber" sub={`${paystack.pending.count} waiting for payment`} />
+            <Kpi label="Paystack failed" value={money(paystack.failed.amount)} tone="red" sub={`${paystack.failed.count} not credited`} />
+            <Kpi label="Paystack payments" value={String(payments.length)} sub="Successful, pending and failed records" />
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-slate-800">
+              <div>
+                <div className="text-sm font-medium">Paystack payments ({payments.length})</div>
+                <div className="text-xs text-slate-500">Each row uses the same Supabase records as the customer wallet. Latest 1000 records.</div>
+              </div>
+              <button onClick={() => csvDownload("paystack_payments", payments)} className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded text-xs"><Download className="h-3 w-3" /> Export CSV</button>
+            </div>
+            <div className="overflow-x-auto max-h-96">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-950/50 text-xs uppercase text-slate-500 sticky top-0">
+                  <tr>{["Date", "Customer", "Amount", "Reference", "Status", "Channel", "Wallet balance"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>) }</tr>
+                </thead>
+                <tbody>
+                  {payments.length === 0 && (
+                    <tr><td colSpan={7} className="p-6 text-center text-slate-500">No Paystack payments yet.</td></tr>
+                  )}
+                  {payments.slice(0, 200).map((p: any) => (
+                    <tr key={p.id} className="border-t border-slate-800">
+                      <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">{new Date(p.created_at).toLocaleString()}</td>
+                      <td className="px-3 py-2 text-xs text-slate-300 break-all">{p.customer_email}</td>
+                      <td className="px-3 py-2 font-medium whitespace-nowrap">{money(p.amount)}</td>
+                      <td className="px-3 py-2 text-xs font-mono text-slate-400 break-all">{p.reference}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-2 py-0.5 rounded capitalize ${
+                          p.status === "success" ? "bg-emerald-950 text-emerald-300"
+                            : p.status === "failed" || p.status === "abandoned" ? "bg-red-950 text-red-300"
+                            : "bg-amber-950 text-amber-300"
+                        }`}>{p.status}</span>
+                        {p.gateway_response && (p.status === "failed" || p.status === "abandoned") && (
+                          <div className="mt-0.5 text-[11px] text-slate-500 break-words">{p.gateway_response}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-400 capitalize">{p.channel ?? "—"}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{money(p.wallet_balance)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
 
       <PendingDeposits />
 
@@ -116,15 +179,17 @@ function FinancialsPage() {
           <div className="overflow-x-auto max-h-64">
             <table className="w-full text-sm">
               <thead className="bg-slate-950/50 text-xs uppercase text-slate-500 sticky top-0">
-                <tr>{["Date", "Provider", "Reference", "Status", "Reconciled"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr>
+                <tr>{["Date", "Provider", "Reference", "Event", "Status", "Error", "Reconciled"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {data.webhookEvents.map((w: any) => (
                   <tr key={w.id} className={`border-t border-slate-800 ${w.status === "failed" ? "bg-red-950/20" : ""}`}>
                     <td className="px-3 py-2 text-xs text-slate-500">{new Date(w.created_at).toLocaleString()}</td>
                     <td className="px-3 py-2">{w.provider}</td>
-                    <td className="px-3 py-2 text-xs font-mono">{w.reference}</td>
+                    <td className="px-3 py-2 text-xs font-mono break-all">{w.reference}</td>
+                    <td className="px-3 py-2 text-xs">{w.event_type}</td>
                     <td className="px-3 py-2">{w.status}</td>
+                    <td className="px-3 py-2 text-xs text-slate-400 break-words">{w.error ?? "—"}</td>
                     <td className="px-3 py-2">{w.reconciled ? "✓" : "—"}</td>
                   </tr>
                 ))}

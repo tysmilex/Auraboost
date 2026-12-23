@@ -48,7 +48,7 @@ Lint (`npm run lint`) reports ~2.7k items, ~90% Prettier formatting + `no-explic
 ## 4. Environment variables (names only — values go in Render's dashboard)
 Public, needed at BUILD time: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, plus `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `NODE_VERSION=22`.
 Secret: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` (16+ chars, used by the timers).
-Paystack is inactive until credentials and API access are restored; `PAYSTACK_SECRET_KEY` is not configured or required, and the wallet shows an unavailable notice. Legacy TheKclaut and Anthropic/Claude integrations were removed. See `.env.example`.
+Paystack wallet funding uses `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` and `PAYSTACK_WEBHOOK_SECRET` (all optional at boot; the wallet shows an unavailable notice until the secret key is set). Live URLs: callback `/api/paystack/callback`, webhook `/api/paystack/webhook`. Legacy TheKclaut and Anthropic/Claude integrations were removed. See `.env.example` and `docs/DEPLOY-RENDER.md`.
 
 ## 5. Database (new Supabase project)
 15 tables in `public` (user_roles, wallets, services [legacy], products, provider_services, providers, orders, transactions, funding_requests, customer_profiles, app_settings, admin_settings, admin_audit_log, webhook_events, provider_balance_cache). RLS is on for all.

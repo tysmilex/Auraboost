@@ -388,10 +388,15 @@ export const getFinancials = createServerFn({ method: "GET" })
     const spanMs = new Date(to).getTime() - new Date(from).getTime();
     const prevFrom = new Date(new Date(from).getTime() - spanMs).toISOString();
 
-    const [{ data: orders }, { data: funding }, { data: txns }] = await Promise.all([
+    const [{ data: orders }, { data: funding }, { data: txns }, { data: paystackPayments }] = await Promise.all([
       supabaseAdmin.from("orders").select("price,provider_cost_ngn,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
       supabaseAdmin.from("funding_requests").select("*").gte("created_at", from).lte("created_at", to),
       supabaseAdmin.from("transactions").select("*").gte("created_at", from).lte("created_at", to).order("created_at", { ascending: false }),
+      (supabaseAdmin as any)
+        .from("paystack_payments")
+        .select("id,user_id,customer_email,amount,currency,reference,status,gateway_status,gateway_response,channel,paid_at,credited_at,created_at")
+        .order("created_at", { ascending: false })
+        .limit(1000),
     ]);
 
     const inRange = (o: any) => o.created_at >= from && o.created_at <= to;
@@ -420,6 +425,30 @@ export const getFinancials = createServerFn({ method: "GET" })
     // Webhook events for reconciliation
     const { data: webhookEvents } = await supabaseAdmin.from("webhook_events").select("*").gte("created_at", from).lte("created_at", to).order("created_at", { ascending: false });
 
+    // Paystack payment records and current wallet balances for the admin view.
+    const payments = (paystackPayments ?? []) as any[];
+    const paymentUserIds = [...new Set(payments.map((p) => p.user_id).filter(Boolean))];
+    const { data: paymentWallets } = paymentUserIds.length
+      ? await supabaseAdmin.from("wallets").select("user_id,balance").in("user_id", paymentUserIds)
+      : { data: [] as any[] };
+    const paymentWalletMap = new Map((paymentWallets ?? []).map((w: any) => [w.user_id, Number(w.balance ?? 0)]));
+    const money = (rows: any[]) => rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    const successful = payments.filter((p) => p.status === "success");
+    const pending = payments.filter((p) => p.status === "pending" || p.status === "initialized");
+    const failed = payments.filter((p) => p.status === "failed" || p.status === "abandoned");
+    const paystack = {
+      totalVolume: money(successful),
+      successful: { count: successful.length, amount: money(successful) },
+      pending: { count: pending.length, amount: money(pending) },
+      failed: { count: failed.length, amount: money(failed) },
+      payments: payments.map((p) => ({
+        ...p,
+        amount: Number(p.amount || 0),
+        customer_email: p.customer_email || p.user_id,
+        wallet_balance: paymentWalletMap.get(p.user_id) ?? 0,
+      })),
+    };
+
     return {
       revenue,
       cost,
@@ -431,6 +460,7 @@ export const getFinancials = createServerFn({ method: "GET" })
       byCategory,
       transactions: txns ?? [],
       webhookEvents: webhookEvents ?? [],
+      paystack,
     };
   });
 

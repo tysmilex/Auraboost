@@ -5,8 +5,9 @@ import { classifyN1Status } from "@/lib/n1/n1-monitor";
  * GET /api/health — configuration health for the running server.
  *
  * Required environment names and supplier credential state are reported, never
- * values, lengths or prefixes. Paystack is intentionally inactive and is not a
- * health requirement. N1 Panel is the single active supplier.
+ * values, lengths or prefixes. Paystack is optional: when its keys are missing,
+ * online wallet funding is off and the missing names appear in degraded.
+ * N1 Panel is the single active supplier.
  */
 export const Route = createFileRoute("/api/health")({
   server: {
@@ -69,6 +70,9 @@ export const Route = createFileRoute("/api/health")({
         }
 
         const ok = missing.length === 0;
+        const paystackSecret = String(process.env.PAYSTACK_SECRET_KEY ?? "").trim();
+        const paystackPublic = String(process.env.PAYSTACK_PUBLIC_KEY ?? "").trim();
+        const paystackWebhookSecret = String(process.env.PAYSTACK_WEBHOOK_SECRET ?? "").trim();
         return Response.json(
           {
             ok,
@@ -77,8 +81,17 @@ export const Route = createFileRoute("/api/health")({
             warnings,
             suppliers,
             paystack: {
-              enabled: Boolean(String(process.env.PAYSTACK_SECRET_KEY ?? "").trim()),
-              mode: "inactive",
+              enabled: Boolean(paystackSecret),
+              mode: !paystackSecret ? "inactive" : paystackSecret.startsWith("sk_live_") ? "live" : "test",
+              publicKeyConfigured: Boolean(paystackPublic),
+              webhookSigningSecretConfigured: Boolean(paystackWebhookSecret),
+              webhookVerification: paystackWebhookSecret
+                ? "signing_secret"
+                : paystackSecret
+                  ? "secret_key"
+                  : "disabled",
+              callbackUrl: "https://auraboost.online/api/paystack/callback",
+              webhookUrl: "https://auraboost.online/api/paystack/webhook",
             },
             checkedAt: new Date().toISOString(),
           },

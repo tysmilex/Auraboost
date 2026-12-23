@@ -113,17 +113,17 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "How do I fund my account?",
         answer:
-          "Your wallet balance is what pays for orders. Self-serve wallet funding is paused until payment setup is complete. The Wallet page says so and does not show a live payment method. To add funds, open a support ticket from your account and include the payment reference if you have one.",
+          "Open Wallet, enter the amount in Naira, and choose Continue to Paystack. Paystack shows the payment options enabled on its account. After payment, Paystack returns you to Wallet. Your wallet is credited only after AuraBoost verifies the payment with Paystack, and the credit appears in your transaction history. If money left your account and the credit is missing, open a support ticket with the payment reference.",
       },
       {
         question: "How does the AuraBoost wallet work?",
         answer:
-          "Your wallet is the balance that pays for orders. Each order deducts its total from that balance when you confirm it. Wallet shows your balance and every credit and charge, and each order also appears under Orders with its amount. Funding is paused while payment setup is completed; support can help you add funds through a ticket.",
+          "Your wallet is the balance that pays for orders. Each order deducts its total from that balance when you confirm it. Wallet shows your balance and every credit and charge, and each order also appears under Orders with its amount. You can add funds with Paystack from Wallet.",
       },
       {
         question: "Which payment methods are supported?",
         answer:
-          "Self-serve card and bank funding is paused until payment setup is complete. The Wallet page states this clearly and does not present a payment method as live. Support can help with funding through a ticket while the gateway is being connected.",
+          "Wallet funding uses Paystack. The payment options you see at checkout, such as card, bank transfer or USSD, are the ones enabled on the Paystack account. AuraBoost does not store your card details.",
       },
       {
         question: "How can I check my transaction history?",
@@ -213,7 +213,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         question: "Is AuraBoost available internationally?",
         answer:
-          "AuraBoost is an online service. You can create an account and use the dashboard from any country where the site is available. Wallet funding is paused for now; open a support ticket if you need to add funds.",
+          "AuraBoost is an online service. You can create an account and use the dashboard from any country where the site is available. You can add funds with Paystack from Wallet, subject to the payment methods Paystack supports for your card or bank.",
       },
     ],
   },

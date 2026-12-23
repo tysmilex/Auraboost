@@ -64,6 +64,8 @@ import { Route as ControlPanelServicesRouteImport } from './routes/control-panel
 import { Route as ControlPanelSettingsRouteImport } from './routes/control-panel.settings'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
 import { Route as LearnSlugRouteImport } from './routes/learn.$slug'
+import { Route as ApiPaystackCallbackRouteImport } from './routes/api/paystack/callback'
+import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 import { Route as ApiPublicHooksPaystackRouteImport } from './routes/api/public/hooks/paystack'
 import { Route as ApiPublicHooksSyncFxRateRouteImport } from './routes/api/public/hooks/sync-fx-rate'
 import { Route as ApiPublicHooksSyncN1CatalogueRouteImport } from './routes/api/public/hooks/sync-n1-catalogue'
@@ -349,6 +351,16 @@ const LearnSlugRoute = LearnSlugRouteImport.update({
   path: '/learn/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPaystackCallbackRoute = ApiPaystackCallbackRouteImport.update({
+  id: '/api/paystack/callback',
+  path: '/api/paystack/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
+  id: '/api/paystack/webhook',
+  path: '/api/paystack/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksPaystackRoute = ApiPublicHooksPaystackRouteImport.update({
   id: '/api/public/hooks/paystack',
   path: '/api/public/hooks/paystack',
@@ -446,6 +458,8 @@ export interface FileRoutesByFullPath {
   '/learn/$slug': typeof LearnSlugRoute
   '/control-panel/': typeof ControlPanelIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/paystack/callback': typeof ApiPaystackCallbackRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
   '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
@@ -508,6 +522,8 @@ export interface FileRoutesByTo {
   '/learn/$slug': typeof LearnSlugRoute
   '/control-panel': typeof ControlPanelIndexRoute
   '/learn': typeof LearnIndexRoute
+  '/api/paystack/callback': typeof ApiPaystackCallbackRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
   '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
@@ -573,6 +589,8 @@ export interface FileRoutesById {
   '/learn/$slug': typeof LearnSlugRoute
   '/control-panel/': typeof ControlPanelIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/paystack/callback': typeof ApiPaystackCallbackRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/public/hooks/paystack': typeof ApiPublicHooksPaystackRoute
   '/api/public/hooks/sync-fx-rate': typeof ApiPublicHooksSyncFxRateRoute
   '/api/public/hooks/sync-n1-catalogue': typeof ApiPublicHooksSyncN1CatalogueRoute
@@ -638,6 +656,8 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/control-panel/'
     | '/learn/'
+    | '/api/paystack/callback'
+    | '/api/paystack/webhook'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
     | '/api/public/hooks/sync-n1-catalogue'
@@ -700,6 +720,8 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/control-panel'
     | '/learn'
+    | '/api/paystack/callback'
+    | '/api/paystack/webhook'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
     | '/api/public/hooks/sync-n1-catalogue'
@@ -764,6 +786,8 @@ export interface FileRouteTypes {
     | '/learn/$slug'
     | '/control-panel/'
     | '/learn/'
+    | '/api/paystack/callback'
+    | '/api/paystack/webhook'
     | '/api/public/hooks/paystack'
     | '/api/public/hooks/sync-fx-rate'
     | '/api/public/hooks/sync-n1-catalogue'
@@ -803,6 +827,8 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   LearnSlugRoute: typeof LearnSlugRoute
   LearnIndexRoute: typeof LearnIndexRoute
+  ApiPaystackCallbackRoute: typeof ApiPaystackCallbackRoute
+  ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
   ApiPublicHooksPaystackRoute: typeof ApiPublicHooksPaystackRoute
   ApiPublicHooksSyncFxRateRoute: typeof ApiPublicHooksSyncFxRateRoute
   ApiPublicHooksSyncN1CatalogueRoute: typeof ApiPublicHooksSyncN1CatalogueRoute
@@ -1199,6 +1225,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/paystack/callback': {
+      id: '/api/paystack/callback'
+      path: '/api/paystack/callback'
+      fullPath: '/api/paystack/callback'
+      preLoaderRoute: typeof ApiPaystackCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paystack/webhook': {
+      id: '/api/paystack/webhook'
+      path: '/api/paystack/webhook'
+      fullPath: '/api/paystack/webhook'
+      preLoaderRoute: typeof ApiPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/paystack': {
       id: '/api/public/hooks/paystack'
       path: '/api/public/hooks/paystack'
@@ -1352,6 +1392,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   LearnSlugRoute: LearnSlugRoute,
   LearnIndexRoute: LearnIndexRoute,
+  ApiPaystackCallbackRoute: ApiPaystackCallbackRoute,
+  ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
   ApiPublicHooksPaystackRoute: ApiPublicHooksPaystackRoute,
   ApiPublicHooksSyncFxRateRoute: ApiPublicHooksSyncFxRateRoute,
   ApiPublicHooksSyncN1CatalogueRoute: ApiPublicHooksSyncN1CatalogueRoute,

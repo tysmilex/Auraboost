@@ -21,7 +21,7 @@ npm start                # runs .output/server/index.mjs
 See `.env.example`. The values starting with `VITE_` are baked into the website **while it builds**, so they must be set before the build. Server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`) go only in Render's dashboard, never in Git.
 
 - **N1 Panel** is the only active supplier. Its API key is stored in the server-only `provider_credentials` table from Admin → N1 Panel. No supplier key is needed in Render.
-- **Paystack** online funding is intentionally inactive until credentials and API access are restored. `PAYSTACK_SECRET_KEY` is not required, and the wallet shows an honest “temporarily unavailable” notice instead of a payment form.
+- **Paystack** powers wallet funding. Set `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` and `PAYSTACK_WEBHOOK_SECRET` in Render. The wallet shows the payment form when the secret key is present and an honest unavailable notice when it is not.
 - Legacy Anthropic/Claude and TheKclaut integrations were removed.
 
 ## Features

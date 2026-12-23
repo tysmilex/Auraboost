@@ -131,7 +131,7 @@ function Dashboard() {
           <div className="text-[10px] font-bold uppercase tracking-wider text-primary-dark sm:text-xs">Wallet</div>
           <div className="mt-1 text-lg font-black sm:text-xl">Check balance and history</div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Self-serve funding is paused while payment setup is completed. Use a support ticket to add funds.
+            Add funds with Paystack, then check your balance and transaction history.
           </p>
           <div className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary-dark">Open wallet <ArrowRight className="h-4 w-4" aria-hidden="true" /></div>
         </Link>

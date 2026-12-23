@@ -8,10 +8,11 @@
  * It reports variable NAMES and effects only. It never prints or returns a
  * value, a length or a prefix.
  *
- * Paystack is intentionally inactive until its credentials and API access are
- * available, so PAYSTACK_SECRET_KEY is not a requirement here. N1 Panel is the
- * single active supplier; its API key lives in the server-only
- * provider_credentials table and is checked by /api/health.
+ * Paystack keys are optional here so the site stays up while keys are being
+ * connected. When they are missing, online wallet funding is off and
+ * /api/health lists them as degraded. N1 Panel is the single active supplier;
+ * its API key lives in the server-only provider_credentials table and is
+ * checked by /api/health.
  */
 
 type EnvMap = Record<string, string | undefined>;
@@ -66,6 +67,24 @@ const REQUIREMENTS: Requirement[] = [
     required: false,
     builtAtBuild: false,
     effect: "the background sync timers (they answer 503 without it)",
+  },
+  {
+    names: ["PAYSTACK_SECRET_KEY"],
+    required: false,
+    builtAtBuild: false,
+    effect: "online wallet funding through Paystack (initialization, verification, webhooks)",
+  },
+  {
+    names: ["PAYSTACK_PUBLIC_KEY"],
+    required: false,
+    builtAtBuild: false,
+    effect: "the Paystack public key for the frontend",
+  },
+  {
+    names: ["PAYSTACK_WEBHOOK_SECRET"],
+    required: false,
+    builtAtBuild: false,
+    effect: "Paystack-Signature webhook checks (falls back to PAYSTACK_SECRET_KEY for the legacy header)",
   },
 ];
 

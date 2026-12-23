@@ -20,7 +20,7 @@ Secret (set in Render only):
 
 **Not required on Render:**
 - No supplier key is needed. N1 Panel is the only active supplier and its API key is stored in the server-only `provider_credentials` table via Admin → N1 Panel → save key.
-- No `PAYSTACK_SECRET_KEY` is required. Online card funding is intentionally inactive and the wallet says so. Do not add the key until Paystack access is ready; the payment code remains inactive without it.
+- Paystack keys are optional at boot. Without `PAYSTACK_SECRET_KEY`, online funding stays off and the wallet shows an unavailable notice. Section 6 lists the three Paystack keys.
 - Legacy `THEKCLAUT_API_KEY`, `ANTHROPIC_API_KEY` and Claude/Anthropic dependencies were removed.
 
 ## 2a. Configuration check
@@ -29,7 +29,7 @@ Secret (set in Render only):
 - `503 {"ok":false,"missing":[...]}` — the site cannot work until the value is set.
 - `degraded` lists optional features that are off, such as timers without `CRON_SECRET`.
 - `suppliers` lists each supplier, its active state, whether a credential is saved, and monitoring status (`connected`, `disconnected`, `authentication_failure`, `api_unavailable`, `sync_failure`, `credentials_missing`).
-- `paystack` reports `enabled` and `mode: "inactive"`.
+- `paystack` reports `enabled`, `mode` (`inactive`, `test` or `live`), `publicKeyConfigured`, `webhookSigningSecretConfigured`, `webhookVerification` and the live callback/webhook URLs.
 
 `VITE_*` values are baked in at **build** time. If one is added after a deploy, redeploy; health reports that as a warning.
 
@@ -45,11 +45,28 @@ Sign up on the site, confirm the email, then run `docs/make-first-admin.sql` in 
 ## 5. Background timers
 The timers in the database read the site address and password from Supabase Vault (`site_url`, `cron_secret`). Make sure `site_url = https://auraboost.online` and Render's `CRON_SECRET` equals the Vault `cron_secret`.
 
-## 6. Paystack (inactive until restored)
-Do not configure the webhook or secret key yet. When Paystack access is restored:
-1. Add `PAYSTACK_SECRET_KEY` in Render.
-2. Set the webhook to `https://auraboost.online/api/public/hooks/paystack`.
-3. Verify a small live funding flow and wallet credit before announcing online funding as available.
+## 6. Paystack live wallet funding
+Set these in Render → Auraboost → Environment:
+- `PAYSTACK_SECRET_KEY` = Paystack Live Secret Key (`sk_live_...`). Server only. Never put it in Git or the browser.
+- `PAYSTACK_PUBLIC_KEY` = Paystack Live Public Key (`pk_live_...`). Safe for the browser.
+- `PAYSTACK_WEBHOOK_SECRET` = Paystack Dashboard → Developers → API configuration → Webhook signing secret (`whsec_...`).
+
+Paystack Live Mode dashboard URLs:
+- Callback URL: `https://auraboost.online/api/paystack/callback`
+- Webhook URL: `https://auraboost.online/api/paystack/webhook`
+
+The old `https://auraboost.online/api/public/hooks/paystack` URL still works as an alias.
+
+How the money flow works:
+1. The wallet page asks the server to start a payment. The server saves the payment row, then calls Paystack Initialize.
+2. Paystack sends the customer to its checkout page.
+3. Paystack redirects back to `/api/paystack/callback?reference=...`. The server verifies the reference with Paystack and settles it.
+4. Paystack also sends `charge.success` to `/api/paystack/webhook`. The webhook checks the signature on the raw body, verifies the transaction with Paystack, then settles it.
+5. `settle_paystack_payment` checks status, amount, currency and the customer, and credits the wallet once. A unique reference index stops duplicate credits.
+
+Check `GET /api/health` after deploy. `paystack.mode` must be `live`, `publicKeyConfigured` and `webhookSigningSecretConfigured` must be true.
+
+Test with a small live top-up and one small SMM order before announcing that online funding is ready.
 
 ## 7. N1 Panel and pricing
 N1 Panel is the only supplier. Pricing: supplier USD price per 1,000 × daily USD→NGN rate × 1.25 (25% markup). Change markup or refresh the rate in `/control-panel` → Catalog → Markup. The customer price is computed in `public.customer_price_per_1k` and charged from the wallet in `place_product_order`.

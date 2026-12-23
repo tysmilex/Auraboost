@@ -10,13 +10,21 @@ const BASE = {
   SUPABASE_PUBLISHABLE_KEY: "public-key",
 };
 
-test("required runtime and build configuration passes without Paystack or legacy supplier keys", () => {
+test("required runtime and build configuration passes and lists missing Paystack keys as optional", () => {
   const status = evaluateEnv(BASE, BASE);
   assert.equal(status.ok, true);
   assert.deepEqual(status.missing, []);
   assert.equal(
     status.degraded.some((item) => item.name === "PAYSTACK_SECRET_KEY"),
-    false,
+    true,
+  );
+  assert.equal(
+    status.degraded.some((item) => item.name === "PAYSTACK_PUBLIC_KEY"),
+    true,
+  );
+  assert.equal(
+    status.degraded.some((item) => item.name === "PAYSTACK_WEBHOOK_SECRET"),
+    true,
   );
   assert.equal(
     status.degraded.some((item) => item.name.includes("ANTHROPIC")),
@@ -26,6 +34,18 @@ test("required runtime and build configuration passes without Paystack or legacy
     status.degraded.some((item) => item.name.includes("THEKCLAUT")),
     false,
   );
+});
+
+test("setting all Paystack keys removes them from degraded", () => {
+  const withPaystack = {
+    ...BASE,
+    PAYSTACK_SECRET_KEY: "set",
+    PAYSTACK_PUBLIC_KEY: "set",
+    PAYSTACK_WEBHOOK_SECRET: "set",
+  };
+  const status = evaluateEnv(withPaystack, withPaystack);
+  assert.equal(status.ok, true);
+  assert.equal(status.degraded.some((item) => item.name.startsWith("PAYSTACK")), false);
 });
 
 test("missing server service key is reported as required", () => {

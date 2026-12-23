@@ -42,7 +42,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     heading: "Wallet and payments",
     paragraphs: [
       "Orders are paid from your AuraBoost wallet balance. Prices are displayed per 1,000 units in the catalogue, and the total charge is shown before you confirm an order. Your wallet balance is a prepayment for services on AuraBoost only. It is not a bank deposit, does not earn interest and cannot be transferred to another account.",
-      "Self-serve card and bank funding is paused until payment setup is complete. While funding is paused, the wallet page says so and does not present a payment method as live. Wallet balances and transaction history remain available in your account.",
+      "You can add funds with Paystack from the Wallet page. Paystack processes the payment and AuraBoost does not store your card details. Your wallet is credited only after Paystack confirms the payment. If online funding is unavailable, the Wallet page says so and support can help.",
       "You are responsible for checking that the service, link and quantity are correct before you confirm. Orders are charged at the price shown at the time of placement.",
     ],
   },

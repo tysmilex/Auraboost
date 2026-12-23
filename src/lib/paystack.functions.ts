@@ -1,119 +1,188 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  PAYSTACK_CURRENCY,
+  PAYSTACK_MAX_NAIRA,
+  PAYSTACK_MIN_NAIRA,
+  cleanPaystackReference,
+  mapGatewayStatus,
+  paystackMode,
+  validateFundingAmount,
+} from "@/lib/paystack/paystack-rules";
 
-const PAYSTACK_BASE = "https://api.paystack.co";
-const UNAVAILABLE = "Online card funding is temporarily unavailable. Your wallet balance and transaction history are unchanged. Contact support for funding help.";
+const UNAVAILABLE =
+  "Online wallet funding is not available right now. Your balance and transaction history are unchanged. Contact support for funding help.";
 
 /**
- * Whether online card funding can start. Paystack is intentionally inactive
- * until its production credentials and API access are restored. Only a boolean
- * is returned; no configuration value is exposed.
+ * Whether online wallet funding can start, and the public key the browser may
+ * use. No secret value is returned.
  */
 export const getPaystackStatus = createServerFn({ method: "GET" }).handler(async () => {
-  return { enabled: Boolean(String(process.env.PAYSTACK_SECRET_KEY ?? "").trim()) };
+  const { getPaystackConfig, getCallbackUrl } = await import("@/lib/paystack/paystack.server");
+  const config = getPaystackConfig();
+  return {
+    enabled: config.enabled,
+    mode: paystackMode(config.secretKey),
+    publicKey: config.publicKey || null,
+    webhookSigningSecretConfigured: Boolean(config.webhookSecret),
+    callbackUrl: getCallbackUrl(),
+    currency: PAYSTACK_CURRENCY,
+    minAmount: PAYSTACK_MIN_NAIRA,
+    maxAmount: PAYSTACK_MAX_NAIRA,
+  };
 });
 
+/**
+ * Start a wallet top-up. The payment row is saved before Paystack is called,
+ * with the exact amount and the signed-in customer. The reference is created
+ * on the server so a browser cannot choose or reuse it.
+ */
 export const initPaystack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { amount: number; callbackUrl: string }) => {
-    if (!data || typeof data.amount !== "number" || data.amount < 100) {
-      throw new Error("Minimum funding is ₦100");
-    }
-    if (!data.callbackUrl || !/^https?:\/\//.test(data.callbackUrl)) {
-      throw new Error("Invalid callback URL");
-    }
-    const callback = new URL(data.callbackUrl);
-    const allowedOrigins = new Set(["https://auraboost.online"]);
-    if (process.env.NODE_ENV !== "production") {
-      allowedOrigins.add("http://localhost:3000");
-      allowedOrigins.add("http://127.0.0.1:3000");
-    }
-    if (!allowedOrigins.has(callback.origin) || callback.pathname !== "/wallet") {
-      throw new Error("Invalid callback URL");
-    }
-    return data;
+  .inputValidator((data: { amount: number | string }) => {
+    const check = validateFundingAmount(data?.amount);
+    if (!check.ok) throw new Error(check.error);
+    return { amount: check.amount, amountKobo: check.amountKobo };
   })
   .handler(async ({ data, context }) => {
-    const key = String(process.env.PAYSTACK_SECRET_KEY ?? "").trim();
-    if (!key) throw new Error(UNAVAILABLE);
+    const { getPaystackConfig, getCallbackUrl, initializePaystackTransaction } = await import(
+      "@/lib/paystack/paystack.server"
+    );
+    const config = getPaystackConfig();
+    if (!config.enabled) throw new Error(UNAVAILABLE);
 
-    const email = context.claims?.email as string | undefined;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+
+    let email = typeof context.claims?.email === "string" ? context.claims.email : "";
+    if (!email) {
+      const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      if (userError) throw new Error("User email missing");
+      email = userData.user?.email ?? "";
+    }
     if (!email) throw new Error("User email missing");
 
-    const res = await fetch(`${PAYSTACK_BASE}/transaction/initialize`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email,
-        amount: Math.round(data.amount * 100),
-        currency: "NGN",
-        callback_url: data.callbackUrl,
-        metadata: { user_id: context.userId, purpose: "wallet_funding" },
-      }),
+    const reference = `ab_${crypto.randomUUID().replace(/-/g, "")}`;
+    const { error: insertError } = await db.from("paystack_payments").insert({
+      user_id: context.userId,
+      reference,
+      amount: data.amount,
+      amount_kobo: data.amountKobo,
+      currency: PAYSTACK_CURRENCY,
+      customer_email: email,
+      status: "initialized",
+      metadata: { purpose: "wallet_funding" },
     });
-    const json = (await res.json()) as {
-      status: boolean;
-      message: string;
-      data?: { authorization_url: string; reference: string; access_code: string };
-    };
-    if (!res.ok || !json.status || !json.data) {
-      throw new Error(json.message || "Failed to initialize Paystack transaction");
+    if (insertError) throw new Error("Could not start the payment. Please try again.");
+
+    try {
+      const initialized = await initializePaystackTransaction({
+        email,
+        amountKobo: data.amountKobo,
+        reference,
+        callbackUrl: getCallbackUrl(),
+        metadata: { user_id: context.userId, purpose: "wallet_funding", reference },
+        secretKey: config.secretKey,
+      });
+
+      await db
+        .from("paystack_payments")
+        .update({
+          status: "pending",
+          access_code: initialized.access_code || null,
+          authorization_url: initialized.authorization_url,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("reference", reference);
+
+      return {
+        authorization_url: initialized.authorization_url,
+        reference: initialized.reference,
+        amount: data.amount,
+      };
+    } catch (error: any) {
+      const message = String(error?.message ?? "Paystack initialization failed").slice(0, 300);
+      await db
+        .from("paystack_payments")
+        .update({
+          status: "failed",
+          gateway_response: message,
+          verified_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("reference", reference);
+      console.error("[paystack] initialization failed:", message);
+      throw new Error("Could not start Paystack payment. Please try again. No money was taken.");
     }
-    return {
-      authorization_url: json.data.authorization_url,
-      reference: json.data.reference,
-    };
   });
 
+/**
+ * Confirm a payment with Paystack, then credit the signed-in customer's wallet
+ * once. The browser redirect is never trusted: the amount, currency and status
+ * come from Paystack and are checked again in the database.
+ */
 export const verifyPaystack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { reference: string }) => {
-    if (!data?.reference) throw new Error("Reference required");
-    return data;
+    const reference = cleanPaystackReference(data?.reference);
+    if (!reference) throw new Error("A valid payment reference is required.");
+    return { reference };
   })
   .handler(async ({ data, context }) => {
-    const key = String(process.env.PAYSTACK_SECRET_KEY ?? "").trim();
-    if (!key) throw new Error(UNAVAILABLE);
-
-    const res = await fetch(
-      `${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(data.reference)}`,
-      { headers: { Authorization: `Bearer ${key}` } },
+    const { getPaystackConfig, settleVerifiedPaystackPayment, verifyPaystackTransaction } = await import(
+      "@/lib/paystack/paystack.server"
     );
-    const json = (await res.json()) as {
-      status: boolean;
-      message: string;
-      data?: {
-        status: string;
-        amount: number;
-        currency: string;
-        reference: string;
-        metadata?: { user_id?: string };
-      };
-    };
-    if (!res.ok || !json.status || !json.data) {
-      throw new Error(json.message || "Verification failed");
-    }
-    if (json.data.status !== "success") {
-      return { credited: false, status: json.data.status };
-    }
-    if (String(json.data.currency ?? "NGN").toUpperCase() !== "NGN") {
-      return { credited: false, status: "unsupported_currency" };
-    }
-    const amountNaira = json.data.amount / 100;
-    const targetUserId = json.data.metadata?.user_id || context.userId;
-    if (targetUserId !== context.userId) {
-      throw new Error("Reference does not belong to this user");
-    }
+    const config = getPaystackConfig();
+    if (!config.enabled) throw new Error(UNAVAILABLE);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.rpc("credit_wallet_paystack", {
-      p_user_id: targetUserId,
-      p_amount: amountNaira,
-      p_reference: json.data.reference,
-    });
-    if (error) throw new Error(error.message);
-    return { credited: true, amount: amountNaira, reference: json.data.reference };
+    const db = supabaseAdmin as any;
+
+    const { data: payment, error: paymentError } = await db
+      .from("paystack_payments")
+      .select("reference, amount, status, credited_at")
+      .eq("reference", data.reference)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (paymentError) throw new Error(paymentError.message);
+    if (!payment) throw new Error("Payment not found for this account.");
+
+    const fetchBalance = async () => {
+      const { data: wallet } = await db.from("wallets").select("balance").eq("user_id", context.userId).maybeSingle();
+      return Number(wallet?.balance ?? 0);
+    };
+
+    if (payment.status === "success" && payment.credited_at) {
+      return {
+        ok: true,
+        credited: false,
+        alreadyCredited: true,
+        status: "success",
+        amount: Number(payment.amount),
+        reference: data.reference,
+        balance: await fetchBalance(),
+      };
+    }
+
+    let verified;
+    try {
+      verified = await verifyPaystackTransaction(data.reference, config.secretKey);
+    } catch (error: any) {
+      console.error("[paystack] verify failed:", String(error?.message ?? error));
+      throw new Error("We could not confirm this payment with Paystack right now. Please refresh the wallet in a moment.");
+    }
+
+    const result = await settleVerifiedPaystackPayment(data.reference, verified);
+    const balance = await fetchBalance();
+    const status = String(result.status ?? mapGatewayStatus(verified.status));
+    return {
+      ok: Boolean(result.ok),
+      credited: Boolean(result.credited),
+      alreadyCredited: Boolean(result.already_credited),
+      status,
+      amount: Number(payment.amount),
+      reference: data.reference,
+      code: result.code ?? null,
+      balance,
+    };
   });

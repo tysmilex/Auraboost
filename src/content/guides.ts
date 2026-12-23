@@ -520,7 +520,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Payments and wallets",
         paragraphs: [
-          "Most panels use a wallet. You add funds, orders are charged from the balance, and the transaction appears in your history. On AuraBoost, wallet transactions and order charges are kept in your account so you can check them at any time. Self-serve funding is paused for now; Wallet shows the real balance and points you to support for funding help.",
+          "Most panels use a wallet. You add funds, orders are charged from the balance, and the transaction appears in your history. On AuraBoost, you can add funds with Paystack from Wallet. Wallet shows your real balance and every credit and charge. If online funding is unavailable, the page says so and support can help.",
         ],
       },
       {

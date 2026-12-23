@@ -41,6 +41,7 @@ const TABLES = [
   "orders",
   "transactions",
   "funding_requests",
+  "paystack_payments",
   "catalogue_alerts",
   "webhook_events",
   "support_tickets",

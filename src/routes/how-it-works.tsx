@@ -54,10 +54,10 @@ const STEPS = [
   {
     icon: CreditCard,
     title: "Check your wallet balance",
-    body: "Orders are paid from your AuraBoost wallet balance. Wallet shows your balance and every transaction. Self-serve funding is paused until payment setup is complete, and the page says so clearly.",
+    body: "Orders are paid from your AuraBoost wallet balance. Wallet shows your balance and every transaction. You can add funds with Paystack, and the wallet updates only after Paystack confirms the payment.",
     points: [
-      "Wallet shows the real balance; it never shows a payment method that is switched off.",
-      "To add funds while funding is paused, open a support ticket for the current instructions.",
+      "Wallet shows your real balance and each Paystack top-up.",
+      "Choose Continue to Paystack from Wallet to add funds.",
       "Your balance and every wallet transaction appear under Wallet.",
     ],
   },
