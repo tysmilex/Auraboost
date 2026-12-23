@@ -6,7 +6,7 @@ Imported on 9 December 2026 from the live N1 Panel API.
 - Platforms: **13**
 - Categories: **120**
 - Published to customers: **0** (waiting for review)
-- Provider currency: USD, markup 25%, dollar rate in use: 1 USD = 1,344.4702 NGN
+- Provider currency: USD, markup 15%, dollar rate in use: 1 USD = 1,344.4702 NGN
 - N1 Panel account balance at import: 0.0013470 USD
 - API key: stored server-side in `provider_credentials`; never in the browser or the repository
 

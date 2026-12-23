@@ -35,7 +35,7 @@ const PLATFORM_META: Record<string, { icon: any; color: string }> = {
   Reddit: { icon: MessageSquareQuote, color: "#FF4500" },
 };
 
-const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#b84800" };
+const platformMeta = (name: string) => PLATFORM_META[name] ?? { icon: Sparkles, color: "#ff6a00" };
 
 export function ServicesShowcase() {
   const { format } = useCurrency();

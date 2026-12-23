@@ -60,7 +60,7 @@ export async function loadN1Provider(): Promise<N1Provider> {
   return data as N1Provider;
 }
 
-/** The markup actually used for N1 Panel: the provider row, else 25%. */
+/** The markup actually used for N1 Panel: the provider row, else 15%. */
 export function n1Markup(provider: N1Provider): number {
   const value = Number(provider.markup_percent);
   return Number.isFinite(value) && value >= 0 ? value : N1_DEFAULT_MARKUP;

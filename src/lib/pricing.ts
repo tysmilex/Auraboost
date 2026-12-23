@@ -8,16 +8,16 @@
  *  3. Customer price per 1,000 = Naira price x (1 + markup).
  *
  * Active supplier:
- *   N1 Panel (US dollars): +25% on everything, using the daily dollar rate.
+ *   N1 Panel (US dollars): +15% on everything, using the daily dollar rate.
  * The tier fields remain generic so another supplier can use a high-price tier
  * without code changes.
  */
-export const DEFAULT_MARKUP = 0.2;
+export const DEFAULT_MARKUP = 0.15;
 
 export type ProviderPricing = {
   currency: string; // "NGN", "USD", ...
   fxToNgn: number; // Naira for 1 unit of the supplier's currency (1 for NGN)
-  markup: number; // normal markup, e.g. 0.20 = 20%
+  markup: number; // normal markup, e.g. 0.15 = 15%
   markupHigh: number | null; // markup for prices at/above the threshold, e.g. 0.13
   thresholdNgn: number | null; // threshold in Naira per 1,000, e.g. 5000
 };

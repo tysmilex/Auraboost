@@ -1,7 +1,5 @@
 import {
-  BadgeCheck,
   Clock3,
-  FileText,
   Gauge,
   Info,
   ShieldAlert,
@@ -81,7 +79,6 @@ export function ServiceDetails({ service }: { service: MarketplaceService }) {
   const f = service.facts;
   const guaranteeText = service.guarantee_text || "No";
   const hasGuarantee = guaranteeText.toLowerCase() !== "no";
-  const note = (service.description ?? "").trim();
 
   return (
     <section className="space-y-3" aria-label="Service description">
@@ -127,42 +124,18 @@ export function ServiceDetails({ service }: { service: MarketplaceService }) {
         <span className="font-semibold tabular-nums">{format(service.price_per_1k_ngn)}</span>
       </div>
 
-      <div className="rounded-xl border border-border bg-background p-3">
-        <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-          <FileText className="h-3.5 w-3.5" aria-hidden="true" /> Description and notes
+      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+        <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:text-amber-300">
+          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Conditions
         </h4>
-        <p className="mt-1.5 whitespace-pre-line break-words text-[12px] leading-relaxed text-foreground/85">
-          {note || `${service.display_name} from the ${service.platform} ${service.subcategory} category. Delivery facts above come directly from the supplier's service page.`}
-        </p>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-          <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-800 dark:text-emerald-300">
-            <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> What you get
-          </h4>
-          <ul className="mt-2 space-y-1.5">
-            {f.benefits.map((item) => (
-              <li key={item} className="flex gap-2 break-words text-[11px] leading-relaxed text-emerald-900/90 dark:text-emerald-200/90">
-                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-          <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-800 dark:text-amber-300">
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Conditions
-          </h4>
-          <ul className="mt-2 space-y-1.5">
-            {f.conditions.map((item) => (
-              <li key={item} className="flex gap-2 break-words text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/90">
-                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="mt-2 space-y-1.5">
+          {f.conditions.map((item) => (
+            <li key={item} className="flex gap-2 break-words text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
+              {item}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

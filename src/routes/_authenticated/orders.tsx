@@ -306,7 +306,7 @@ function OrdersPage() {
                         aria-label="Select all orders on this page"
                         checked={paged.length > 0 && paged.every((order: any) => selected.has(String(order.id)))}
                         onChange={toggleAllOnPage}
-                        className="h-4 w-4 accent-[#b84800]"
+                        className="h-4 w-4 accent-[#ff6a00]"
                       />
                     </th>
                     <th className="px-3 py-2.5 text-left">ID</th>
@@ -332,7 +332,7 @@ function OrdersPage() {
                             aria-label={`Select order ${id}`}
                             checked={selected.has(id)}
                             onChange={() => toggleSelected(id)}
-                            className="h-4 w-4 accent-[#b84800]"
+                            className="h-4 w-4 accent-[#ff6a00]"
                           />
                         </td>
                         <td className="px-3 py-3 align-top">

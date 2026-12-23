@@ -35,7 +35,7 @@ BEGIN
 
   log := log || E'--- B. Pricing and refunds (Agent A) ---\n';
   o2 := public.place_product_order(cust, pn, 'https://x.example/n', 1000);
-  log := log || 'B1 N1Panel $2.00/1k x1000 at the stored dollar rate: charged ' || o2.price || ', real cost ' || o2.provider_cost_ngn || E' (want 3361.18 / 2688.94 only while the rate is 1344.4702; otherwise check price = 2 x rate x 1.25)\n';
+  log := log || 'B1 N1Panel $2.00/1k x1000 at the stored dollar rate: charged ' || o2.price || ', real cost ' || o2.provider_cost_ngn || E' (want 3092.28 / 2688.94 only while the rate is 1344.4702; otherwise check price = 2 x rate x 1.15)\n';
   log := log || 'B2 TheKclaut tiers: 4999 -> ' || public.customer_price_per_1k('thekclaut',4999) || ', 5000 -> ' || public.customer_price_per_1k('thekclaut',5000) || E' (want 5998.8000 / 5650.0000)\n';
   r := public.refund_order_to_total(o.id, o.price, 'review', 'refunded');
   log := log || 'B3 refund paid ' || r;

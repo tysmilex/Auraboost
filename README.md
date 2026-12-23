@@ -31,4 +31,4 @@ See `.env.example`. The values starting with `VITE_` are baked into the website 
 - Backup script and guarded restore helper in `scripts/supabase-backup.mjs`; see `docs/BACKUP-RECOVERY.md`.
 
 ## Deploying
-Follow `docs/DEPLOY-RENDER.md`. Pricing rules: N1 Panel supplier price in USD × daily dollar rate × 1.25 (25% markup). Run `npm test` for pricing, drip-feed, loyalty, order-link and environment tests.
+Follow `docs/DEPLOY-RENDER.md`. Pricing rules: N1 Panel supplier price in USD × daily dollar rate × 1.15 (15% markup). Run `npm test` for pricing, drip-feed, loyalty, order-link and environment tests.

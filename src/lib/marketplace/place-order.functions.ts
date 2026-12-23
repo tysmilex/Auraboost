@@ -98,7 +98,7 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
         p_order_id: (order as any).id,
         p_target_total: price,
         p_reason: "Refund: order amount is below the N1.00 minimum",
-        p_new_status: "cancelled",
+        p_new_status: "failed",
       });
       return {
         ok: false as const,
@@ -146,6 +146,7 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
         .update({
           error_message: "We couldn't process this order, and your wallet has been refunded.",
           admin_notes: `Provider submit failed: ${e.message}`,
+          provider_status: "Rejected",
           updated_at: new Date().toISOString(),
         })
         .eq("id", (order as any).id);
@@ -154,7 +155,7 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
         p_order_id: (order as any).id,
         p_target_total: price,
         p_reason: "Refund: order could not be processed",
-        p_new_status: "cancelled",
+        p_new_status: "failed",
       });
       if (refundErr) console.error("[placeMarketplaceOrder] refund failed for order", (order as any).id, refundErr.message);
 

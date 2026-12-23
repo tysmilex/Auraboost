@@ -6,7 +6,7 @@ export function Placeholder({ title, description }: { title: string; description
       <h1 className="text-2xl sm:text-3xl font-black">{title}</h1>
       <p className="text-muted-foreground mt-1">{description ?? "This page is coming soon."}</p>
       <div className="mt-8 rounded-3xl border border-dashed border-border bg-card p-10 flex flex-col items-center justify-center text-center gap-3">
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#fff4ee] text-[#ff6b35]">
+        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#fff2eb] text-[#ff6a00]">
           <Construction className="h-6 w-6" />
         </div>
         <div className="font-bold">Coming soon</div>

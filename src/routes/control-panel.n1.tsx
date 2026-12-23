@@ -162,7 +162,7 @@ function N1CataloguePage() {
   const rows = pageData?.rows ?? [];
   const total = pageData?.count ?? 0;
   const pages = Math.max(1, Math.ceil(total / limit));
-  const markupPercent = pageData?.markup ?? head?.markup ?? 0.25;
+  const markupPercent = pageData?.markup ?? head?.markup ?? 0.15;
   const fx = pageData?.fxRateToNgn ?? head?.fxRateToNgn ?? 0;
 
   const allOnPage = useMemo(

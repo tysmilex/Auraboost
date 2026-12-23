@@ -61,7 +61,8 @@ export function OrderPanel({
   const submitting = useRef(false);
 
   const [link, setLink] = useState("");
-  const [qty, setQty] = useState(service.min_order);
+  // Keep the quantity as text so the field can be cleared and typed into normally.
+  const [qtyInput, setQtyInput] = useState(String(service.min_order));
   const [dripOn, setDripOn] = useState(false);
   const [runs, setRuns] = useState(2);
   const [interval, setIntervalMinutes] = useState(60);
@@ -71,13 +72,14 @@ export function OrderPanel({
 
   useEffect(() => {
     setLink("");
-    setQty(service.min_order);
+    setQtyInput(String(service.min_order));
     setDripOn(false);
     setRuns(2);
     setIntervalMinutes(60);
     setAttempted(false);
   }, [service.id, service.min_order]);
 
+  const qty = qtyInput.trim() === "" ? 0 : Math.trunc(Number(qtyInput));
   const charge = orderChargeNgn(service.price_per_1k_ngn, qty);
   const linkCheck = validateOrderLink(link, service.platform);
   const qtyCheck = validateQuantity(qty, service.min_order, service.max_order);
@@ -95,10 +97,16 @@ export function OrderPanel({
   const showProblem =
     attempted ||
     (link.length > 0 && !linkCheck.ok) ||
-    (qty > 0 && !qtyCheck.ok) ||
+    (qtyInput.trim() !== "" && !qtyCheck.ok) ||
     (dripOn && !dripOk) ||
     (qty > 0 && !chargeOk) ||
     !fundsOk;
+
+  function changeQuantity(value: string) {
+    // Digits only, with no leading zero. An empty field stays empty while typing.
+    const digits = value.replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
+    setQtyInput(digits);
+  }
 
   const problem = !link.trim()
     ? "Paste the link or username to continue."
@@ -170,7 +178,7 @@ export function OrderPanel({
       qc.invalidateQueries({ queryKey: ["marketplace"] });
       qc.invalidateQueries({ queryKey: ["loyalty"] });
       setLink("");
-      setQty(service.min_order);
+      setQtyInput(String(service.min_order));
       setDripOn(false);
       setRuns(2);
       setIntervalMinutes(60);
@@ -335,12 +343,14 @@ export function OrderPanel({
           </div>
           <input
             id="order-qty"
-            type="number"
+            type="text"
             inputMode="numeric"
-            value={qty}
-            min={service.min_order}
-            max={service.max_order}
-            onChange={(event) => setQty(Math.max(0, Math.trunc(Number(event.target.value) || 0)))}
+            pattern="[0-9]*"
+            autoComplete="off"
+            value={qtyInput}
+            placeholder={String(service.min_order)}
+            onChange={(event) => changeQuantity(event.target.value)}
+            aria-describedby="order-qty-help"
             className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 sm:h-11 sm:text-sm"
           />
           <div className="flex flex-wrap gap-1.5">
@@ -348,7 +358,7 @@ export function OrderPanel({
               <button
                 key={n}
                 type="button"
-                onClick={() => setQty(n)}
+                onClick={() => setQtyInput(String(n))}
                 className={`min-h-11 rounded-full border px-3.5 text-[12px] font-semibold tabular-nums transition-colors ${
                   qty === n ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40"
                 }`}
@@ -357,7 +367,7 @@ export function OrderPanel({
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p id="order-qty-help" className="text-[11px] text-muted-foreground">
             Enter a whole number from {service.min_order.toLocaleString()} to {service.max_order.toLocaleString()}.
           </p>
         </div>
@@ -370,7 +380,7 @@ export function OrderPanel({
               checked={dripOn}
               disabled={!dripSupported}
               onChange={(event) => setDripOn(event.target.checked)}
-              className="mt-0.5 h-5 w-5 accent-[#b84800]"
+              className="mt-0.5 h-5 w-5 accent-[#ff6a00]"
             />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-[12px] font-semibold">

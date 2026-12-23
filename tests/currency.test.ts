@@ -36,11 +36,11 @@ test("only currencies with a real rate are offered, with NGN first for the settl
 });
 
 test("the markup-then-convert formula gives the price the customer sees", () => {
-  // N1 Panel charges 10 USD. AuraBoost sells at 25% markup = 12.50 USD.
-  const base = 10 * 1.25;
-  assert.equal(convert(base, "USD", "USD", FX), 12.5);
-  assert.equal(convert(base, "USD", "NGN", FX), 18750);
-  assert.equal(convert(base, "USD", "EUR", FX), 11.25);
+  // N1 Panel charges 10 USD. AuraBoost sells at 15% markup = 11.50 USD.
+  const base = 10 * 1.15;
+  assert.equal(convert(base, "USD", "USD", FX), 11.5);
+  assert.equal(convert(base, "USD", "NGN", FX), 17250);
+  assert.equal(convert(base, "USD", "EUR", FX), 10.35);
 });
 
 test("rounding rules are explicit", () => {

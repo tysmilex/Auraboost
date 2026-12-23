@@ -88,7 +88,7 @@ export const getMarketplaceCatalogue = createServerFn({ method: "GET" })
     for (const row of ps) specByKey.set(`${row.provider}::${row.service_id}`, row);
 
     const { data: settings } = await db.from("app_settings").select("markup_percent").eq("id", 1).maybeSingle();
-    const fallbackMarkup = Number(settings?.markup_percent ?? 0.2);
+    const fallbackMarkup = Number(settings?.markup_percent ?? 0.15);
     const { data: providerRows } = await db
       .from("providers")
       .select("code, markup_percent, markup_percent_high, markup_threshold_ngn, currency, fx_rate_to_ngn");

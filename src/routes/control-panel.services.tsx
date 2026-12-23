@@ -115,7 +115,7 @@ function ServicesPage() {
               {filtered.map((p: any) => {
                 const cost = Number(p.cost_per_1k_ngn ?? p.cost_per_1k ?? 0);
                 const pMarkup = Number(
-                  (products.data as any)?.markup_by_provider?.[p.provider] ?? products.data?.markup_percent ?? 0.2,
+                  (products.data as any)?.markup_by_provider?.[p.provider] ?? products.data?.markup_percent ?? 0.15,
                 );
                 const globalPrice = p.selling_per_1k != null ? Number(p.selling_per_1k) : cost * (1 + pMarkup);
                 const effectivePrice = p.price_override_per_1k != null ? Number(p.price_override_per_1k) : globalPrice;

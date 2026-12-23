@@ -178,7 +178,7 @@ async function buildProductList(data: { includeInactive?: boolean; platform?: st
   for (const r of psRows ?? []) psMap.set(`${r.provider}::${r.service_id}`, r);
 
   const { data: settings } = await supabaseAdmin.from("app_settings").select("markup_percent").eq("id", 1).maybeSingle();
-  const defaultMarkup = Number(settings?.markup_percent ?? 0.2);
+  const defaultMarkup = Number(settings?.markup_percent ?? 0.15);
   const { data: providerRows } = await supabaseAdmin.from("providers").select("code, markup_percent, markup_percent_high, markup_threshold_ngn, currency, fx_rate_to_ngn");
   const pricingByProvider = new Map<string, ProviderPricing>();
   const markupByProvider = new Map<string, number>();
@@ -388,7 +388,7 @@ export const getMarkup = createServerFn({ method: "GET" })
     const { data } = await supabaseAdmin.from("app_settings").select("markup_percent").eq("id", 1).maybeSingle();
     const { data: provs } = await supabaseAdmin
       .from("providers").select("code, name, markup_percent, markup_percent_high, markup_threshold_ngn, is_active, currency, fx_rate_to_ngn, fx_auto, fx_updated_at, fx_source").order("code");
-    const fallback = Number(data?.markup_percent ?? 0.2);
+    const fallback = Number(data?.markup_percent ?? 0.15);
     return {
       markup_percent: fallback,
       providers: (provs ?? []).map((p: any) => ({
@@ -533,13 +533,14 @@ export const placeProductOrder = createServerFn({ method: "POST" })
       await supabaseAdmin.from("orders").update({
         error_message: "We couldn't process this order, and your wallet has been refunded.",
         admin_notes: `Provider submit failed: ${e.message}`,
+        provider_status: "Rejected",
         updated_at: new Date().toISOString(),
       }).eq("id", (order as any).id);
       const { error: refundErr } = await supabaseAdmin.rpc("refund_order_to_total", {
         p_order_id: (order as any).id,
         p_target_total: Number((order as any).price),
         p_reason: "Refund: order could not be processed",
-        p_new_status: "cancelled",
+        p_new_status: "failed",
       });
       if (refundErr) console.error("[placeProductOrder] refund failed for order", (order as any).id, refundErr.message);
       // The customer never sees the supplier's own error text.

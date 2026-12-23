@@ -121,13 +121,14 @@ export const submitOrderToProvider = createServerFn({ method: "POST" })
     await supabaseAdmin.from("orders").update({
       error_message: "We couldn't process this order, and your wallet has been refunded.",
       admin_notes: addNote((order as any).admin_notes, `Provider submit failed: ${errMsg}`),
+      provider_status: "Rejected",
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
     const { error: refundErr } = await supabaseAdmin.rpc("refund_order_to_total", {
       p_order_id: order.id,
       p_target_total: Number(order.price),
       p_reason: "Refund: order could not be processed",
-      p_new_status: "refunded",
+      p_new_status: "failed",
     });
     if (refundErr) console.error("[submitOrderToProvider] refund failed for order", order.id, refundErr.message);
     throw new Error(errMsg);
@@ -297,7 +298,7 @@ function detectPlatform(category: string, name: string): string {
 async function fetchAppSettings(supabaseAdmin: any) {
   const { data } = await supabaseAdmin.from("app_settings").select("fx_rate_ngn_per_usd, markup_multiplier").eq("id", 1).maybeSingle();
   const fx = Number(data?.fx_rate_ngn_per_usd ?? 1600);
-  const markup = Number(data?.markup_multiplier ?? 1.8);
+  const markup = Number(data?.markup_multiplier ?? 1.15);
   return { fx, markup };
 }
 

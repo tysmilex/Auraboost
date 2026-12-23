@@ -69,4 +69,4 @@ Check `GET /api/health` after deploy. `paystack.mode` must be `live`, `publicKey
 Test with a small live top-up and one small SMM order before announcing that online funding is ready.
 
 ## 7. N1 Panel and pricing
-N1 Panel is the only supplier. Pricing: supplier USD price per 1,000 × daily USD→NGN rate × 1.25 (25% markup). Change markup or refresh the rate in `/control-panel` → Catalog → Markup. The customer price is computed in `public.customer_price_per_1k` and charged from the wallet in `place_product_order`.
+N1 Panel is the only supplier. Pricing: supplier USD price per 1,000 × daily USD→NGN rate × 1.15 (15% markup). Change markup or refresh the rate in `/control-panel` → Catalog → Markup. The customer price is computed in `public.customer_price_per_1k` and charged from the wallet in `place_product_order`.

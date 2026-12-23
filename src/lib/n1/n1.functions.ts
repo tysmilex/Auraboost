@@ -48,7 +48,7 @@ export type N1PriceView = {
   auraNgn: number;
 };
 
-/** Provider price -> 25% markup -> AuraBoost price, in dollars and in naira. */
+/** Provider price -> 15% markup -> AuraBoost price, in dollars and in naira. */
 export function n1PriceView(costUsd: number, markup = N1_DEFAULT_MARKUP, fxRateToNgn = 0): N1PriceView {
   const cost = Number.isFinite(Number(costUsd)) ? Number(costUsd) : 0;
   const rate = Number.isFinite(markup) && markup >= 0 ? markup : N1_DEFAULT_MARKUP;

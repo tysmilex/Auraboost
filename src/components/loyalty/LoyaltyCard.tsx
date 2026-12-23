@@ -64,7 +64,7 @@ export function LoyaltyCard({ userId }: { userId: string }) {
     .map((row: any) => ({ ...row, def: badgeDefinition(row.badge_code) }))
     .filter((row) => row.def.kind === "achievement");
   const Icon = levelIcon(current?.code ?? "starter");
-  const levelColor = current?.color ?? "#b84800";
+  const levelColor = current?.color ?? "#ff6a00";
 
   return (
     <section

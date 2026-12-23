@@ -62,7 +62,7 @@ Paystack wallet funding uses `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` and `P
 **Auth state:** 1 real account exists: the owner's (`toyofrancis@gmail.com`, email confirmed). It was made **admin on 2026-11-03** (the only admin). To add another admin later use `docs/make-first-admin.sql`. The admin area is `/control-panel` (log in with email + password; the account was created by normal signup, so the password is whatever the owner set).
 
 ## 6. Business rules (do not change without the owner)
-- **Pricing (per 1,000):** N1 Panel: **+25% on everything**, supplier USD price × daily dollar rate. A per-product `price_override_per_1k` beats the rule.
+- **Pricing (per 1,000):** N1 Panel: **+15% on everything**, supplier USD price × daily dollar rate. A per-product `price_override_per_1k` beats the rule.
   Implemented twice, kept identical: SQL `public.customer_price_per_1k()` (what is CHARGED) and `src/lib/pricing.ts` (what is DISPLAYED). Change both + tests together. Settings live in the `providers` table and the admin screen Catalog → Markup.
 - **Dollar rate:** `/api/public/hooks/sync-fx-rate` (daily timer) fetches USD→NGN (open dataset on jsDelivr, mirror on Cloudflare; the international market rate, ≈ official; street rate is ~3% higher), saves it to providers with `fx_auto=true`. Keeps the old rate if both sources fail; refuses a >15% jump (logs to `webhook_events`, provider `fx-rate`). Admin "Refresh now" button exists. Starting rate ₦1,344.4702 (2 Nov 2026).
 - **Import tools never freeze prices** (they used to, with no dollar conversion).

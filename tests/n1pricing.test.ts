@@ -26,26 +26,26 @@ const ROW = {
   dripfeed: false,
 };
 
-test("the default markup is 25%", () => {
-  assert.equal(N1_DEFAULT_MARKUP, 0.25);
+test("the default markup is 15%", () => {
+  assert.equal(N1_DEFAULT_MARKUP, 0.15);
 });
 
-test("selling price is the provider price plus 25%", () => {
-  assert.equal(sellingPriceUsd(1), 1.25);
-  assert.equal(sellingPriceUsd(2), 2.5);
-  assert.equal(sellingPriceUsd(10), 12.5);
-  assert.equal(sellingPriceUsd(100), 125);
+test("selling price is the provider price plus 15%", () => {
+  assert.equal(sellingPriceUsd(1), 1.15);
+  assert.equal(sellingPriceUsd(2), 2.3);
+  assert.equal(sellingPriceUsd(10), 11.5);
+  assert.equal(sellingPriceUsd(100), 115);
 });
 
 test("the markup amount is shown separately", () => {
-  assert.equal(markupAmountUsd(10), 2.5);
-  assert.equal(markupAmountUsd(50), 12.5);
+  assert.equal(markupAmountUsd(10), 1.5);
+  assert.equal(markupAmountUsd(50), 7.5);
 });
 
 test("a stored selling price is checked against the rule, so the markup is never doubled", () => {
-  // 10 -> 12.5 is correct once. 10 -> 15.625 would be a second markup.
-  assert.equal(priceIsConsistent(10, 12.5), true);
-  assert.equal(priceIsConsistent(10, 15.625), false);
+  // 10 -> 11.5 is correct once. 10 -> 13.225 would be a second markup.
+  assert.equal(priceIsConsistent(10, 11.5), true);
+  assert.equal(priceIsConsistent(10, 13.225), false);
 });
 
 test("a v2 service row is mapped without inventing data", () => {

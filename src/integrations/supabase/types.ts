@@ -870,6 +870,7 @@ export type Database = {
         | "completed"
         | "cancelled"
         | "refunded"
+        | "failed"
       refill_type: "no_refill" | "refill" | "non_drop"
       txn_type: "credit" | "debit"
     }
@@ -1014,6 +1015,7 @@ export const Constants = {
         "completed",
         "cancelled",
         "refunded",
+        "failed",
       ],
       refill_type: ["no_refill", "refill", "non_drop"],
       txn_type: ["credit", "debit"],

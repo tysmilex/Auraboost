@@ -84,7 +84,7 @@ service name states one (for example `[Refill 30D]`); it is read from the name, 
 ## Price rule
 
 - Provider price is per 1,000 units, in US dollars.
-- AuraBoost price per 1,000 = provider price x 1.25 (25% markup, stored in `providers.markup_percent`).
+- AuraBoost price per 1,000 = provider price x 1.15 (15% markup, stored in `providers.markup_percent`).
 - Naira price = AuraBoost dollar price x `providers.fx_rate_to_ngn`.
 - The markup is applied once, when the customer pays. The provider price is stored, never the marked-up price.
 - A price change at N1 Panel is recorded in history and reported to the admin; it never overwrites an approved or
