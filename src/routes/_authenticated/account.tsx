@@ -121,11 +121,11 @@ function AccountPage() {
       ) : accountQuery.isError ? (
         <div role="alert" className="border-l-4 border-destructive bg-muted px-4 py-3 text-sm">{accountQuery.error.message}</div>
       ) : !accountQuery.data ? null : (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
-          <section aria-labelledby="profile-heading">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+          <section aria-labelledby="profile-heading" className="min-w-0">
             <div className="mb-5 flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></div>
-              <div><h2 id="profile-heading" className="font-semibold">Personal details</h2><p className="text-sm text-muted-foreground">Update how your account appears.</p></div>
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></div>
+              <div className="min-w-0"><h2 id="profile-heading" className="font-semibold">Personal details</h2><p className="text-sm text-muted-foreground">Update how your account appears.</p></div>
             </div>
 
             <div className="mb-6 flex items-center gap-4">
@@ -141,24 +141,24 @@ function AccountPage() {
                 <div aria-hidden className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-muted text-xl font-semibold text-muted-foreground">{initials}</div>
               )}
               <div className="min-w-0">
-                <div className="break-words font-semibold">{displayNameValue || email}</div>
+                <div className="font-semibold [overflow-wrap:anywhere]">{displayNameValue || email}</div>
                 <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="break-all">{email}</span></div>
               </div>
             </div>
 
             <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); profileMutation.mutate(); }}>
-              <div className="space-y-2"><Label htmlFor="account-name">Display name</Label><Input id="account-name" autoComplete="name" maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={displayNameValue || "Your name"} /></div>
-              <div className="space-y-2"><Label htmlFor="account-email">Email address</Label><Input id="account-email" type="email" value={email} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email cannot be changed here.</p></div>
+              <div className="min-w-0 space-y-2"><Label htmlFor="account-name">Display name</Label><Input id="account-name" className="h-11 min-w-0 sm:h-9" autoComplete="name" maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={displayNameValue || "Your name"} /></div>
+              <div className="min-w-0 space-y-2"><Label htmlFor="account-email">Email address</Label><Input id="account-email" className="h-11 min-w-0 sm:h-9" type="email" value={email} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email cannot be changed here.</p></div>
               <Button type="submit" disabled={profileMutation.isPending}>
                 {profileMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save profile
               </Button>
             </form>
           </section>
 
-          <section aria-labelledby="security-heading" className="border-t border-border pt-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <section aria-labelledby="security-heading" className="min-w-0 border-t border-border pt-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
             <div className="mb-5 flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-md bg-accent text-accent-foreground"><ShieldCheck className="h-5 w-5" /></div>
-              <div><h2 id="security-heading" className="font-semibold">Sign-in & security</h2><p className="text-sm text-muted-foreground">Your email and password settings.</p></div>
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground"><ShieldCheck className="h-5 w-5" /></div>
+              <div className="min-w-0"><h2 id="security-heading" className="font-semibold">Sign-in & security</h2><p className="text-sm text-muted-foreground">Your email and password settings.</p></div>
             </div>
 
             <div className="mb-7 space-y-5 border-b border-border pb-6">
@@ -181,9 +181,9 @@ function AccountPage() {
             {hasEmailProvider ? (
               <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); passwordMutation.mutate(); }}>
                 <div className="flex items-center gap-2 font-medium"><KeyRound className="h-4 w-4" /> Change password</div>
-                <div className="space-y-2"><Label htmlFor="current-password">Current password</Label><Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></div>
-                <div className="space-y-2"><Label htmlFor="new-password">New password</Label><Input id="new-password" type={passwordVisible ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required /><Button type="button" variant="link" className="h-11 px-2 text-xs" onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? "Hide password" : "Show password"}</Button></div>
-                <div className="space-y-2"><Label htmlFor="confirm-new-password">Confirm new password</Label><Input id="confirm-new-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></div>
+                <div className="min-w-0 space-y-2"><Label htmlFor="current-password">Current password</Label><Input id="current-password" className="h-11 min-w-0 sm:h-9" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></div>
+                <div className="min-w-0 space-y-2"><Label htmlFor="new-password">New password</Label><Input id="new-password" className="h-11 min-w-0 sm:h-9" type={passwordVisible ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required /><Button type="button" variant="link" className="h-11 px-2 text-xs" onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? "Hide password" : "Show password"}</Button></div>
+                <div className="min-w-0 space-y-2"><Label htmlFor="confirm-new-password">Confirm new password</Label><Input id="confirm-new-password" className="h-11 min-w-0 sm:h-9" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></div>
                 <Button type="submit" variant="outline" disabled={passwordMutation.isPending}>
                   {passwordMutation.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Update password
                 </Button>

@@ -1,5 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  TICKET_CATEGORIES,
+  validateNewTicket,
+  validateTicketReply,
+  type SupportTicket,
+  type SupportTicketMessage,
+  type SupportTicketThread,
+  type TicketCategory,
+  type TicketStatus,
+} from "@/lib/support/ticket-rules";
+
+export { TICKET_CATEGORIES };
+export type {
+  SupportTicket,
+  SupportTicketMessage,
+  SupportTicketThread,
+  TicketCategory,
+  TicketStatus,
+};
 
 /**
  * Support tickets.
@@ -10,46 +29,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * read or write another customer's ticket.
  */
 
-export const TICKET_CATEGORIES = [
-  { value: "order", label: "Order problem" },
-  { value: "payment", label: "Payment or wallet" },
-  { value: "account", label: "Account or sign-in" },
-  { value: "service", label: "Service question" },
-  { value: "refund", label: "Refund request" },
-  { value: "other", label: "Something else" },
-] as const;
-
-export type TicketCategory = (typeof TICKET_CATEGORIES)[number]["value"];
-export type TicketStatus = "open" | "answered" | "closed";
-
-export type SupportTicket = {
-  id: string;
-  reference: string;
-  category: TicketCategory;
-  subject: string;
-  order_id: string | null;
-  status: TicketStatus;
-  created_at: string;
-  updated_at: string;
-};
-
-export type SupportTicketMessage = {
-  id: string;
-  ticket_id: string;
-  author_role: "customer" | "support";
-  body: string;
-  created_at: string;
-};
-
-export type SupportTicketThread = SupportTicket & { messages: SupportTicketMessage[] };
-
-const CATEGORY_VALUES = new Set<string>(TICKET_CATEGORIES.map((item) => item.value));
 const TICKET_FIELDS = "id, reference, category, subject, order_id, status, created_at, updated_at";
 const MESSAGE_FIELDS = "id, ticket_id, author_role, body, created_at";
-
-function cleanReference(value: string) {
-  return value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
-}
 
 function ticketError(error: { message?: string } | null | undefined) {
   const message = String(error?.message ?? "");
@@ -114,18 +95,8 @@ export const getMyTicket = createServerFn({ method: "GET" })
 export const createTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: { category: string; subject: string; orderId?: string; message: string }) => {
-      const category = String(d?.category ?? "");
-      if (!CATEGORY_VALUES.has(category)) throw new Error("Choose a ticket category.");
-      const subject = String(d?.subject ?? "").trim();
-      if (subject.length < 3) throw new Error("Add a short subject (at least 3 characters).");
-      if (subject.length > 160) throw new Error("Keep the subject to 160 characters or fewer.");
-      const message = String(d?.message ?? "").trim();
-      if (message.length < 10) throw new Error("Describe the issue in at least 10 characters.");
-      if (message.length > 5000) throw new Error("Keep the message to 5,000 characters or fewer.");
-      const orderId = d?.orderId ? cleanReference(String(d.orderId)) : "";
-      return { category, subject, message, orderId };
-    },
+    (d: { category: string; subject: string; orderId?: string; message: string }) =>
+      validateNewTicket(d),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -163,14 +134,7 @@ export const createTicket = createServerFn({ method: "POST" })
 
 export const replyToTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { ticketId: string; message: string }) => {
-    const ticketId = String(d?.ticketId ?? "");
-    if (!ticketId) throw new Error("Choose a ticket first.");
-    const message = String(d?.message ?? "").trim();
-    if (message.length < 1) throw new Error("Write a reply first.");
-    if (message.length > 5000) throw new Error("Keep the reply to 5,000 characters or fewer.");
-    return { ticketId, message };
-  })
+  .inputValidator((d: { ticketId: string; message: string }) => validateTicketReply(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
