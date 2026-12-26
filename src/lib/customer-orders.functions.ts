@@ -12,7 +12,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 
 const ORDER_COLUMNS =
-  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity, services(platform, name)";
+  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, refunded_amount, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity, services(platform, name)";
 
 export const listMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -25,6 +25,189 @@ export const listMyOrders = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return { orders: data ?? [] };
+  });
+
+export type CancelOrderResult =
+  | { ok: true; status: "cancelled" | "failed"; refunded: number; message: string }
+  | { ok: false; code: "ineligible" | "supplier_unavailable" | "pending_confirmation" | "error"; error: string };
+
+export const cancelMyOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) => {
+    if (!d?.orderId) throw new Error("Missing order id");
+    return { orderId: String(d.orderId) };
+  })
+  .handler(async ({ data, context }): Promise<CancelOrderResult> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const {
+      checkSupplierBeforeCancel,
+      localCancelIneligibleMessage,
+      parseCancelResponse,
+    } = await import("./marketplace/cancel-rules");
+
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .select(
+        "id, user_id, status, provider, provider_order_id, quantity, price, refunded_amount, provider_status, admin_notes",
+      )
+      .eq("id", data.orderId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) return { ok: false, code: "error", error: error.message };
+    if (!order) return { ok: false, code: "ineligible", error: "Order not found." };
+
+    const price = Number((order as any).price ?? 0);
+    const alreadyRefunded = Number((order as any).refunded_amount ?? 0);
+    const localMessage = localCancelIneligibleMessage(String((order as any).status), alreadyRefunded, price);
+    if (localMessage) return { ok: false, code: "ineligible", error: localMessage };
+
+    const rpc = (supabaseAdmin.rpc as any).bind(supabaseAdmin) as any;
+    const providerCode = String((order as any).provider ?? "n1panel");
+    const providerOrderId = String((order as any).provider_order_id ?? "");
+    const quantity = Number((order as any).quantity ?? 0);
+
+    async function finalize(providerStatus: string | null, note: string): Promise<CancelOrderResult> {
+      const { data: cancelled, error: rpcErr } = await rpc("customer_cancel_order", {
+        p_order_id: (order as any).id,
+        p_user_id: context.userId,
+        p_provider_status: providerStatus,
+        p_note: note,
+      });
+      if (rpcErr) {
+        return {
+          ok: false,
+          code: "error",
+          error: `The order could not be cancelled, and your wallet was not refunded: ${rpcErr.message}`,
+        };
+      }
+      const row = Array.isArray(cancelled) ? cancelled[0] : cancelled;
+      const refundedTotal = Number(row?.refunded_amount ?? price);
+      return {
+        ok: true,
+        status: "cancelled",
+        refunded: Math.max(0, refundedTotal - alreadyRefunded),
+        message: "Your order was cancelled and the amount was returned to your wallet.",
+      };
+    }
+
+    // Never submitted to the supplier: nothing is running, so cancel at once.
+    if (!providerOrderId) {
+      return finalize(null, `Customer cancelled the order before supplier submission (${new Date().toISOString()}). Refund: wallet.`);
+    }
+
+    let callProvider: (code: string, body: Record<string, string | number>) => Promise<any>;
+    let applyStatusUpdate: (admin: any, row: any, res: any) => Promise<void>;
+    try {
+      ({ callProvider } = await import("@/lib/providers/provider.server"));
+      ({ applyStatusUpdate } = await import("@/lib/smm.functions"));
+    } catch {
+      return { ok: false, code: "supplier_unavailable", error: "We could not reach the supplier check right now. Nothing was changed." };
+    }
+
+    // 1. Verify the supplier status before promising a cancellation.
+    let supplierStatus: any;
+    try {
+      supplierStatus = await callProvider(providerCode, { action: "status", order: providerOrderId });
+    } catch {
+      return {
+        ok: false,
+        code: "supplier_unavailable",
+        error: "We could not check this order with the supplier right now. Nothing was changed. Please try again in a moment.",
+      };
+    }
+
+    const before = checkSupplierBeforeCancel(supplierStatus, quantity);
+    if (before.kind === "cancelled") {
+      await applyStatusUpdate(supabaseAdmin, order, supplierStatus);
+      return {
+        ok: true,
+        status: "cancelled",
+        refunded: Math.max(0, price - alreadyRefunded),
+        message: "The supplier had already cancelled this order. The order amount was returned to your wallet.",
+      };
+    }
+    if (before.kind === "failed") {
+      await applyStatusUpdate(supabaseAdmin, order, supplierStatus);
+      return {
+        ok: true,
+        status: "failed",
+        refunded: Math.max(0, price - alreadyRefunded),
+        message: "The supplier had already marked this order as failed. The order amount was returned to your wallet.",
+      };
+    }
+    if (!before.eligible) {
+      if (before.kind !== "unknown") await applyStatusUpdate(supabaseAdmin, order, supplierStatus);
+      return { ok: false, code: "ineligible", error: before.message };
+    }
+
+    // 2. Ask the supplier to cancel. A refusal means it has started or cannot be cancelled.
+    let cancelResponse: any;
+    try {
+      cancelResponse = await callProvider(providerCode, { action: "cancel", orders: providerOrderId });
+    } catch (e: any) {
+      const reason = String(e?.message ?? e).trim();
+      return {
+        ok: false,
+        code: "ineligible",
+        error: `The supplier did not allow this cancellation${reason ? `: ${reason}` : ""}. The order may already be processing, so no refund was issued.`,
+      };
+    }
+    const parsed = parseCancelResponse(cancelResponse, providerOrderId);
+    if (!parsed.accepted) {
+      return {
+        ok: false,
+        code: "ineligible",
+        error: `The supplier did not allow this cancellation${parsed.error ? `: ${parsed.error}` : ""}. The order may already be processing, so no refund was issued.`,
+      };
+    }
+
+    // 3. Confirm the supplier really cancelled it before the wallet is refunded.
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    let confirmed = false;
+    let latest: any = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) await sleep(400);
+      try {
+        latest = await callProvider(providerCode, { action: "status", order: providerOrderId });
+      } catch {
+        continue;
+      }
+      const after = checkSupplierBeforeCancel(latest, quantity);
+      if (after.kind === "cancelled") {
+        confirmed = true;
+        break;
+      }
+      if (after.kind === "failed") {
+        await applyStatusUpdate(supabaseAdmin, order, latest);
+        return {
+          ok: true,
+          status: "failed",
+          refunded: Math.max(0, price - alreadyRefunded),
+          message: "The supplier marked this order as failed. The order amount was returned to your wallet.",
+        };
+      }
+      if (after.kind === "started" || after.kind === "completed" || after.kind === "partial") {
+        await applyStatusUpdate(supabaseAdmin, order, latest);
+        return {
+          ok: false,
+          code: "ineligible",
+          error: `${after.message} The cancellation was too late, so no refund was issued.`,
+        };
+      }
+    }
+    if (!confirmed) {
+      return {
+        ok: false,
+        code: "pending_confirmation",
+        error:
+          "The supplier accepted the cancellation request, but the order is not marked cancelled yet. No refund has been issued. Refresh this page in a moment; if the supplier cancels it, the refund is made automatically.",
+      };
+    }
+
+    return finalize(
+      String(latest?.status ?? "Canceled").trim() || "Canceled",
+      `Customer cancelled order at ${new Date().toISOString()}. Supplier ${providerCode} order ${providerOrderId} confirmed "${String(latest?.status ?? "Canceled")}" before start. Refund: wallet.`,
+    );
   });
 
 export const getMyDashboard = createServerFn({ method: "GET" })

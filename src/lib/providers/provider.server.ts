@@ -25,6 +25,7 @@ export type ProviderRow = {
   balance_updated_at: string | null;
   low_balance_threshold: number | null;
   currency: string | null;
+  fx_rate_to_ngn?: number | string | null;
   last_error: string | null;
   last_error_at: string | null;
   last_tested_at: string | null;

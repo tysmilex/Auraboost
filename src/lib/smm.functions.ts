@@ -246,6 +246,7 @@ export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any
 
   const patch: Record<string, any> = {
     provider_status: providerStatus,
+    provider_raw: res,
     remains,
     start_count: startCount,
     status: localStatus,

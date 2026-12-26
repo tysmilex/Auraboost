@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUpDown,
+  Ban,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,10 +17,21 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { syncOrderStatus } from "@/lib/smm.functions";
-import { listMyOrders } from "@/lib/customer-orders.functions";
+import { cancelMyOrder, listMyOrders } from "@/lib/customer-orders.functions";
 import { ORDER_TABS, matchesTab, statusMeta, type OrderTab } from "@/lib/order-status";
 import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
+import { isOrderCancellable } from "@/lib/marketplace/cancel-rules";
 import { useCurrency } from "@/components/CurrencyProvider";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({ meta: [{ title: "Orders | AuraBoost" }] }),
@@ -50,6 +62,7 @@ function OrdersPage() {
   const qc = useQueryClient();
   const sync = useServerFn(syncOrderStatus);
   const listOrders = useServerFn(listMyOrders);
+  const cancelOrder = useServerFn(cancelMyOrder);
 
   const [syncing, setSyncing] = useState<string | null>(null);
   const [tab, setTab] = useState<OrderTab>("all");
@@ -59,6 +72,9 @@ function OrdersPage() {
   const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [cancelTarget, setCancelTarget] = useState<any | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelNotice, setCancelNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   // `orders` is server-only (no browser SELECT grant), so the customer's own
   // orders are fetched through an authenticated server function.
@@ -164,6 +180,35 @@ function OrdersPage() {
   function clearFocus() {
     setQuery("");
     navigate({ to: "/orders", search: {}, replace: true });
+  }
+
+  async function confirmCancel() {
+    if (!cancelTarget || cancelling) return;
+    setCancelling(true);
+    try {
+      const result = await cancelOrder({ data: { orderId: String(cancelTarget.id) } });
+      if (result.ok) {
+        toast.success(result.message);
+        setCancelNotice({ tone: "success", text: result.message });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["orders", user.id] }),
+          qc.invalidateQueries({ queryKey: ["wallet", user.id] }),
+          qc.invalidateQueries({ queryKey: ["transactions", user.id] }),
+          qc.invalidateQueries({ queryKey: ["dashboardStats", user.id] }),
+        ]);
+      } else {
+        toast.error(result.error);
+        setCancelNotice({ tone: "error", text: result.error });
+        qc.invalidateQueries({ queryKey: ["orders", user.id] });
+      }
+    } catch (e: any) {
+      const message = e instanceof Error ? e.message : "Could not cancel this order right now.";
+      toast.error(message);
+      setCancelNotice({ tone: "error", text: message });
+    } finally {
+      setCancelling(false);
+      setCancelTarget(null);
+    }
   }
 
   return (
@@ -275,6 +320,27 @@ function OrdersPage() {
       {error && (
         <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
           We could not load your orders just now. Please refresh the page.
+        </div>
+      )}
+
+      {cancelNotice && (
+        <div
+          role={cancelNotice.tone === "error" ? "alert" : "status"}
+          className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+            cancelNotice.tone === "error"
+              ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+          }`}
+        >
+          <p className="min-w-0 flex-1">{cancelNotice.text}</p>
+          <button
+            type="button"
+            onClick={() => setCancelNotice(null)}
+            aria-label="Dismiss cancellation message"
+            className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-black/5"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -409,6 +475,18 @@ function OrdersPage() {
                               </button>
                             )}
                           </div>
+                          {isOrderCancellable(order.status, order.refunded_amount, order.price) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelNotice(null);
+                                setCancelTarget(order);
+                              }}
+                              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 transition-colors hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                            >
+                              <Ban className="h-3 w-3" aria-hidden="true" /> Cancel &amp; refund
+                            </button>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right align-top tabular-nums">
                           {order.remains != null ? Number(order.remains).toLocaleString() : "—"}
@@ -508,6 +586,18 @@ function OrdersPage() {
                             Refresh status
                           </button>
                         )}
+                        {isOrderCancellable(order.status, order.refunded_amount, order.price) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelNotice(null);
+                              setCancelTarget(order);
+                            }}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 text-[11px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                          >
+                            <Ban className="h-3.5 w-3.5" aria-hidden="true" /> Cancel &amp; refund
+                          </button>
+                        )}
                         <Link
                           to="/tickets"
                           search={{ order: id }}
@@ -551,6 +641,49 @@ function OrdersPage() {
           </div>
         </>
       )}
+
+      <AlertDialog
+        open={Boolean(cancelTarget)}
+        onOpenChange={(open) => {
+          if (!open && !cancelling) setCancelTarget(null);
+        }}
+      >
+        <AlertDialogContent className="rounded-2xl border-border bg-card">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-black">Cancel this order?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-6 text-muted-foreground">
+              We will check with the supplier first. If this order has not started, we will cancel it and return{" "}
+              <span className="font-bold text-foreground">
+                {cancelTarget ? format(Number(cancelTarget.price ?? 0)) : ""}
+              </span>{" "}
+              to your wallet. If the supplier has already started it, the order cannot be cancelled and no refund is
+              made.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling} className="h-11 rounded-xl">
+              Keep order
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancelling}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmCancel();
+              }}
+              className="h-11 rounded-xl bg-red-600 text-white hover:bg-red-700"
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+                  Checking supplier…
+                </>
+              ) : (
+                "Cancel & refund"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
