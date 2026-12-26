@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -75,6 +75,7 @@ function OrdersPage() {
   const [cancelTarget, setCancelTarget] = useState<any | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelNotice, setCancelNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
+  const sawCancelWaiting = useRef(false);
 
   // `orders` is server-only (no browser SELECT grant), so the customer's own
   // orders are fetched through an authenticated server function.
@@ -107,7 +108,18 @@ function OrdersPage() {
         /cancel\s*request/i.test(String(row.provider_status ?? "")) &&
         Boolean(row.provider_order_id),
     );
-    if (!waiting.length) return;
+    if (!waiting.length) {
+      if (sawCancelWaiting.current) {
+        sawCancelWaiting.current = false;
+        setCancelNotice({
+          tone: "success",
+          text: "The supplier confirmed the cancellation. The order amount was returned to your wallet.",
+        });
+        toast.success("Order cancelled and refunded");
+      }
+      return;
+    }
+    sawCancelWaiting.current = true;
     let stopped = false;
     async function checkWaiting() {
       for (const row of waiting) {

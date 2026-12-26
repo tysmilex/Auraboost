@@ -100,7 +100,7 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     }
 
     let callProvider: (code: string, body: Record<string, string | number>) => Promise<any>;
-    let applyStatusUpdate: (admin: any, row: any, res: any) => Promise<void>;
+    let applyStatusUpdate: (admin: any, row: any, res: any, opts?: { customerCancel?: boolean }) => Promise<void>;
     try {
       ({ callProvider } = await import("@/lib/providers/provider.server"));
       ({ applyStatusUpdate } = await import("@/lib/smm.functions"));
@@ -122,7 +122,7 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
 
     const before = checkSupplierBeforeCancel(supplierStatus, quantity);
     if (before.kind === "cancelled") {
-      await applyStatusUpdate(supabaseAdmin, order, supplierStatus);
+      await applyStatusUpdate(supabaseAdmin, order, supplierStatus, { customerCancel: true });
       return {
         ok: true,
         status: "cancelled",
@@ -131,7 +131,7 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
       };
     }
     if (before.kind === "failed") {
-      await applyStatusUpdate(supabaseAdmin, order, supplierStatus);
+      await applyStatusUpdate(supabaseAdmin, order, supplierStatus, { customerCancel: true });
       return {
         ok: true,
         status: "failed",
@@ -192,7 +192,7 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
         break;
       }
       if (after.kind === "failed") {
-        await applyStatusUpdate(supabaseAdmin, order, latest);
+        await applyStatusUpdate(supabaseAdmin, order, latest, { customerCancel: true });
         return {
           ok: true,
           status: "failed",

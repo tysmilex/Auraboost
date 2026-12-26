@@ -192,7 +192,12 @@ export const syncOrderStatus = createServerFn({ method: "POST" })
 
 
 /** Internal helper used by the cron sync job. */
-export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any) {
+export async function applyStatusUpdate(
+  supabaseAdmin: any,
+  order: any,
+  res: any,
+  opts?: { customerCancel?: boolean },
+) {
   const providerStatus = String(res.status ?? "").trim();
   const remains = res.remains != null ? Number(res.remains) : null;
   const startCount = res.start_count != null ? Number(res.start_count) : null;
@@ -271,6 +276,26 @@ export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any
       p_reason: refundReason,
     });
     if (refundErr) console.error("[applyStatusUpdate] refund failed for order", order.id, refundErr.message);
+
+    // A customer cancel request that the supplier later confirmed also needs an
+    // admin audit row, the same as an immediate customer cancellation.
+    const cancelledOrFailed = ["canceled", "cancelled", "fail", "failed"].includes(normalized);
+    if (!refundErr && cancelledOrFailed && (cancelRequested || opts?.customerCancel)) {
+      await supabaseAdmin.from("admin_audit_log").insert({
+        admin_id: order.user_id,
+        action: "customer_cancel_order",
+        entity_type: "order",
+        entity_id: String(order.id),
+        details: {
+          refunded_amount: refundAmount,
+          refund_method: "wallet",
+          provider: order.provider ?? null,
+          provider_order_id: order.provider_order_id ?? null,
+          provider_status: providerStatus,
+          confirmed_after_request: cancelRequested,
+        },
+      });
+    }
   }
 }
 
