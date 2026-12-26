@@ -60,9 +60,15 @@ test("completed, cancelled and failed supplier orders are reported accurately", 
 
 test("N1 cancel response array is parsed", () => {
   assert.deepEqual(parseCancelResponse([{ order: 9, cancel: 1 }], "9"), { accepted: true, error: null });
+  assert.deepEqual(parseCancelResponse([{ order: 9, cancel: 874520 }], "9"), { accepted: true, error: null });
+  assert.deepEqual(parseCancelResponse([{ order: 9, cancel: "12" }], "9"), { accepted: true, error: null });
   assert.deepEqual(parseCancelResponse([{ order: 9, cancel: { error: "Incorrect order ID" } }], "9"), {
     accepted: false,
     error: "Incorrect order ID",
+  });
+  assert.deepEqual(parseCancelResponse([{ order: 9, cancel: 0 }], "9"), {
+    accepted: false,
+    error: "The supplier refused the cancellation.",
   });
   assert.deepEqual(parseCancelResponse([{ order: 10, cancel: 1 }], "9"), { accepted: true, error: null });
   assert.deepEqual(parseCancelResponse({ error: "Incorrect request" }, "9"), {

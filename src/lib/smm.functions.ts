@@ -244,8 +244,14 @@ export async function applyStatusUpdate(supabaseAdmin: any, order: any, res: any
     default: break;
   }
 
+  // Keep a pending customer cancel request marked while the supplier still
+  // reports Pending, so the order page keeps checking and the customer cannot
+  // send the same request again.
+  const cancelRequested = /cancel\s*request(ed)?/i.test(String(order.provider_status ?? ""));
+  const keptProviderStatus = normalized === "pending" && cancelRequested ? "Cancel requested" : providerStatus;
+
   const patch: Record<string, any> = {
-    provider_status: providerStatus,
+    provider_status: keptProviderStatus,
     provider_raw: res,
     remains,
     start_count: startCount,

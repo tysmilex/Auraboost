@@ -65,6 +65,10 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     const providerCode = String((order as any).provider ?? "n1panel");
     const providerOrderId = String((order as any).provider_order_id ?? "");
     const quantity = Number((order as any).quantity ?? 0);
+    const cancelAlreadyRequested = /cancel\s*request(ed)?/i.test(String((order as any).provider_status ?? ""));
+    const cleanProviderError = (value: unknown) => String(value ?? "").trim().replace(/[.\s]+$/, "");
+    const addAdminNote = (existing: unknown, note: string) =>
+      [String(existing ?? "").trim(), note].filter(Boolean).join("\n");
 
     async function finalize(providerStatus: string | null, note: string): Promise<CancelOrderResult> {
       const { data: cancelled, error: rpcErr } = await rpc("customer_cancel_order", {
@@ -140,12 +144,21 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
       return { ok: false, code: "ineligible", error: before.message };
     }
 
+    if (cancelAlreadyRequested) {
+      return {
+        ok: false,
+        code: "pending_confirmation",
+        error:
+          "A cancellation request is already waiting for the supplier to confirm. No refund has been issued yet. We will keep checking and refund it to your wallet automatically once the supplier confirms.",
+      };
+    }
+
     // 2. Ask the supplier to cancel. A refusal means it has started or cannot be cancelled.
     let cancelResponse: any;
     try {
       cancelResponse = await callProvider(providerCode, { action: "cancel", orders: providerOrderId });
     } catch (e: any) {
-      const reason = String(e?.message ?? e).trim();
+      const reason = cleanProviderError(e?.message ?? e);
       return {
         ok: false,
         code: "ineligible",
@@ -154,10 +167,11 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     }
     const parsed = parseCancelResponse(cancelResponse, providerOrderId);
     if (!parsed.accepted) {
+      const reason = cleanProviderError(parsed.error);
       return {
         ok: false,
         code: "ineligible",
-        error: `The supplier did not allow this cancellation${parsed.error ? `: ${parsed.error}` : ""}. The order may already be processing, so no refund was issued.`,
+        error: `The supplier did not allow this cancellation${reason ? `: ${reason}` : ""}. The order may already be processing, so no refund was issued.`,
       };
     }
 
@@ -165,8 +179,8 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     let confirmed = false;
     let latest: any = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      if (attempt > 0) await sleep(400);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (attempt > 0) await sleep(attempt < 3 ? 600 : 1000);
       try {
         latest = await callProvider(providerCode, { action: "status", order: providerOrderId });
       } catch {
@@ -196,11 +210,23 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
       }
     }
     if (!confirmed) {
+      // The supplier accepted a cancel request but has not cancelled it yet.
+      // Record the request so the same customer cannot send duplicate requests,
+      // and do not refund until the supplier confirms the cancellation.
+      const requestNote = `Customer requested cancellation at ${new Date().toISOString()}. Supplier ${providerCode} order ${providerOrderId} accepted the cancel request (reply: ${JSON.stringify(cancelResponse)}), but its status is still "${String(latest?.status ?? "unknown")}". No refund has been issued yet.`;
+      await supabaseAdmin
+        .from("orders")
+        .update({
+          provider_status: "Cancel requested",
+          admin_notes: addAdminNote((order as any).admin_notes, requestNote),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", (order as any).id);
       return {
         ok: false,
         code: "pending_confirmation",
         error:
-          "The supplier accepted the cancellation request, but the order is not marked cancelled yet. No refund has been issued. Refresh this page in a moment; if the supplier cancels it, the refund is made automatically.",
+          "The supplier accepted the cancellation request, but the order is not marked cancelled yet. No refund has been issued yet. We will keep checking and refund it to your wallet automatically once the supplier confirms.",
       };
     }
 

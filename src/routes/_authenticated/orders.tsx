@@ -74,13 +74,19 @@ function OrdersPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [cancelTarget, setCancelTarget] = useState<any | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const [cancelNotice, setCancelNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [cancelNotice, setCancelNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
 
   // `orders` is server-only (no browser SELECT grant), so the customer's own
   // orders are fetched through an authenticated server function.
   const { data: orders = [], error, isLoading } = useQuery({
     queryKey: ["orders", user.id],
     queryFn: async () => (await listOrders({})).orders,
+    // While a supplier cancellation is waiting for confirmation, refresh the
+    // list so the refund and final status appear without a manual reload.
+    refetchInterval: (query) => {
+      const rows = (query.state.data as any[] | undefined) ?? [];
+      return rows.some((row) => /cancel\s*request/i.test(String(row?.provider_status ?? ""))) ? 15_000 : false;
+    },
   });
 
   // "View order" from a notification opens this page with the order id.
@@ -91,6 +97,39 @@ function OrdersPage() {
       setPage(1);
     }
   }, [focusOrder]);
+
+  // The supplier confirms a cancel request asynchronously. Check those orders
+  // every few seconds so the final status and wallet refund arrive on their own.
+  useEffect(() => {
+    const waiting = (orders as any[]).filter(
+      (row) =>
+        ["pending", "processing"].includes(String(row.status)) &&
+        /cancel\s*request/i.test(String(row.provider_status ?? "")) &&
+        Boolean(row.provider_order_id),
+    );
+    if (!waiting.length) return;
+    let stopped = false;
+    async function checkWaiting() {
+      for (const row of waiting) {
+        if (stopped) return;
+        try {
+          await sync({ data: { orderId: String(row.id) } });
+        } catch {
+          // Keep the request pending; the next check tries again.
+        }
+      }
+      if (stopped) return;
+      await qc.invalidateQueries({ queryKey: ["orders", user.id] });
+      qc.invalidateQueries({ queryKey: ["wallet", user.id] });
+      qc.invalidateQueries({ queryKey: ["transactions", user.id] });
+    }
+    void checkWaiting();
+    const timer = window.setInterval(checkWaiting, 5000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [orders, qc, sync, user.id]);
 
   const counts = useMemo(() => {
     const base: Record<string, number> = { all: orders.length };
@@ -196,6 +235,10 @@ function OrdersPage() {
           qc.invalidateQueries({ queryKey: ["transactions", user.id] }),
           qc.invalidateQueries({ queryKey: ["dashboardStats", user.id] }),
         ]);
+      } else if (result.code === "pending_confirmation") {
+        toast.message("Cancellation requested", { description: result.error });
+        setCancelNotice({ tone: "info", text: result.error });
+        qc.invalidateQueries({ queryKey: ["orders", user.id] });
       } else {
         toast.error(result.error);
         setCancelNotice({ tone: "error", text: result.error });
@@ -329,7 +372,9 @@ function OrdersPage() {
           className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
             cancelNotice.tone === "error"
               ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+              : cancelNotice.tone === "info"
+                ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
           }`}
         >
           <p className="min-w-0 flex-1">{cancelNotice.text}</p>

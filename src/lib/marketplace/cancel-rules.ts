@@ -215,12 +215,20 @@ export function parseCancelResponse(res: any, orderId: string): { accepted: bool
   if (cancel && typeof cancel === "object") {
     return { accepted: false, error: String(cancel.error ?? "The supplier refused the cancellation.") };
   }
+  // N1 Panel answers with a positive cancel reference (for example 874520).
+  // The API docs show 1, so accept both 1 and any positive number/string.
+  if (typeof cancel === "number" && Number.isFinite(cancel) && cancel > 0) {
+    return { accepted: true, error: null };
+  }
   const text = String(cancel ?? "").trim().toLowerCase();
-  if (cancel === 1 || cancel === true || text === "1" || text === "true" || text === "success" || text === "ok") {
+  if (cancel === true || text === "true" || text === "success" || text === "ok") {
+    return { accepted: true, error: null };
+  }
+  if (/^\d+$/.test(text) && Number(text) > 0) {
     return { accepted: true, error: null };
   }
   const error =
-    typeof cancel === "string" && cancel.trim()
+    typeof cancel === "string" && cancel.trim() && !/^(0|false|no|error)$/i.test(cancel.trim())
       ? cancel
       : String(entry.error ?? "The supplier refused the cancellation.");
   return { accepted: false, error };
