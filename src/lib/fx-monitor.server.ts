@@ -209,14 +209,8 @@ async function hydrate(): Promise<void> {
           lastAttemptAt: payload?.last_attempt_at ?? null,
           lastError: payload?.last_error ?? null,
         };
-        s.fingerprints[id] = JSON.stringify([
-          quote?.sell ?? null,
-          quote?.buy ?? null,
-          quote?.publishedAt ?? null,
-          payload?.last_success_at ?? null,
-          payload?.last_attempt_at ?? null,
-          payload?.last_error ?? null,
-        ]);
+        // Persist one fresh row on the first poll after a restart.
+        s.fingerprints[id] = "";
       }
 
       // Respect the Aboki Forex daily quota across restarts.
@@ -263,11 +257,12 @@ async function persistProviderState(db: any, id: ProviderId): Promise<void> {
   const s = monitorState();
   const st = s.providers[id];
   const { status, outdated } = providerStatus(st);
+  // Only the actual data/status triggers a row. Poll timestamps alone do not,
+  // otherwise a 5-second check would write 17,000 rows a day.
   const fingerprint = JSON.stringify([
     st.quote?.sell ?? null,
     st.quote?.buy ?? null,
     st.quote?.publishedAt ?? null,
-    st.lastSuccessAt,
     st.lastError,
     status,
   ]);
