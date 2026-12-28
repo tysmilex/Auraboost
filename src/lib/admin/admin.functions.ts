@@ -1,5 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  paystackFee,
+  paystackFeesForPayments,
+  sellsBelowCostAfterFees,
+} from "@/lib/paystack-fees";
+import { costInNgn, pricingFromRow, sellingPricePer1k, type ProviderPricing } from "@/lib/pricing";
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
@@ -28,12 +34,13 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const weekAgo = new Date(now.getTime() - 7 * 864e5).toISOString();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
-    const [orders, txns, settings, balance, users] = await Promise.all([
+    const [orders, txns, settings, balance, users, paystackPayments] = await Promise.all([
       supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(name,platform)"),
       supabaseAdmin.from("transactions").select("type,amount,created_at"),
       supabaseAdmin.from("admin_settings").select("*").eq("id", 1).single(),
       supabaseAdmin.from("provider_balance_cache").select("*").eq("id", 1).single(),
       supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      (supabaseAdmin as any).from("paystack_payments").select("amount,status,paid_at,created_at").limit(5000),
     ]);
 
     const allOrders = orders.data ?? [];
@@ -52,11 +59,20 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const sumRevenue = (arr: any[]) => arr.reduce((s, o) => s + netRevenue(o), 0);
     const sumCost = (arr: any[]) => arr.reduce((s, o) => s + netCost(o), 0);
 
+    // Paystack's 1.5% wallet deposit charge is tracked separately and subtracted
+    // once from profit. It is never mixed into the exchange rate or the price.
+    const payments = (paystackPayments?.data ?? []) as any[];
+    const withProfit = (arr: any[], from: string | null, to: string | null) => {
+      const revenue = +sumRevenue(arr).toFixed(2);
+      const cost = +sumCost(arr).toFixed(2);
+      const fee = paystackFeesForPayments(payments, from, to);
+      return { revenue, cost, fee, profit: +(revenue - cost - fee).toFixed(2), count: arr.length };
+    };
     const totals = {
-      today: { revenue: sumRevenue(bucket(startOfDay)), cost: sumCost(bucket(startOfDay)), count: bucket(startOfDay).length },
-      week: { revenue: sumRevenue(bucket(weekAgo)), cost: sumCost(bucket(weekAgo)), count: bucket(weekAgo).length },
-      month: { revenue: sumRevenue(bucket(monthStart)), cost: sumCost(bucket(monthStart)), count: bucket(monthStart).length },
-      all: { revenue: sumRevenue(allOrders), cost: sumCost(allOrders), count: allOrders.length },
+      today: withProfit(bucket(startOfDay), startOfDay, null),
+      week: withProfit(bucket(weekAgo), weekAgo, null),
+      month: withProfit(bucket(monthStart), monthStart, null),
+      all: withProfit(allOrders, null, null),
     };
 
     const statusBreakdown = allOrders.reduce<Record<string, number>>((acc, o) => {
@@ -85,15 +101,25 @@ export const getDashboardStats = createServerFn({ method: "GET" })
       all: allUsers.length,
     };
 
+    // Allocated Paystack fee by UTC day (1.5% of successful deposits that day).
+    const paystackByDay = new Map<string, number>();
+    for (const p of payments) {
+      if (String(p.status ?? "").toLowerCase() !== "success") continue;
+      const stamp = String(p.paid_at ?? p.created_at ?? "").slice(0, 10);
+      if (!stamp) continue;
+      paystackByDay.set(stamp, (paystackByDay.get(stamp) ?? 0) + Number(p.amount || 0));
+    }
+
     // 30-day daily series
-    const days: { date: string; revenue: number; cost: number; profit: number }[] = [];
+    const days: { date: string; revenue: number; cost: number; fee: number; profit: number }[] = [];
     for (let i = 29; i >= 0; i--) {
       const d = new Date(now.getTime() - i * 864e5);
       const key = d.toISOString().slice(0, 10);
       const dayOrders = allOrders.filter((o) => o.created_at.slice(0, 10) === key);
-      const revenue = sumRevenue(dayOrders);
-      const cost = sumCost(dayOrders);
-      days.push({ date: key, revenue, cost, profit: revenue - cost });
+      const revenue = +sumRevenue(dayOrders).toFixed(2);
+      const cost = +sumCost(dayOrders).toFixed(2);
+      const fee = paystackFee(paystackByDay.get(key) ?? 0);
+      days.push({ date: key, revenue, cost, fee, profit: +(revenue - cost - fee).toFixed(2) });
     }
 
     return {
@@ -157,7 +183,17 @@ export const getOrderDetail = createServerFn({ method: "GET" })
     const { data: order, error } = await supabaseAdmin.from("orders").select("*, services(*)").eq("id", data.orderId).single();
     if (error) throw new Error(error.message);
     const { data: users } = await supabaseAdmin.auth.admin.getUserById(order.user_id);
-    return { order, customer: users?.user };
+    // Saved rate snapshot for this order (rate used, USD price, NGN price, cost, profit).
+    const { data: fxRow } = await (supabaseAdmin as any)
+      .from("webhook_events")
+      .select("payload, created_at")
+      .eq("provider", "order-fx")
+      .eq("reference", String(data.orderId))
+      .eq("event_type", "order_fx_snapshot")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return { order, customer: users?.user, fxSnapshot: fxRow?.payload ?? null };
   });
 
 export const adminOrderAction = createServerFn({ method: "POST" })
@@ -386,6 +422,84 @@ export const resyncCatalog = createServerFn({ method: "POST" })
     return { ok: true, total: list.length, priceChanged: changed };
   });
 
+/**
+ * Scan the active catalogue for services that would sell below their supplier
+ * acquisition cost after the 1.5% Paystack fee is applied.
+ */
+async function findBelowCostServices(db: any): Promise<{ count: number; rows: any[] }> {
+  try {
+    const { data: settings } = await db
+      .from("app_settings")
+      .select("markup_percent")
+      .eq("id", 1)
+      .maybeSingle();
+    const fallback = Number(settings?.markup_percent ?? 0.15);
+    const { data: provRows } = await db
+      .from("providers")
+      .select("code, markup_percent, markup_percent_high, markup_threshold_ngn, currency, fx_rate_to_ngn");
+    const pricing = new Map<string, ProviderPricing>();
+    for (const r of (provRows ?? []) as any[]) pricing.set(String(r.code), pricingFromRow(r, fallback));
+
+    const specs: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from("provider_services")
+        .select("provider, service_id, cost_per_1k")
+        .range(from, from + 999);
+      if (error || !data?.length) break;
+      specs.push(...data);
+      if (data.length < 1000) break;
+    }
+    const products: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from("products")
+        .select("id, display_name, platform, provider, provider_service_id, price_override_per_1k")
+        .eq("is_active", true)
+        .range(from, from + 999);
+      if (error || !data?.length) break;
+      products.push(...data);
+      if (data.length < 1000) break;
+    }
+    const specMap = new Map<string, any>();
+    for (const row of specs) specMap.set(`${row.provider}::${row.service_id}`, row);
+
+    let count = 0;
+    const rows: any[] = [];
+    for (const p of products) {
+      const spec = specMap.get(`${p.provider}::${p.provider_service_id}`);
+      if (!spec) continue;
+      const cost = Number(spec.cost_per_1k);
+      if (!Number.isFinite(cost)) continue;
+      const cfg = pricing.get(String(p.provider)) ?? pricingFromRow(null, fallback);
+      const costNgn = costInNgn(cost, cfg);
+      const override = p.price_override_per_1k != null ? Number(p.price_override_per_1k) : null;
+      const price =
+        override != null && Number.isFinite(override) && override >= 0
+          ? override
+          : sellingPricePer1k(cost, cfg);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      if (sellsBelowCostAfterFees(price, costNgn)) {
+        count += 1;
+        if (rows.length < 50) {
+          rows.push({
+            id: p.id,
+            name: p.display_name,
+            platform: p.platform,
+            price_per_1k: +price.toFixed(4),
+            cost_per_1k_ngn: +costNgn.toFixed(4),
+            fee: paystackFee(price),
+            shortfall: +(costNgn - (price - paystackFee(price))).toFixed(4),
+          });
+        }
+      }
+    }
+    return { count, rows };
+  } catch {
+    return { count: 0, rows: [] };
+  }
+}
+
 // ---------- Financials ----------
 export const getFinancials = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -399,7 +513,7 @@ export const getFinancials = createServerFn({ method: "GET" })
     const prevFrom = new Date(new Date(from).getTime() - spanMs).toISOString();
 
     const [{ data: orders }, { data: funding }, { data: txns }, { data: paystackPayments }] = await Promise.all([
-      supabaseAdmin.from("orders").select("status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
+      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
       supabaseAdmin.from("funding_requests").select("*").gte("created_at", from).lte("created_at", to),
       supabaseAdmin.from("transactions").select("*").gte("created_at", from).lte("created_at", to).order("created_at", { ascending: false }),
       (supabaseAdmin as any)
@@ -466,13 +580,45 @@ export const getFinancials = createServerFn({ method: "GET" })
       })),
     };
 
+    // Paystack's 1.5% wallet deposit charge is tracked separately and subtracted
+    // once from profit. The ₦5 exchange-rate adjustment is NOT part of this fee.
+    const paystackFeeTotal = paystackFeesForPayments(payments, from, to);
+    const prevPaystackFee = paystackFeesForPayments(payments, prevFrom, from);
+    const profit = +(revenue - cost - paystackFeeTotal).toFixed(2);
+    const prevProfit = +(prevRev - prevCost - prevPaystackFee).toFixed(2);
+
+    // Flag orders and services that sell below acquisition cost after the fee.
+    const belowCostOrders = cur
+      .filter((o: any) => netRevenue(o) > 0)
+      .map((o: any) => {
+        const rev = netRevenue(o);
+        const c = netCost(o);
+        const fee = paystackFee(rev);
+        return {
+          order_id: o.id,
+          service: o.services?.name ?? o.service_id,
+          platform: o.services?.platform ?? "Unknown",
+          revenue: rev,
+          cost: c,
+          fee,
+          net_profit: +(rev - c - fee).toFixed(2),
+        };
+      })
+      .filter((row: any) => row.net_profit < 0);
+    const belowCostServices = await findBelowCostServices(supabaseAdmin as any);
+
     return {
       revenue,
       cost,
-      profit: revenue - cost,
-      margin: revenue > 0 ? ((revenue - cost) / revenue) * 100 : 0,
+      grossProfit: +(revenue - cost).toFixed(2),
+      paystackFee: paystackFeeTotal,
+      prevPaystackFee,
+      profit,
+      margin: revenue > 0 ? (profit / revenue) * 100 : 0,
       prevRevenue: prevRev,
-      prevProfit: prevRev - prevCost,
+      prevProfit,
+      belowCostOrders,
+      belowCostServices,
       byPaymentMethod: byMethod,
       byCategory,
       transactions: txns ?? [],

@@ -109,6 +109,13 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
     const providerCode = String((order as any).provider ?? "n1panel");
     const dripfeed = Boolean((order as any).dripfeed);
 
+    // Lock and save the exchange rate, USD price, NGN price, supplier cost and
+    // profit for this order. Later rate changes never touch this snapshot.
+    {
+      const { recordOrderFxSnapshot } = await import("@/lib/order-fx.server");
+      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode);
+    }
+
     // Check the supplier balance first. An order accepted by the supplier with too
     // little balance can be cancelled later by the supplier. Refuse it here and
     // refund the wallet so the customer never waits on an order that cannot run.

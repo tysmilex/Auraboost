@@ -90,7 +90,8 @@ function CurrencyPage() {
         <h1 className="text-2xl font-semibold">Currencies</h1>
         <p className="mt-1 text-sm text-slate-400">
           Rates are stored as "units of the currency for 1 US dollar". A currency without a saved rate is not shown to
-          customers. Orders are still settled in Naira.
+          customers. Orders are still settled in Naira. The NGN rate follows the verified AbokiRate / Aboki Forex selling
+          rate plus ₦5; see the Exchange Rate Monitor on the Dashboard.
         </p>
       </div>
 
@@ -198,7 +199,8 @@ function CurrencyPage() {
           <span>
             Update rates automatically
             <span className="block text-xs text-slate-500">
-              Uses the free daily rate file. A manual rate is never overwritten.
+              NGN follows AbokiRate / Aboki Forex (selling rate + ₦5); GBP and EUR use the open daily dataset. A manual
+              rate is never overwritten.
             </span>
           </span>
           <input

@@ -7,7 +7,7 @@ import { approveFunding, rejectFunding } from "@/lib/funding.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Download, Check, X, Wallet } from "lucide-react";
+import { Loader2, Download, Check, X, Wallet, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/control-panel/financials")({
   head: () => ({ meta: [{ title: "Financials | Admin" }, { name: "robots", content: "noindex" }] }),
@@ -62,12 +62,59 @@ function FinancialsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
         <Kpi label="Revenue" value={money(data.revenue)} />
-        <Kpi label="Cost" value={money(data.cost)} tone="amber" />
-        <Kpi label="Profit" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
+        <Kpi label="Supplier cost" value={money(data.cost)} tone="amber" />
+        <Kpi
+          label="Paystack fees (1.5%)"
+          value={money((data as any).paystackFee ?? 0)}
+          sub="On successful wallet deposits · separate from the ₦5 rate adjustment"
+        />
+        <Kpi label="Net profit" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`Revenue - cost - fees · ${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
         <Kpi label="Margin" value={`${data.margin.toFixed(1)}%`} />
       </div>
+
+      {(((data as any).belowCostServices?.count ?? 0) > 0 || ((data as any).belowCostOrders?.length ?? 0) > 0) && (
+        <div className="rounded-lg border border-amber-800/60 bg-amber-950/30 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-amber-200">
+            <AlertTriangle className="h-4 w-4" /> Below acquisition cost after applicable expenses
+          </div>
+          {((data as any).belowCostServices?.count ?? 0) > 0 && (
+            <div>
+              <div className="text-xs text-amber-300">
+                {(data as any).belowCostServices.count} active service(s) would sell below supplier cost after the 1.5% Paystack fee.
+              </div>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-amber-300/80">
+                    <tr>
+                      <th className="px-2 py-1 text-left">Service</th>
+                      <th className="px-2 py-1 text-right">Selling / 1,000</th>
+                      <th className="px-2 py-1 text-right">Cost / 1,000</th>
+                      <th className="px-2 py-1 text-right">Shortfall</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {((data as any).belowCostServices.rows ?? []).map((s: any) => (
+                      <tr key={s.id} className="border-t border-amber-900/50">
+                        <td className="px-2 py-1 text-amber-100">{s.name} <span className="text-amber-400/70">({s.platform})</span></td>
+                        <td className="px-2 py-1 text-right tabular-nums">{money(s.price_per_1k)}</td>
+                        <td className="px-2 py-1 text-right tabular-nums">{money(s.cost_per_1k_ngn)}</td>
+                        <td className="px-2 py-1 text-right tabular-nums text-red-300">{money(s.shortfall)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {((data as any).belowCostOrders?.length ?? 0) > 0 && (
+            <div className="text-xs text-amber-300">
+              {(data as any).belowCostOrders.length} order(s) in this period earned less than supplier cost after the allocated Paystack fee.
+            </div>
+          )}
+        </div>
+      )}
 
       {paystack && (
         <>

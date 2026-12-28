@@ -70,7 +70,9 @@ export async function fetchUsdNgn(
  * or nonsense value never reaches the website.
  */
 export const DISPLAY_CURRENCY_BANDS: Record<string, { min: number; max: number }> = {
-  NGN: { min: 100, max: 20000 },
+  // NGN is deliberately absent: the customer-facing USD/NGN rate is owned by the
+  // AbokiRate / Aboki Forex monitor (verified selling rate + ₦5) and must never
+  // be overwritten by this international mid-market dataset.
   GBP: { min: 0.4, max: 2.5 },
 };
 

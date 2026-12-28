@@ -86,6 +86,13 @@ const REQUIREMENTS: Requirement[] = [
     builtAtBuild: false,
     effect: "Paystack-Signature webhook checks (falls back to PAYSTACK_SECRET_KEY for the legacy header)",
   },
+  {
+    names: ["ABOKIFOREX_API_KEY"],
+    required: false,
+    builtAtBuild: false,
+    effect:
+      "the direct Aboki Forex API feed (AbokiRate is still monitored; the Aboki Forex API needs a paid plan)",
+  },
 ];
 
 function isSet(map: EnvMap, name: string): boolean {

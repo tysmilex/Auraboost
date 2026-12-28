@@ -3,16 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/sync-fx-rate")({
   server: {
     handlers: {
-      // Daily timer: fetch today's dollar -> Naira market rate and update the dollar-priced suppliers,
-      // then refresh the customer display rates (NGN, EUR).
+      // Scheduled timer: run one exchange-rate monitor cycle (AbokiRate + Aboki Forex API).
+      // Display currencies other than NGN (GBP, EUR) are refreshed separately; NGN is owned by
+      // the Aboki monitor and is never overwritten with an international mid-market rate.
       POST: async ({ request }) => {
         const { rejectUnlessCron } = await import("@/lib/cron-auth.server");
         const denied = rejectUnlessCron(request);
         if (denied) return denied;
         try {
-          const { applyDailyFxRate } = await import("@/lib/fx.server");
-          const result = await applyDailyFxRate();
-          // Display currencies used by the customer currency picker.
+          const { runScheduledExchangeRateUpdate } = await import("@/lib/fx-monitor.server");
+          const result = await runScheduledExchangeRateUpdate();
           const { refreshDisplayRates } = await import("@/lib/fx-display.server");
           const display = await refreshDisplayRates();
           return Response.json({ ...result, display }, { status: result.ok ? 200 : 502 });

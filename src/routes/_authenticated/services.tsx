@@ -32,7 +32,9 @@ function NewOrderPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["marketplace"],
     queryFn: () => listFn({}),
-    staleTime: 5 * 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
   });
   const services = useMemo<MarketplaceService[]>(() => data?.services ?? [], [data?.services]);
 

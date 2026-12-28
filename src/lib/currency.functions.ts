@@ -121,13 +121,25 @@ export const adminRefreshCurrencyRates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
+    // NGN is owned by the AbokiRate / Aboki Forex monitor (selling rate + ₦5).
+    const { runManualExchangeRateRefresh } = await import("./fx-monitor.server");
+    const monitor = await runManualExchangeRateRefresh();
+    // Display currencies other than NGN (GBP, EUR) keep using the open daily dataset.
     const { refreshDisplayRates } = await import("./fx-display.server");
-    const result = await refreshDisplayRates();
+    const display = await refreshDisplayRates();
+    const result = {
+      ok: monitor.ok || (monitor.rate != null && monitor.selection.reason === "ok"),
+      applied: monitor.applied ? 1 : 0,
+      held: monitor.selection.apply ? display.held : [monitor.message],
+      skipped: display.skipped,
+      rates: monitor.rate != null ? { NGN: monitor.rate } : {},
+      message: [monitor.message, display.message].filter(Boolean).join(" "),
+    };
     await (await admin()).from("admin_audit_log").insert({
       admin_id: context.userId,
       action: "fx_rates_refresh",
       entity_type: "fx_rates",
-      details: { applied: result.rates, held: result.held, skipped: result.skipped },
+      details: { rates: result.rates, held: result.held, skipped: result.skipped, message: result.message },
     });
     return result;
   });

@@ -118,7 +118,9 @@ function MassOrderPage() {
   const catalogueQuery = useQuery({
     queryKey: ["marketplace"],
     queryFn: () => listFn({}),
-    staleTime: 5 * 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
   });
   const services = useMemo(() => catalogueQuery.data?.services ?? [], [catalogueQuery.data?.services]);
 

@@ -8,6 +8,11 @@ import { renderErrorPage } from "./lib/error-page";
 // the host's log instead of letting it surface later as a broken page.
 logEnvStatus();
 
+// Background USD/NGN monitor: AbokiRate every 5s, Aboki Forex API when keyed.
+void import("./lib/fx-monitor.server")
+  .then((m) => m.ensureFxMonitorStarted())
+  .catch((e) => console.error("[fx-monitor] could not start", e?.message ?? e));
+
 const OFFICIAL_ORIGIN = "https://auraboost.online";
 const OFFICIAL_HOST = "auraboost.online";
 // The www host and the service's old Render subdomain are permanent redirects

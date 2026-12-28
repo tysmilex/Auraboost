@@ -7,6 +7,7 @@ import { RefreshCw, TrendingUp, TrendingDown, DollarSign, Users, ShoppingCart, A
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { toast } from "sonner";
 import { ProviderBadge } from "@/components/ProviderBadge";
+import { ExchangeRateMonitor } from "@/components/ExchangeRateMonitor";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/control-panel/")({
@@ -87,6 +88,8 @@ function AdminDashboard() {
       ))}
 
       <ProvidersRow rows={providerRows} loading={providers.isLoading} onRefresh={() => providers.refetch()} />
+
+      <ExchangeRateMonitor />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <SignupsCard newUsers={newUsers} />
@@ -171,22 +174,26 @@ function TotalOrdersCard({ totals }: { totals: any }) {
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
       <div className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1"><DollarSign className="h-3 w-3" /> All-time revenue</div>
       <div className="text-2xl font-semibold mt-2">{money(totals.all.revenue)}</div>
-      <div className="text-xs text-slate-500 mt-1">Profit: {money(totals.all.revenue - totals.all.cost)}</div>
+      <div className="text-xs text-slate-500 mt-1">
+        Net profit after fees: {money(totals.all.profit ?? totals.all.revenue - totals.all.cost)}
+      </div>
     </div>
   );
 }
 
 function PeriodCard({ label, data }: { label: string; data: any }) {
-  const profit = data.revenue - data.cost;
+  const profit = Number(data.profit ?? data.revenue - data.cost);
   const margin = data.revenue > 0 ? (profit / data.revenue) * 100 : 0;
   const positive = profit >= 0;
+  const fee = Number(data.fee ?? 0);
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
       <div className="text-xs text-slate-500 uppercase tracking-wide">{label}</div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-3 text-sm">
         <div className="text-slate-500">Revenue</div><div className="text-right">{money(data.revenue)}</div>
         <div className="text-slate-500">Cost</div><div className="text-right text-amber-400">{money(data.cost)}</div>
-        <div className="text-slate-500">Profit</div>
+        <div className="text-slate-500">Paystack fee (1.5%)</div><div className="text-right text-slate-400">{money(fee)}</div>
+        <div className="text-slate-500">Net profit</div>
         <div className={`text-right font-medium flex items-center justify-end gap-1 ${positive ? "text-emerald-400" : "text-red-400"}`}>
           {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
           {money(profit)}

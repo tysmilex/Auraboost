@@ -56,7 +56,10 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   const { data } = useQuery({
     queryKey: ["currency-config"],
     queryFn: () => configFn({}),
-    staleTime: 10 * 60 * 1000,
+    // Pick up a new Aura Boost rate without reloading the whole page.
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: true,
   });
 
   const rates = (data?.rates ?? {}) as Partial<Record<CurrencyCode, number>>;

@@ -43,7 +43,9 @@ export function ServicesShowcase() {
   const { data, isLoading } = useQuery({
     queryKey: ["public-catalog"],
     queryFn: () => catalogFn({}),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
   });
 
   const platforms = data?.platforms ?? [];

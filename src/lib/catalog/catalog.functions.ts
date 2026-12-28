@@ -462,13 +462,21 @@ export const updateMarkup = createServerFn({ method: "POST" })
   });
 
 
-/** Admin: fetch today's dollar -> Naira market rate right now (same job the daily timer runs). */
+/** Admin: refresh the USD/NGN rate right now from AbokiRate / Aboki Forex. */
 export const refreshFxRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
-    const { applyDailyFxRate } = await import("@/lib/fx.server");
-    const result = await applyDailyFxRate();
+    const { runManualExchangeRateRefresh } = await import("@/lib/fx-monitor.server");
+    const r = await runManualExchangeRateRefresh();
+    const result = {
+      ok: r.ok,
+      applied: r.applied,
+      rate: r.rate ?? undefined,
+      previous: r.previous,
+      source: r.source,
+      message: r.message,
+    };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("admin_audit_log").insert({
       admin_id: context.userId, action: "fx_refresh", entity_type: "app_settings", entity_id: "fx",
@@ -504,6 +512,10 @@ export const placeProductOrder = createServerFn({ method: "POST" })
 
     // 2) Submit to provider using the SNAPSHOTTED provider code + service id (never re-looked-up)
     const providerCode = String((order as any).provider ?? "n1panel");
+    {
+      const { recordOrderFxSnapshot } = await import("@/lib/order-fx.server");
+      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode);
+    }
     try {
       const providerBody: Record<string, string | number> = {
         action: "add",

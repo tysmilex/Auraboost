@@ -11,7 +11,7 @@ type Row = {
   hi: string;          // second markup, in %
   thr: string;         // threshold, ₦ per 1,000 of the supplier's price
   fx: string;          // ₦ per 1 unit of the supplier's currency (manual)
-  fxAuto: boolean;     // update the rate automatically every day
+  fxAuto: boolean;     // follow AbokiRate / Aboki Forex selling rate + ₦5 automatically
 };
 
 /** Per-provider pricing: markup (with an optional price tier), and the dollar rate for dollar-priced suppliers. */
@@ -134,7 +134,7 @@ export function ProviderMarkupEditor({ compact = false }: { compact?: boolean })
                   <>
                     <label className="flex items-center gap-1 text-xs text-slate-400">
                       <input type="checkbox" checked={r.fxAuto} onChange={(e) => patchRow(p.code, { fxAuto: e.target.checked })} />
-                      Update the dollar rate automatically every day
+                      Follow AbokiRate / Aboki Forex selling rate + ₦5 automatically
                     </label>
                     <label className="text-xs text-slate-400">₦ per {currency}</label>
                     <input type="number" min={0} step={1} value={r.fx} disabled={r.fxAuto}
