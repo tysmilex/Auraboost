@@ -130,6 +130,8 @@ export const createProvider = createServerFn({ method: "POST" })
         balance: probe.balance ?? null,
         balance_currency: probe.currency ?? null,
         balance_updated_at: probe.balance != null ? new Date().toISOString() : null,
+        // Start with the low-balance alert off. Admins can raise it on the provider card.
+        low_balance_threshold: 0,
       })
       .select("id, code")
       .single();
@@ -282,6 +284,65 @@ export const refreshProviderBalance = createServerFn({ method: "POST" })
       })
       .eq("code", data.code);
     return { balance, currency };
+  });
+
+/**
+ * Admin: fetch every active provider's live balance right now and save it.
+ * The supplier API is always called; no cached value is returned as current.
+ * Each provider gets one extra attempt inside this call, and the admin pages keep
+ * polling, so a failed request is retried automatically.
+ */
+export const getLiveProviderBalances = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { callProviderRaw, loadProvider } = await import("./provider.server");
+    const { data: rows, error } = await db
+      .from("providers")
+      .select("code")
+      .eq("is_active", true)
+      .order("created_at");
+    if (error) throw new Error(error.message);
+
+    const providers = await Promise.all(
+      (rows ?? []).map(async (row: any) => {
+        let lastError: unknown = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const prov = await loadProvider(row.code);
+            const res = await callProviderRaw(prov, { action: "balance" });
+            const balance = Number(res?.balance);
+            if (!Number.isFinite(balance)) throw new Error("The provider did not return a valid balance.");
+            const currency = String(res?.currency ?? prov.currency ?? "").toUpperCase() || null;
+            const now = new Date().toISOString();
+            const { error: saveError } = await db
+              .from("providers")
+              .update({
+                balance,
+                balance_currency: currency,
+                balance_updated_at: now,
+                last_error: null,
+                last_error_at: null,
+              })
+              .eq("code", row.code);
+            if (saveError) throw new Error(saveError.message);
+            return { code: row.code, balance, currency, balance_updated_at: now, error: null as string | null };
+          } catch (e: any) {
+            lastError = e;
+            if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+        }
+        return {
+          code: row.code,
+          balance: null,
+          currency: null,
+          balance_updated_at: null,
+          error: String((lastError as any)?.message ?? lastError),
+        };
+      }),
+    );
+    return { providers, fetched_at: new Date().toISOString() };
   });
 
 /**

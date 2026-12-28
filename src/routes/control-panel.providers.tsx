@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   listProviders,
   createProvider,
@@ -10,6 +10,7 @@ import {
   updateProviderKey,
   deleteProvider,
   refreshProviderBalance,
+  getLiveProviderBalances,
   syncProviderServices,
   listProviderServicesFor,
   setProviderServicePublished,
@@ -49,6 +50,22 @@ const inputClass =
 function ProvidersPage() {
   const list = useServerFn(listProviders);
   const { data, isLoading, refetch } = useQuery({ queryKey: ["providers"], queryFn: () => list({}) });
+  const liveBalances = useServerFn(getLiveProviderBalances);
+  const live = useQuery({
+    queryKey: ["providers-live-balance"],
+    queryFn: () => liveBalances({}),
+    // Refresh every second without a page reload. On a failure, keep retrying
+    // automatically with a small back-off.
+    refetchInterval: (query) => {
+      const failing = query.state.status === "error" || !!query.state.data?.providers?.some((p: any) => p.error);
+      return failing ? 3000 : 1000;
+    },
+    refetchIntervalInBackground: true,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+  });
+  const liveByCode = new Map<string, any>((live.data?.providers ?? []).map((p: any) => [p.code, p]));
   const [adding, setAdding] = useState(false);
   const [browse, setBrowse] = useState<{ code: string; name: string } | null>(null);
   const [keyFor, setKeyFor] = useState<any | null>(null);
@@ -91,6 +108,7 @@ function ProvidersPage() {
             <ProviderCard
               key={p.id}
               provider={p}
+              live={liveByCode.get(p.code)}
               onBrowse={() => setBrowse({ code: p.code, name: p.name })}
               onRotateKey={() => setKeyFor(p)}
               onChanged={() => refetch()}
@@ -161,11 +179,13 @@ function StatusPill({ provider }: { provider: any }) {
 
 function ProviderCard({
   provider,
+  live,
   onBrowse,
   onRotateKey,
   onChanged,
 }: {
   provider: any;
+  live?: any;
   onBrowse: () => void;
   onRotateKey: () => void;
   onChanged: () => void;
@@ -177,6 +197,11 @@ function ProviderCard({
   const remove = useServerFn(deleteProvider);
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [threshold, setThreshold] = useState(String(provider.low_balance_threshold ?? 0));
+
+  useEffect(() => {
+    setThreshold(String(provider.low_balance_threshold ?? 0));
+  }, [provider.low_balance_threshold]);
 
   async function run(name: string, fn: () => Promise<any>, success?: string) {
     setBusy(name);
@@ -200,10 +225,28 @@ function ProviderCard({
     }
   }
 
+  // Show the live value from the supplier when it is available. The last stored
+  // value stays visible only while a refresh is failing, with the error shown.
+  const shownBalance = live?.balance ?? provider.balance;
+  const shownCurrency = live?.currency ?? provider.balance_currency ?? provider.currency;
+  const shownUpdated = live?.balance_updated_at ?? provider.balance_updated_at;
   const low =
-    provider.balance != null &&
+    shownBalance != null &&
     provider.low_balance_threshold != null &&
-    Number(provider.balance) < Number(provider.low_balance_threshold);
+    Number(shownBalance) < Number(provider.low_balance_threshold);
+
+  async function saveThreshold() {
+    const value = Number(threshold);
+    if (!Number.isFinite(value) || value < 0) {
+      toast.error("Enter a threshold of 0 or more.");
+      return;
+    }
+    await run(
+      "threshold",
+      () => update({ data: { id: provider.id, patch: { low_balance_threshold: value } } }),
+      "Low-balance threshold saved",
+    );
+  }
 
   return (
     <section className="min-w-0 rounded-lg border border-slate-800 bg-slate-900 p-5">
@@ -236,7 +279,14 @@ function ProviderCard({
         <div>
           <dt className="text-xs text-slate-500">Balance</dt>
           <dd className={cx("mt-0.5 font-semibold tabular-nums", low ? "text-amber-300" : "text-slate-100")}>
-            {provider.balance != null ? money(provider.balance, provider.balance_currency) : "—"}
+            {shownBalance != null ? money(shownBalance, shownCurrency) : "—"}
+            <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
+              {live?.error
+                ? "Live refresh failed. Retrying automatically."
+                : shownUpdated
+                  ? `Live · updated ${new Date(shownUpdated).toLocaleTimeString()}`
+                  : "Waiting for live balance…"}
+            </span>
           </dd>
         </div>
         <div>
@@ -255,6 +305,12 @@ function ProviderCard({
         </div>
       </dl>
 
+      {live?.error && (
+        <p className="mt-3 rounded-md border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-300">
+          Balance refresh failed: {live.error}. Retrying automatically.
+        </p>
+      )}
+
       {(provider.last_test_message || provider.last_error) && (
         <p
           className={cx(
@@ -267,6 +323,29 @@ function ProviderCard({
           {provider.last_test_message || provider.last_error}
         </p>
       )}
+
+      <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-800 pt-3">
+        <label className="block space-y-1">
+          <span className="text-xs text-slate-500">Low-balance alert threshold ({shownCurrency || "USD"})</span>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+            disabled={busy === "threshold"}
+            className={cx(inputClass, "w-32")}
+          />
+        </label>
+        <button
+          onClick={saveThreshold}
+          disabled={busy === "threshold"}
+          className="inline-flex h-10 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+        >
+          {busy === "threshold" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save threshold
+        </button>
+        <span className="pb-2.5 text-xs text-slate-500">Set 0 to turn off the low-balance alert during testing.</span>
+      </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {[

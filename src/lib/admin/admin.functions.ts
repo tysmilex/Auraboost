@@ -29,7 +29,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
     const [orders, txns, settings, balance, users] = await Promise.all([
-      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,service_id,created_at,services(name,platform)"),
+      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(name,platform)"),
       supabaseAdmin.from("transactions").select("type,amount,created_at"),
       supabaseAdmin.from("admin_settings").select("*").eq("id", 1).single(),
       supabaseAdmin.from("provider_balance_cache").select("*").eq("id", 1).single(),
@@ -39,8 +39,18 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const allOrders = orders.data ?? [];
     const bucket = (from: string) => allOrders.filter((o) => o.created_at >= from);
 
-    const sumRevenue = (arr: any[]) => arr.reduce((s, o) => s + Number(o.price || 0), 0);
-    const sumCost = (arr: any[]) => arr.reduce((s, o) => s + Number(o.provider_cost_ngn || 0), 0);
+    // Revenue is the money kept after refunds. Cancelled and failed orders earn
+    // nothing, and a partially refunded order earns only the part not refunded.
+    const netRevenue = (o: any) => {
+      if (o.status === "cancelled" || o.status === "failed") return 0;
+      const price = Number(o.price || 0);
+      const refunded = Number(o.refunded_amount || 0);
+      return Math.max(0, +(price - refunded).toFixed(2));
+    };
+    const netCost = (o: any) =>
+      o.status === "cancelled" || o.status === "failed" ? 0 : Number(o.provider_cost_ngn || 0);
+    const sumRevenue = (arr: any[]) => arr.reduce((s, o) => s + netRevenue(o), 0);
+    const sumCost = (arr: any[]) => arr.reduce((s, o) => s + netCost(o), 0);
 
     const totals = {
       today: { revenue: sumRevenue(bucket(startOfDay)), cost: sumCost(bucket(startOfDay)), count: bucket(startOfDay).length },
@@ -60,7 +70,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
       const name = (o as any).services?.name || "Unknown";
       const cur = serviceAgg.get(o.service_id) ?? { name, volume: 0, revenue: 0 };
       cur.volume += 1;
-      cur.revenue += Number(o.price || 0);
+      cur.revenue += netRevenue(o);
       serviceAgg.set(o.service_id, cur);
     }
     const topByRevenue = [...serviceAgg.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
@@ -389,7 +399,7 @@ export const getFinancials = createServerFn({ method: "GET" })
     const prevFrom = new Date(new Date(from).getTime() - spanMs).toISOString();
 
     const [{ data: orders }, { data: funding }, { data: txns }, { data: paystackPayments }] = await Promise.all([
-      supabaseAdmin.from("orders").select("price,provider_cost_ngn,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
+      supabaseAdmin.from("orders").select("status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
       supabaseAdmin.from("funding_requests").select("*").gte("created_at", from).lte("created_at", to),
       supabaseAdmin.from("transactions").select("*").gte("created_at", from).lte("created_at", to).order("created_at", { ascending: false }),
       (supabaseAdmin as any)
@@ -404,10 +414,17 @@ export const getFinancials = createServerFn({ method: "GET" })
     const cur = (orders ?? []).filter(inRange);
     const prev = (orders ?? []).filter(inPrev);
 
-    const revenue = cur.reduce((s, o) => s + Number(o.price), 0);
-    const cost = cur.reduce((s, o) => s + Number(o.provider_cost_ngn || 0), 0);
-    const prevRev = prev.reduce((s, o) => s + Number(o.price), 0);
-    const prevCost = prev.reduce((s, o) => s + Number(o.provider_cost_ngn || 0), 0);
+    // Same rule as the dashboard: exclude cancelled/failed orders and subtract refunds.
+    const netRevenue = (o: any) => {
+      if (o.status === "cancelled" || o.status === "failed") return 0;
+      return Math.max(0, +(Number(o.price || 0) - Number(o.refunded_amount || 0)).toFixed(2));
+    };
+    const netCost = (o: any) =>
+      o.status === "cancelled" || o.status === "failed" ? 0 : Number(o.provider_cost_ngn || 0);
+    const revenue = cur.reduce((s, o) => s + netRevenue(o), 0);
+    const cost = cur.reduce((s, o) => s + netCost(o), 0);
+    const prevRev = prev.reduce((s, o) => s + netRevenue(o), 0);
+    const prevCost = prev.reduce((s, o) => s + netCost(o), 0);
 
     const byMethod = (funding ?? []).reduce<Record<string, number>>((acc, f) => {
       if (f.status === "approved") acc[f.method] = (acc[f.method] || 0) + Number(f.amount);
@@ -417,8 +434,8 @@ export const getFinancials = createServerFn({ method: "GET" })
     const byCategory = cur.reduce<Record<string, { cost: number; revenue: number }>>((acc, o) => {
       const p = (o as any).services?.platform || "Unknown";
       acc[p] ??= { cost: 0, revenue: 0 };
-      acc[p].cost += Number(o.provider_cost_ngn || 0);
-      acc[p].revenue += Number(o.price);
+      acc[p].cost += netCost(o);
+      acc[p].revenue += netRevenue(o);
       return acc;
     }, {});
 

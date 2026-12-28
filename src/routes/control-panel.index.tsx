@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardStats } from "@/lib/admin/admin.functions";
-import { listProviders, refreshProviderBalance as refreshOne } from "@/lib/providers/providers.functions";
+import { listProviders, getLiveProviderBalances, refreshProviderBalance as refreshOne } from "@/lib/providers/providers.functions";
 import { RefreshCw, TrendingUp, TrendingDown, DollarSign, Users, ShoppingCart, AlertTriangle, Loader2, Plug } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { toast } from "sonner";
@@ -21,11 +21,33 @@ function AdminDashboard() {
   const list = useServerFn(listProviders);
   const { data, isLoading } = useQuery({ queryKey: ["admin-stats"], queryFn: () => stats({}) });
   const providers = useQuery({ queryKey: ["providers-dashboard"], queryFn: () => list({}) });
+  const liveBalances = useServerFn(getLiveProviderBalances);
+  const live = useQuery({
+    queryKey: ["providers-live-balance"],
+    queryFn: () => liveBalances({}),
+    // Ask the supplier every second. Slow down to 3s while a request is failing;
+    // polling keeps retrying by itself, so no manual refresh is needed.
+    refetchInterval: (query) => {
+      const failing = query.state.status === "error" || !!query.state.data?.providers?.some((p: any) => p.error);
+      return failing ? 3000 : 1000;
+    },
+    refetchIntervalInBackground: true,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+  });
 
   if (isLoading || !data) return <div className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
 
   const { totals, statusBreakdown, topByRevenue, topByVolume, newUsers, series } = data;
-  const providerRows = (providers.data ?? []) as any[];
+  const liveByCode = new Map<string, any>((live.data?.providers ?? []).map((p: any) => [p.code, p]));
+  const providerRows = ((providers.data ?? []) as any[]).map((p) => {
+    const l = liveByCode.get(p.code);
+    if (!l) return p;
+    return l.balance != null
+      ? { ...p, balance: l.balance, balance_currency: l.currency ?? p.balance_currency, balance_updated_at: l.balance_updated_at, live_error: null }
+      : { ...p, live_error: l.error };
+  });
   // Balances come from the providers table only. With no provider connected there is
   // nothing to warn about — an empty panel is a setup state, not a low-balance alert.
   const lowProviders = providerRows.filter(
@@ -228,11 +250,15 @@ function ProvidersRow({ rows, loading, onRefresh }: { rows: any[]; loading: bool
             <div className="mt-3 text-2xl font-semibold">
               {p.balance != null ? Number(p.balance).toFixed(2) : "—"} <span className="text-sm text-slate-500">{p.balance_currency || ""}</span>
             </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {p.balance_updated_at ? `Live · updated ${new Date(p.balance_updated_at).toLocaleTimeString()}` : "Waiting for live balance…"}
+            </div>
             <div className="text-xs text-slate-500 mt-1">
               {p.service_count ?? 0} services synced · {p.product_count ?? 0} products mapped
             </div>
             {low && <div className="text-xs text-amber-400 mt-1 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Below low-balance threshold ({Number(p.low_balance_threshold ?? 0).toFixed(2)})</div>}
-            {p.last_error && <div className="text-xs text-red-400 mt-1">{p.last_error}</div>}
+            {p.live_error && <div className="text-xs text-red-400 mt-1">Balance refresh failed: {p.live_error}. Retrying automatically.</div>}
+            {p.last_error && !p.live_error && <div className="text-xs text-red-400 mt-1">{p.last_error}</div>}
           </div>
         );
       })}
