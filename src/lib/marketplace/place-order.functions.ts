@@ -50,7 +50,7 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
 
     const { data: product, error: productError } = await supabaseAdmin
       .from("products")
-      .select("id, platform, category, display_name, is_active")
+      .select("id, platform, category, display_name, is_active, provider")
       .eq("id", data.productId)
       .maybeSingle();
     if (productError || !product || !product.is_active) {
@@ -77,6 +77,22 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
         ok: false as const,
         error: "This order was just placed. Check your Orders page before trying again.",
       };
+    }
+
+    // Read the live supplier dollar rate just before charging, so the order
+    // snapshot stores the exact rate that was locked for this order.
+    let fxRateBeforeOrder: number | null = null;
+    try {
+      const productProvider = String((product as any).provider ?? "n1panel");
+      const { data: provRow } = await supabaseAdmin
+        .from("providers")
+        .select("fx_rate_to_ngn")
+        .eq("code", productProvider)
+        .maybeSingle();
+      const r = Number((provRow as any)?.fx_rate_to_ngn);
+      if (Number.isFinite(r) && r > 0) fxRateBeforeOrder = r;
+    } catch {
+      /* snapshot falls back to the cost-derived rate */
     }
 
     // Bind the client so the rpc method keeps `this.rest`.
@@ -113,7 +129,7 @@ export const placeMarketplaceOrder = createServerFn({ method: "POST" })
     // profit for this order. Later rate changes never touch this snapshot.
     {
       const { recordOrderFxSnapshot } = await import("@/lib/order-fx.server");
-      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode);
+      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode, fxRateBeforeOrder);
     }
 
     // Check the supplier balance first. An order accepted by the supplier with too

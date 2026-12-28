@@ -60,3 +60,25 @@ test("order snapshot locks the rate used, the USD price, the NGN price, cost and
   assert.equal(row.event_type, "order_fx_snapshot");
   assert.equal(row.payload.rate_used, 1502.99);
 });
+
+test("the live rate read before charging wins over the rounded cost-derived rate", async () => {
+  const { db, inserted } = fakeDb(1.248);
+  const order = {
+    id: "order-2",
+    created_at: "2026-12-28T22:00:00.000Z",
+    quantity: 10,
+    price: 21.64,
+    // provider_cost_ngn is stored to 2 decimals in the database
+    provider_cost_ngn: 18.82,
+    provider_service_id_snapshot: "3345",
+    provider: "n1panel",
+  };
+  const snap = await recordOrderFxSnapshot(db, order, "n1panel", 1507.94);
+  assert.ok(snap);
+  assert.equal(snap!.rate_used, 1507.94);
+  assert.equal(snap!.sell_rate, 1502.94);
+  assert.equal(snap!.additional_ngn, 5);
+  assert.equal(snap!.usd_price, 0.0144);
+  assert.equal(snap!.ngn_price, 21.64);
+  assert.equal(inserted[0].row.payload.rate_used, 1507.94);
+});

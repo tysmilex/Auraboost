@@ -504,6 +504,24 @@ export const placeProductOrder = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let fxRateBeforeOrder: number | null = null;
+    try {
+      const { data: prodRow } = await supabaseAdmin
+        .from("products")
+        .select("provider")
+        .eq("id", data.productId)
+        .maybeSingle();
+      const providerCode = String((prodRow as any)?.provider ?? "n1panel");
+      const { data: provRow } = await supabaseAdmin
+        .from("providers")
+        .select("fx_rate_to_ngn")
+        .eq("code", providerCode)
+        .maybeSingle();
+      const r = Number((provRow as any)?.fx_rate_to_ngn);
+      if (Number.isFinite(r) && r > 0) fxRateBeforeOrder = r;
+    } catch {
+      /* snapshot falls back to the cost-derived rate */
+    }
     // 1) Transactional wallet debit + order create (via SECURITY DEFINER RPC)
     const { data: order, error } = await supabaseAdmin.rpc("place_product_order", {
       p_user_id: context.userId, p_product_id: data.productId, p_link: data.link.trim(), p_quantity: data.quantity,
@@ -514,7 +532,7 @@ export const placeProductOrder = createServerFn({ method: "POST" })
     const providerCode = String((order as any).provider ?? "n1panel");
     {
       const { recordOrderFxSnapshot } = await import("@/lib/order-fx.server");
-      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode);
+      await recordOrderFxSnapshot(supabaseAdmin, order, providerCode, fxRateBeforeOrder);
     }
     try {
       const providerBody: Record<string, string | number> = {

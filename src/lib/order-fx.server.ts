@@ -34,6 +34,7 @@ export async function recordOrderFxSnapshot(
   db: any,
   order: any,
   providerCode: string,
+  rateUsedOverride?: number | null,
 ): Promise<OrderFxSnapshot | null> {
   try {
     const orderId = String(order?.id ?? "");
@@ -58,9 +59,17 @@ export async function recordOrderFxSnapshot(
 
     const supplierCostUsd =
       Number.isFinite(costUsdPer1k) && quantity > 0 ? (costUsdPer1k * quantity) / 1000 : null;
-    // The exact rate the database used: supplier cost NGN / supplier cost USD.
+    // Prefer the supplier's dollar rate read just before the order was charged.
+    // Fall back to supplier cost NGN / supplier cost USD when it is not supplied.
+    // (provider_cost_ngn is stored to 2 decimals, so dividing by cost alone can be
+    // off by a few kobo.)
+    const override = Number(rateUsedOverride);
     const rateUsed =
-      supplierCostUsd != null && supplierCostUsd > 0 && costNgn > 0 ? costNgn / supplierCostUsd : null;
+      Number.isFinite(override) && override > 0
+        ? override
+        : supplierCostUsd != null && supplierCostUsd > 0 && costNgn > 0
+          ? costNgn / supplierCostUsd
+          : null;
     const usdPrice = rateUsed != null && rateUsed > 0 ? price / rateUsed : null;
     const fee = paystackFee(price);
     const { netProfit } = netProfitAfterFees({ revenueNgn: price, supplierCostNgn: costNgn, feeNgn: fee });
