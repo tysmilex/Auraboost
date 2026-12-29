@@ -355,7 +355,7 @@ async function refreshLegacyServicePrices(db: any): Promise<number> {
       .eq("fx_auto", true)
       .eq("currency", "USD");
     for (const prov of (providers ?? []) as any[]) {
-      const cfg = pricingFromRow(prov, 0.15);
+      const cfg = pricingFromRow(prov, 0.20);
       for (let from = 0; ; from += 500) {
         const { data: rows, error } = await db
           .from("services")

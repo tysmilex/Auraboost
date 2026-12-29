@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { n1PriceView } from "./n1.functions";
+import { orderFinancials, summarizeOrderFinancials } from "@/lib/financials";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -15,23 +15,23 @@ async function admin() {
 }
 
 /** Which headline figure an order status belongs to. */
-function orderBucket(status: string | null | undefined): "pending" | "processing" | "completed" | "partial" | "canceled" | "failed" | "other" {
-  switch (String(status ?? "").toLowerCase()) {
+function orderBucket(status: string | null | undefined): "pending" | "processing" | "completed" | "partial" | "canceled" | "failed" | "refunded" | "other" {
+  const f = orderFinancials({ status });
+  switch (f.effectiveStatus) {
     case "pending":
       return "pending";
     case "processing":
-    case "in progress":
-    case "inprogress":
       return "processing";
     case "completed":
       return "completed";
     case "partial":
       return "partial";
-    case "canceled":
     case "cancelled":
       return "canceled";
     case "failed":
       return "failed";
+    case "refunded":
+      return "refunded";
     default:
       return "other";
   }
@@ -40,10 +40,16 @@ function orderBucket(status: string | null | undefined): "pending" | "processing
 /**
  * Admin: what N1 Panel orders have done for the business.
  *
- * Sales and supplier cost come from the order rows themselves, so a later
- * provider price change never rewrites the history of an order. Orders placed
- * before the cost snapshot existed show no supplier cost; they are left out of
- * profit rather than counted as free.
+ * Every figure uses the shared order recognition rule:
+ * - completed orders count as sales less refunds;
+ * - partial orders count the delivered share only;
+ * - pending, processing, cancelled, failed and fully refunded orders count ₦0;
+ * - supplier cost is matched to the recognised share, so profit is real profit
+ *   after supplier cost (before wallet deposit processing fees).
+ *
+ * Orders placed before the supplier cost snapshot existed have no cost: they
+ * are shown with "not recorded" and are excluded from profit until cost is known,
+ * rather than being counted as free.
  */
 export const adminN1Orders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -57,7 +63,7 @@ export const adminN1Orders = createServerFn({ method: "GET" })
     const { data: orders, error } = await db
       .from("orders")
       .select(
-        "id, provider_order_id, provider_service_id_snapshot, quantity, price, provider_cost_ngn, status, provider_status, error_message, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity",
+        "id, provider_order_id, provider_service_id_snapshot, quantity, remains, price, provider_cost_ngn, refunded_amount, status, provider_status, error_message, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity",
       )
       .eq("provider", "n1panel")
       .order("created_at", { ascending: false })
@@ -66,22 +72,12 @@ export const adminN1Orders = createServerFn({ method: "GET" })
 
     const rows = (orders ?? []) as any[];
     const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const counts = { pending: 0, processing: 0, completed: 0, partial: 0, canceled: 0, failed: 0, other: 0 };
-    let salesNgn = 0;
-    let costNgn = 0;
-    let sales30Ngn = 0;
-    let cost30Ngn = 0;
-    for (const row of rows) {
-      counts[orderBucket(row.status)] += 1;
-      const price = Number(row.price ?? 0) || 0;
-      const cost = Number(row.provider_cost_ngn ?? 0) || 0;
-      salesNgn += price;
-      costNgn += cost;
-      if (new Date(row.created_at).getTime() >= since) {
-        sales30Ngn += price;
-        cost30Ngn += cost;
-      }
-    }
+    const last30 = rows.filter((row) => new Date(row.created_at).getTime() >= since);
+    const allSummary = summarizeOrderFinancials(rows);
+    const summary30 = summarizeOrderFinancials(last30);
+
+    const counts = { pending: 0, processing: 0, completed: 0, partial: 0, canceled: 0, failed: 0, refunded: 0, other: 0 };
+    for (const row of rows) counts[orderBucket(row.status)] += 1;
 
     const recent = rows.slice(0, 25);
     const serviceIds = Array.from(new Set(recent.map((r) => String(r.provider_service_id_snapshot ?? "")))).filter(Boolean);
@@ -98,28 +94,45 @@ export const adminN1Orders = createServerFn({ method: "GET" })
     return {
       total: rows.length,
       counts,
-      salesNgn: Math.round(salesNgn * 100) / 100,
-      costNgn: Math.round(costNgn * 100) / 100,
-      profitNgn: Math.round((salesNgn - costNgn) * 100) / 100,
-      costUsd: fx > 0 ? Math.round((costNgn / fx) * 100) / 100 : null,
-      sales30Ngn: Math.round(sales30Ngn * 100) / 100,
-      profit30Ngn: Math.round((sales30Ngn - cost30Ngn) * 100) / 100,
-      recent: recent.map((row) => ({
-        id: row.id,
-        providerOrderId: row.provider_order_id ?? null,
-        serviceName:
-          nameByService.get(String(row.provider_service_id_snapshot ?? "")) ?? `Service ${row.provider_service_id_snapshot ?? "?"}`,
-        quantity: Number(row.quantity ?? 0),
-        dripfeed: Boolean(row.dripfeed),
-        dripfeedRuns: row.dripfeed_runs ?? null,
-        dripfeedInterval: row.dripfeed_interval ?? null,
-        dripfeedBatchQuantity: row.dripfeed_batch_quantity ?? null,
-        priceNgn: Number(row.price ?? 0),
-        costNgn: row.provider_cost_ngn != null ? Number(row.provider_cost_ngn) : null,
-        status: row.status ?? "pending",
-        providerStatus: row.provider_status ?? null,
-        error: row.error_message ?? null,
-        createdAt: row.created_at,
-      })),
+      salesNgn: allSummary.revenue,
+      costNgn: allSummary.supplierCost,
+      profitNgn: allSummary.profit,
+      costUsd: fx > 0 ? Math.round((allSummary.supplierCost / fx) * 100) / 100 : null,
+      refundedNgn: allSummary.refundedAmount,
+      excludedNgn: allSummary.excludedValue,
+      recognisedOrders: allSummary.recognisedCount,
+      unknownCostOrders: allSummary.unknownCostOrders,
+      sales30Ngn: summary30.revenue,
+      cost30Ngn: summary30.supplierCost,
+      profit30Ngn: summary30.profit,
+      refunded30Ngn: summary30.refundedAmount,
+      recent: recent.map((row) => {
+        const f = orderFinancials(row);
+        return {
+          id: row.id,
+          providerOrderId: row.provider_order_id ?? null,
+          serviceName:
+            nameByService.get(String(row.provider_service_id_snapshot ?? "")) ?? `Service ${row.provider_service_id_snapshot ?? "?"}`,
+          quantity: Number(row.quantity ?? 0),
+          remains: row.remains != null ? Number(row.remains) : null,
+          dripfeed: Boolean(row.dripfeed),
+          dripfeedRuns: row.dripfeed_runs ?? null,
+          dripfeedInterval: row.dripfeed_interval ?? null,
+          dripfeedBatchQuantity: row.dripfeed_batch_quantity ?? null,
+          priceNgn: f.grossAmount,
+          refundedNgn: f.refundedAmount,
+          recognisedRevenueNgn: f.recognisedRevenue,
+          costNgn: f.fullSupplierCost,
+          recognisedCostNgn: f.supplierCost,
+          profitNgn: f.recognised ? f.profit : 0,
+          costKnown: f.costKnown,
+          recognised: f.recognised,
+          effectiveStatus: f.effectiveStatus,
+          status: row.status ?? "pending",
+          providerStatus: row.provider_status ?? null,
+          error: row.error_message ?? null,
+          createdAt: row.created_at,
+        };
+      }),
     };
   });

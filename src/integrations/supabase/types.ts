@@ -1013,6 +1013,7 @@ export const Constants = {
         "pending",
         "processing",
         "completed",
+        "partial",
         "cancelled",
         "refunded",
         "failed",

@@ -96,9 +96,10 @@ export function createSupabaseClient() {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      // Read the session returned by Google in the callback URL and keep it.
+      // Exchange the one-time code returned by Google OAuth on first return.
+      // PKCE is the current Supabase flow and avoids double code exchange.
       detectSessionInUrl: true,
-      flowType: 'implicit',
+      flowType: 'pkce',
     }
   });
 }

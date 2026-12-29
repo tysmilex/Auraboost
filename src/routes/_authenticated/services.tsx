@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchMyWallet, walletQueryKey } from "@/lib/wallet-client";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { CategorySelect, PlatformGrid, type PlatformItem } from "@/components/marketplace/Navigator";
 import { ServiceBrowser } from "@/components/marketplace/ServiceBrowser";
@@ -38,13 +39,17 @@ function NewOrderPage() {
   });
   const services = useMemo<MarketplaceService[]>(() => data?.services ?? [], [data?.services]);
 
-  const { data: wallet } = useQuery({
-    queryKey: ["wallet", user.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
-      return { balance: Number(data?.balance ?? 0) };
-    },
+  const {
+    data: wallet,
+    isLoading: walletLoading,
+    isError: walletError,
+  } = useQuery({
+    queryKey: walletQueryKey(user.id),
+    queryFn: () => fetchMyWallet(user.id),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
+  const walletReady = Boolean(wallet) && !walletLoading && !walletError;
 
   const { data: stats } = useQuery({
     queryKey: ["dashboardStats", user.id],
@@ -194,7 +199,9 @@ function NewOrderPage() {
           </div>
           <div className="rounded-xl border border-border bg-card px-3 py-2">
             <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Wallet</dt>
-            <dd className="text-sm font-bold tabular-nums">{format(wallet?.balance ?? 0)}</dd>
+            <dd className="text-sm font-bold tabular-nums">
+              {walletLoading ? "Loading…" : walletError ? "Unavailable" : walletReady ? format(Number(wallet?.balance ?? 0)) : "—"}
+            </dd>
           </div>
         </dl>
       </header>
@@ -276,7 +283,9 @@ function NewOrderPage() {
               {selected ? (
                 <OrderPanel
                   service={selected}
-                  balance={wallet?.balance ?? 0}
+                  balance={walletReady ? Number(wallet?.balance ?? 0) : 0}
+                  balanceReady={walletReady}
+                  balanceError={walletError}
                   favourite={favouriteIds.has(selected.id)}
                   onToggleFavourite={() => toggleFavourite(selected.id)}
                   onChangeService={() => setSelectedId("")}

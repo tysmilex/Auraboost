@@ -107,11 +107,15 @@ function N1OrdersPage() {
       ) : data ? (
         <>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Card label="Orders sent" value={data.total.toLocaleString()} hint={`${data.counts.completed} completed · ${data.counts.pending + data.counts.processing} open`} />
-            <Card label="Failed or partial" value={(data.counts.failed + data.counts.partial).toLocaleString()} hint={`${data.counts.canceled} cancelled and refunded`} />
-            <Card label="Sales" value={ngn(data.salesNgn)} hint={`Supplier cost ${ngn(data.costNgn)}${data.costUsd != null ? ` (${usd(data.costUsd)})` : ""}`} />
-            <Card label="Profit" value={ngn(data.profitNgn)} hint={`Last 30 days: ${ngn(data.profit30Ngn)} on ${ngn(data.sales30Ngn)} of sales`} strong />
+            <Card label="Orders sent" value={data.total.toLocaleString()} hint={`${data.counts.completed} completed · ${data.counts.partial} partial · ${data.counts.pending + data.counts.processing} open`} />
+            <Card label="Excluded from sales" value={(data.counts.failed + data.counts.canceled + data.counts.refunded).toLocaleString()} hint={`${data.refundedNgn ? `${ngn(data.refundedNgn)} refunded · ` : ""}${ngn(data.excludedNgn)} not counted as sales`} />
+            <Card label="Recognised sales" value={ngn(data.salesNgn)} hint={`Supplier cost ${ngn(data.costNgn)}${data.costUsd != null ? ` (${usd(data.costUsd)})` : ""}`} />
+            <Card label="Order profit" value={ngn(data.profitNgn)} hint={`Sales - supplier cost (before deposit fees) · Last 30 days: ${ngn(data.profit30Ngn)} on ${ngn(data.sales30Ngn)} of sales`} strong />
           </section>
+          <div className="rounded-lg border border-slate-800 bg-slate-900 px-4 py-3 text-xs text-slate-400">
+            Only completed and delivered value counts as sales. Pending, processing, cancelled, failed and fully refunded orders count ₦0; partial orders count only the delivered share. Refunds recorded: {ngn(data.refundedNgn)} across {data.total} order(s).
+            {data.unknownCostOrders > 0 && <span className="text-amber-300"> {data.unknownCostOrders} recognised order(s) have no saved supplier cost and are left out of profit.</span>}
+          </div>
 
           <section className="rounded-lg border border-slate-800 bg-slate-900">
             <div className="border-b border-slate-800 p-4">
@@ -135,8 +139,9 @@ function N1OrdersPage() {
                       <th className="p-3 text-right font-medium">Qty</th>
                       <th className="p-3 font-medium">Delivery</th>
                       <th className="p-3 text-right font-medium">Customer paid</th>
+                      <th className="p-3 text-right font-medium">Refunded</th>
                       <th className="p-3 text-right font-medium">Supplier cost</th>
-                      <th className="p-3 text-right font-medium">Profit</th>
+                      <th className="p-3 text-right font-medium">Order profit</th>
                       <th className="p-3 font-medium">Status</th>
                       <th className="p-3 font-medium">N1 order</th>
                     </tr>
@@ -151,20 +156,25 @@ function N1OrdersPage() {
                         <td className="p-3 text-right tabular-nums">{o.quantity.toLocaleString()}</td>
                         <td className="p-3 text-xs text-slate-400">{dripfeedSummary(o.dripfeed, o.dripfeedRuns, o.dripfeedInterval, o.dripfeedBatchQuantity)}</td>
                         <td className="p-3 text-right tabular-nums">{ngn(o.priceNgn)}</td>
+                        <td className="p-3 text-right tabular-nums text-amber-300">{o.refundedNgn > 0 ? ngn(o.refundedNgn) : "—"}</td>
                         <td className="p-3 text-right tabular-nums text-slate-400">{o.costNgn == null ? "not recorded" : ngn(o.costNgn)}</td>
-                        <td className="p-3 text-right tabular-nums text-emerald-300">{o.costNgn == null ? "—" : ngn(o.priceNgn - o.costNgn)}</td>
+                        <td className={`p-3 text-right tabular-nums ${!o.recognised || o.profitNgn <= 0 ? "text-slate-500" : "text-emerald-300"}`}>
+                          {!o.recognised ? ngn(0) : o.profitNgn == null ? "—" : ngn(o.profitNgn)}
+                        </td>
                         <td className="p-3">
                           <span
                             className={cx(
                               "rounded px-1.5 py-0.5",
-                              o.status === "completed"
+                              o.effectiveStatus === "completed"
                                 ? "bg-emerald-950 text-emerald-300"
-                                : ["failed", "cancelled", "canceled", "refunded"].includes(o.status)
-                                  ? "bg-red-950 text-red-300"
-                                  : "bg-slate-800 text-slate-300",
+                                : o.effectiveStatus === "partial"
+                                  ? "bg-orange-950 text-orange-300"
+                                  : ["failed", "cancelled", "canceled", "refunded"].includes(o.effectiveStatus)
+                                    ? "bg-red-950 text-red-300"
+                                    : "bg-slate-800 text-slate-300",
                             )}
                           >
-                            {o.providerStatus || o.status}
+                            {o.effectiveStatus === "partial" ? "Partial" : (o.providerStatus || o.effectiveStatus)}
                           </span>
                           {o.error && (
                             <span className="ml-1 text-red-400" title={o.error}>

@@ -32,7 +32,12 @@ function Dashboard() {
     refetchOnWindowFocus: true,
   });
 
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["dashboardStats", user.id],
     // `orders` is server-only (no browser SELECT grant): read it through an
     // authenticated server function scoped to this user.
@@ -86,8 +91,15 @@ function Dashboard() {
   }, [qc, user.id]);
 
   const lastOrder: any = stats?.recent?.[0] ?? null;
-  const balance = Number(stats?.balance ?? 0);
-  const totalOrders = Number(stats?.totalOrders ?? 0);
+  // Use an explicit ready state so the dashboard never shows a false ₦0.00 or
+  // an empty-history message before the real data arrives.
+  const statsReady = Boolean(stats) && !statsLoading && !statsError;
+  const balanceValue = statsReady ? Number(stats?.balance ?? 0) : null;
+  const totalOrders = statsReady ? Number(stats?.totalOrders ?? 0) : 0;
+  const balanceText = statsReady ? format(balanceValue ?? 0) : statsLoading ? "Loading…" : "—";
+  const ordersText = statsReady ? totalOrders.toLocaleString() : statsLoading ? "…" : "—";
+  const completedText = statsReady ? String(stats?.completed ?? 0) : statsLoading ? "…" : "—";
+  const pendingText = statsReady ? String(stats?.pending ?? 0) : statsLoading ? "…" : "—";
 
   return (
     <div className="space-y-5 sm:space-y-8 animate-float-up">
@@ -95,6 +107,15 @@ function Dashboard() {
         <h1 className="text-xl font-black sm:text-3xl">Welcome back</h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">Here's an overview of your account.</p>
       </div>
+
+      {statsError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <span>We could not load your account information right now.</span>
+          <button type="button" onClick={() => void refetchStats()} className="font-bold underline underline-offset-2">
+            Try again
+          </button>
+        </div>
+      )}
 
       {fundingNotice && (
         <div
@@ -162,7 +183,15 @@ function Dashboard() {
 
       <div className="rounded-2xl border border-primary-soft bg-primary-light p-4 text-foreground sm:rounded-3xl sm:p-6">
         <div className="text-[10px] font-bold uppercase tracking-wider text-primary-dark sm:text-xs">Account summary</div>
-        {lastOrder ? (
+        {statsLoading ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4" aria-label="Loading account summary">
+            <div className="h-14 animate-pulse rounded-xl bg-card/60" />
+            <div className="h-14 animate-pulse rounded-xl bg-card/60" />
+            <div className="h-14 animate-pulse rounded-xl bg-card/60" />
+          </div>
+        ) : statsError ? (
+          <p className="mt-2 text-sm">Account details will appear after the connection is restored.</p>
+        ) : lastOrder ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4">
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Last service ordered</div>
@@ -177,12 +206,12 @@ function Dashboard() {
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[11px]">Remaining balance</div>
-              <div className="break-words text-lg font-black tabular-nums sm:text-xl">{format(balance)}</div>
+              <div className="break-words text-lg font-black tabular-nums sm:text-xl">{format(balanceValue ?? 0)}</div>
             </div>
           </div>
         ) : (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm">No purchases yet. Your balance is {format(balance)}.</p>
+            <p className="text-sm">No purchases yet. Your balance is {format(balanceValue ?? 0)}.</p>
             <Link to="/services" className="inline-flex min-h-11 items-center text-sm font-bold text-primary-dark underline">
               Place your first order
             </Link>
@@ -191,10 +220,10 @@ function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Wallet balance" value={format(balance)} icon={Wallet} color="var(--primary)" />
-        <StatCard label="Total orders" value={totalOrders.toLocaleString()} icon={ShoppingBag} color="#2563eb" />
-        <StatCard label="Completed" value={String(stats?.completed ?? 0)} icon={CheckCircle2} color="#059669" />
-        <StatCard label="In progress" value={String(stats?.pending ?? 0)} icon={Clock} color="#b45309" />
+        <StatCard label="Wallet balance" value={balanceText} icon={Wallet} color="var(--primary)" />
+        <StatCard label="Total orders" value={ordersText} icon={ShoppingBag} color="#2563eb" />
+        <StatCard label="Completed" value={completedText} icon={CheckCircle2} color="#059669" />
+        <StatCard label="In progress" value={pendingText} icon={Clock} color="#b45309" />
       </div>
 
       <LoyaltyCard userId={user.id} />
@@ -221,7 +250,13 @@ function Dashboard() {
           <h2 className="text-sm font-bold sm:text-base">Recent wallet activity</h2>
           <Link to="/wallet" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-dark">Open wallet</Link>
         </div>
-        {stats?.recentTransactions?.length ? (
+        {statsLoading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-secondary" />)}
+          </div>
+        ) : statsError ? (
+          <div className="p-6 text-center text-sm text-muted-foreground">Wallet activity is unavailable right now.</div>
+        ) : stats?.recentTransactions?.length ? (
           <div className="divide-y divide-border">
             {stats.recentTransactions.map((t: any) => {
               const credit = t.type === "credit";
@@ -257,7 +292,13 @@ function Dashboard() {
           <h2 className="text-sm font-bold sm:text-base">Recent orders</h2>
           <Link to="/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-dark">View all</Link>
         </div>
-        {stats?.recent.length ? (
+        {statsLoading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-secondary" />)}
+          </div>
+        ) : statsError ? (
+          <div className="p-6 text-center text-sm text-muted-foreground">Orders are unavailable right now.</div>
+        ) : stats?.recent.length ? (
           <div className="divide-y divide-border">
             {stats.recent.map((o: any) => (
               <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3.5 sm:p-5">

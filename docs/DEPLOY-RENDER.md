@@ -39,8 +39,25 @@ Secret (set in Render only):
 - **Email:** signup uses a 6-digit code, so the Confirm-signup template must show `{{ .Token }}`. Use your own SMTP sender for real customers.
 - **Backups:** see `docs/BACKUP-RECOVERY.md`. The current plan has no automatic backups, PITR or branching; use `scripts/supabase-backup.mjs` and the GitHub Actions workflow.
 
-## 4. First admin
-Sign up on the site, confirm the email, then run `docs/make-first-admin.sql` in the Supabase SQL editor. Admin area: `/control-panel`.
+## 4. Separate admin website and first admin
+Admin website: **https://admin.auraboost.online** (same Render service, same Supabase database as the customer website).
+
+Render custom domain (already added to the Auraboost service):
+- Type: `CNAME`
+- Name: `admin`
+- Target: `auraboost.onrender.com`
+- Proxy status in Cloudflare: **DNS only** (grey cloud) until Render verifies the domain and issues HTTPS. Do not add an `A` or `AAAA` record for `admin`.
+
+After the CNAME spreads, the Render custom domain becomes verified and HTTPS is issued automatically. `GET /api/health` remains available on both hosts.
+
+How the two websites behave:
+- `https://auraboost.online` is the customer website only. Requests to `/control-panel` or `/admin` redirect to `https://admin.auraboost.online/control-panel`.
+- `https://admin.auraboost.online/` opens the dedicated admin sign-in/control panel. Customer pages on the admin host redirect to the control panel; sign-out returns to the admin sign-in page.
+- Optional environment variables if the admin address changes: `ADMIN_ORIGIN` (default `https://admin.auraboost.online`) and `ADMIN_HOSTNAMES` (comma-separated extra admin hostnames).
+
+First admin: sign up on the customer site, confirm the email, then run `docs/make-first-admin.sql` in the Supabase SQL editor. Only accounts with the `admin` role can enter the admin website; every admin server function checks that role on the server.
+
+Customer investigation: in the admin website open **Customers**, search by email, name, user ID or order ID, then open **Investigate**. The drawer shows account metadata, wallet balance, recognised spend, refunds, orders with supplier status and profit, wallet transactions, deposits, Paystack attempts and support tickets. It never returns passwords, access tokens, refresh tokens or raw authentication metadata.
 
 ## 5. Background timers
 The timers in the database read the site address and password from Supabase Vault (`site_url`, `cron_secret`). Make sure `site_url = https://auraboost.online` and Render's `CRON_SECRET` equals the Vault `cron_secret`.
@@ -69,4 +86,20 @@ Check `GET /api/health` after deploy. `paystack.mode` must be `live`, `publicKey
 Test with a small live top-up and one small SMM order before announcing that online funding is ready.
 
 ## 7. N1 Panel and pricing
-N1 Panel is the only supplier. Pricing: supplier USD price per 1,000 × daily USD→NGN rate × 1.15 (15% markup). Change markup or refresh the rate in `/control-panel` → Catalog → Markup. The customer price is computed in `public.customer_price_per_1k` and charged from the wallet in `place_product_order`.
+N1 Panel is the only supplier. Pricing: supplier USD price per 1,000 × daily USD→NGN rate × 1.20 (20% markup). Change markup or refresh the rate in the admin website → Catalog → Markup. The customer price is computed in `public.customer_price_per_1k` and charged from the wallet in `place_product_order`.
+
+## 8. Sales and profit recognition
+All reports use the shared rule in `src/lib/financials.ts`:
+- Completed orders count as sales, less any refunded amount; supplier cost is deducted for actual profit.
+- Partial orders count only the delivered share. Supplier cost is matched to the delivered share.
+- Pending, processing, cancelled, failed and fully refunded orders count ₦0 sales and ₦0 profit.
+- Orders with zero successful delivery always count ₦0.
+- Orders with no saved supplier cost show `not recorded` and are left out of profit instead of being counted as free.
+- Deposit processing fees (Paystack 1.5%) are shown separately and subtracted once to give net profit.
+
+Migrations:
+- `20261229100000_order_status_partial.sql` adds the `partial` order status.
+- `20261229100500_correct_historical_order_statuses.sql` corrects old completed rows that were fully or partly refunded without deleting orders, transactions or payments.
+- `20261229110000_fix_admin_adjust_wallet_txn_type.sql` fixes the admin wallet-adjustment function so manual credits and debits from customer investigation succeed and record a wallet transaction.
+
+Supplier status sync (`src/lib/order-status-sync.ts`) maps N1 Panel Completed, Canceled, Failed, Partial, Pending and In progress to AuraBoost statuses. Partial delivery refunds the undelivered share; zero delivery becomes failed with a full refund. A settled order is never reopened or credited twice by a stale supplier reply. If a refund fails, the order remains open so the next sync retries.

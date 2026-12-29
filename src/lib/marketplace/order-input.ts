@@ -65,5 +65,8 @@ export function validateQuantity(quantity: number, min: number, max: number): Qu
 }
 
 export function orderChargeNgn(pricePer1kNgn: number, quantity: number): number {
-  return Math.round((Number(pricePer1kNgn) * Number(quantity) / 1000) * 100) / 100;
+  // Match Postgres ROUND(numeric, 2): half away from zero. A tiny epsilon stops
+  // binary floating point turning an exact .xx5 into .xx499999 and losing a kobo.
+  const cents = (Number(pricePer1kNgn) * Number(quantity)) / 10;
+  return Math.round(cents + 1e-9) / 100;
 }

@@ -44,12 +44,17 @@ type PlacedOrder = {
 export function OrderPanel({
   service,
   balance,
+  balanceReady = true,
+  balanceError = false,
   favourite,
   onToggleFavourite,
   onChangeService,
 }: {
   service: MarketplaceService;
   balance: number;
+  /** False while the real wallet balance is still loading or failed to load. */
+  balanceReady?: boolean;
+  balanceError?: boolean;
   favourite: boolean;
   onToggleFavourite: () => void;
   onChangeService?: () => void;
@@ -90,7 +95,7 @@ export function OrderPanel({
   const dripOk = !dripOn || Boolean(dripCheck?.ok);
   const minimumCharge = 1;
   const chargeOk = charge >= minimumCharge;
-  const fundsOk = balance >= charge;
+  const fundsOk = balanceReady && balance >= charge;
   const canSubmit = linkCheck.ok && qtyCheck.ok && dripOk && chargeOk && fundsOk && !loading;
 
   const minQtyForCharge = Math.min(service.max_order, Math.max(service.min_order, Math.ceil(1000 / service.price_per_1k_ngn)));
@@ -100,7 +105,7 @@ export function OrderPanel({
     (qtyInput.trim() !== "" && !qtyCheck.ok) ||
     (dripOn && !dripOk) ||
     (qty > 0 && !chargeOk) ||
-    !fundsOk;
+    (balanceReady ? !fundsOk : attempted);
 
   function changeQuantity(value: string) {
     // Digits only, with no leading zero. An empty field stays empty while typing.
@@ -118,9 +123,13 @@ export function OrderPanel({
           ? dripCheck.error
           : !chargeOk
             ? `This quantity is below the ${format(minimumCharge)} minimum charge. Use at least ${minQtyForCharge.toLocaleString()} units.`
-            : !fundsOk
-              ? `Not enough wallet balance. This order costs ${format(charge)}.`
-              : "";
+            : !balanceReady
+              ? balanceError
+                ? "We could not load your wallet balance. Open the Wallet page and try again."
+                : "Checking your wallet balance…"
+              : !fundsOk
+                ? `Not enough wallet balance. This order costs ${format(charge)}.`
+                : "";
 
   async function paste() {
     try {

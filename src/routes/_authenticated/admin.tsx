@@ -9,6 +9,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin | AuraBoost" }, { name: "robots", content: "noindex, nofollow" }] }),
   beforeLoad: () => {
+    // On the live customer website, send administrators to the separate admin website.
+    if (typeof window !== "undefined" && /^(www\.)?auraboost\.online$/i.test(window.location.hostname)) {
+      window.location.replace("https://admin.auraboost.online/control-panel");
+      return;
+    }
     throw redirect({ to: "/control-panel", replace: true });
   },
   component: () => null,

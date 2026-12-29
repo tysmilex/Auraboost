@@ -117,6 +117,9 @@ function AuthPage() {
   const [oauthError, setOauthError] = useState<string | null>(null);
   // True while the browser is finishing a Google callback and saving the session.
   const [oauthPending, setOauthPending] = useState(false);
+  // Wait for the saved session check before showing the sign-in form. This
+  // prevents a flash of the form or a false error while the session is restored.
+  const [checkingSession, setCheckingSession] = useState(!supabaseConfigError);
   const codeInput = useRef<HTMLInputElement>(null);
   const enteringRef = useRef(false);
 
@@ -141,68 +144,121 @@ function AuthPage() {
         : description.replace(/\+/g, " ") || "Google sign-in could not be completed. Please try again.";
       setOauthError(message);
       setOauthPending(false);
+      setCheckingSession(false);
       toast.error(message);
       for (const key of ["error", "error_code", "error_description"]) params.delete(key);
       if (fragment.get("error")) url.hash = "";
       window.history.replaceState({}, "", url.pathname + url.search);
     }
 
-    if (supabaseConfigError) return;
+    if (supabaseConfigError) {
+      setCheckingSession(false);
+      return;
+    }
     let active = true;
     let unsubscribe: (() => void) | undefined;
     let timeout: number | undefined;
 
+    // Remove one-time auth parameters from the address bar after a failed or
+    // timed-out callback so the next Google attempt starts from a clean URL.
+    const clearAuthParams = () => {
+      try {
+        const clean = new URL(window.location.href);
+        for (const key of [
+          "code", "error", "error_code", "error_description", "access_token",
+          "refresh_token", "expires_in", "expires_at", "token_type", "type",
+          "provider_token", "provider_refresh_token",
+        ]) clean.searchParams.delete(key);
+        if (clean.hash) clean.hash = "";
+        window.history.replaceState({}, "", clean.pathname + clean.search);
+      } catch {
+        /* history may be unavailable; navigation still works */
+      }
+    };
+
     // Back from Google: show a waiting note, and leave for the dashboard only
-    // after the browser has saved the session.
+    // after Supabase has finished saving the session.
     const arrivingFromOAuth = !providerError && hasOAuthResponse(url.href);
     if (arrivingFromOAuth) {
       setOauthPending(true);
+      setCheckingSession(true);
       timeout = window.setTimeout(() => {
         if (!active) return;
         setOauthPending(false);
-        setOauthError("Google sign-in could not be completed. Please try again.");
-        toast.error("Google sign-in could not be completed. Please try again.");
-      }, 20000);
+        setCheckingSession(false);
+        setOauthError("Google sign-in is taking longer than expected. Please try again.");
+        toast.error("Google sign-in is taking longer than expected. Please try again.");
+        clearAuthParams();
+      }, 30000);
     }
 
     const finish = () => {
       if (!active) return;
       if (timeout !== undefined) window.clearTimeout(timeout);
       setOauthPending(false);
+      setCheckingSession(false);
       enterOnce();
     };
 
+    const failOAuth = (message: string) => {
+      if (!active) return;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      setOauthPending(false);
+      setCheckingSession(false);
+      setOauthError(message);
+      toast.error(message);
+      clearAuthParams();
+    };
+
     try {
-      supabase.auth
-        .getSession()
-        .then(async ({ data }) => {
-          if (!active) return;
-          if (canEnterApp(data.session?.user)) { finish(); return; }
-          const code = url.searchParams.get("code");
-          if (!code) return;
-          const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code);
-          if (!active) return;
-          if (!error && canEnterApp(exchanged.session?.user)) { finish(); return; }
-          if (arrivingFromOAuth) {
-            if (timeout !== undefined) window.clearTimeout(timeout);
-            setOauthPending(false);
-            setOauthError("Google sign-in could not be completed. Please try again.");
-          }
-        })
-        .catch((error: unknown) => {
-          if (active) {
-            setOauthPending(false);
-            setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
-          }
-        });
+      // Register before checking the session so a SIGNED_IN event cannot be missed.
       const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+        if (!active) return;
         if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && canEnterApp(session?.user)) finish();
+        if (event === "SIGNED_OUT" && !arrivingFromOAuth) setCheckingSession(false);
       });
       unsubscribe = () => sub.subscription.unsubscribe();
-    } catch (error) {
+    } catch {
       setOauthPending(false);
-      setInitError(error instanceof Error ? error.message : "Authentication is unavailable right now.");
+      setCheckingSession(false);
+      setOauthError("We could not start secure sign-in in this browser. Check your connection and try again.");
+      return;
     }
+
+    // `getSession()` waits for Supabase to restore a saved session and to finish
+    // exchanging the PKCE code from a Google callback. We do not exchange the
+    // code a second time here, so the first login attempt completes once.
+    async function checkSession(attempt = 0) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!active) return;
+        if (canEnterApp(data.session?.user)) {
+          finish();
+          return;
+        }
+        if (arrivingFromOAuth) {
+          failOAuth("Google sign-in could not be completed. Please try again.");
+          return;
+        }
+        setCheckingSession(false);
+      } catch {
+        if (!active) return;
+        if (attempt < 1) {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          if (active) return checkSession(attempt + 1);
+          return;
+        }
+        if (arrivingFromOAuth) {
+          failOAuth("We could not finish Google sign-in. Check your connection and try again.");
+          return;
+        }
+        // A temporary session read problem must not block sign-in or show a
+        // false "unavailable" message. The sign-in form stays usable.
+        setCheckingSession(false);
+      }
+    }
+    void checkSession();
+
     return () => {
       active = false;
       if (timeout !== undefined) window.clearTimeout(timeout);
@@ -319,6 +375,7 @@ function AuthPage() {
   const verifying = view === "verify";
   const forgot = view === "forgot";
   const signingIn = view === "signin";
+  const waiting = checkingSession || oauthPending;
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <div className="p-6">
@@ -336,15 +393,15 @@ function AuthPage() {
             <Link to="/" aria-label="AuraBoost home">
               <BrandMark className="h-12 w-12 text-primary" />
             </Link>
-            <h1 className="mt-3 text-2xl font-black">{oauthPending ? "Signing you in" : verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{oauthPending ? "Please wait while we finish your Google sign-in." : verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with Google, or with your email and a password"}</p>
+            <h1 className="mt-3 text-2xl font-black">{waiting ? "Signing you in" : verifying ? "Verify your email" : forgot ? "Reset your password" : signingIn ? "Welcome back" : "Create your account"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{waiting ? "Please wait while we load your AuraBoost session." : verifying ? `We sent a verification message to ${email}` : forgot ? "We’ll send a reset link to your email" : signingIn ? "Sign in to your AuraBoost account" : "Create an account with Google, or with your email and a password"}</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
-            {oauthPending ? (
+            {waiting ? (
               <div className="py-8 text-center">
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-                <p className="mt-4 text-sm font-semibold">Setting up your AuraBoost session…</p>
-                <p className="mt-1 text-xs text-muted-foreground">You will go to your dashboard in a moment.</p>
+                <p className="mt-4 text-sm font-semibold">Loading your session…</p>
+                <p className="mt-1 text-xs text-muted-foreground">You will go to your dashboard in a moment if you are already signed in.</p>
               </div>
             ) : verifying ? (
               <form onSubmit={handleVerify} className="space-y-5">

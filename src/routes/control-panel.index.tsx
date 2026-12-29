@@ -172,17 +172,22 @@ function StatusCard({ breakdown }: { breakdown: Record<string, number> }) {
 function TotalOrdersCard({ totals }: { totals: any }) {
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
-      <div className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1"><DollarSign className="h-3 w-3" /> All-time revenue</div>
+      <div className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1"><DollarSign className="h-3 w-3" /> All-time recognised sales</div>
       <div className="text-2xl font-semibold mt-2">{money(totals.all.revenue)}</div>
       <div className="text-xs text-slate-500 mt-1">
-        Net profit after fees: {money(totals.all.profit ?? totals.all.revenue - totals.all.cost)}
+        Order profit after supplier cost: {money(totals.all.grossProfit ?? totals.all.revenue - totals.all.cost)}<br />
+        Net after deposit fees: {money(totals.all.profit ?? totals.all.revenue - totals.all.cost - (totals.all.fee ?? 0))}
       </div>
+      {totals.all.excludedValue > 0 && (
+        <div className="text-[11px] text-amber-300/80 mt-1">Excluded from sales: {money(totals.all.excludedValue)} (pending, cancelled, failed, fully refunded)</div>
+      )}
     </div>
   );
 }
 
 function PeriodCard({ label, data }: { label: string; data: any }) {
   const profit = Number(data.profit ?? data.revenue - data.cost);
+  const grossProfit = Number(data.grossProfit ?? data.revenue - data.cost);
   const margin = data.revenue > 0 ? (profit / data.revenue) * 100 : 0;
   const positive = profit >= 0;
   const fee = Number(data.fee ?? 0);
@@ -190,16 +195,17 @@ function PeriodCard({ label, data }: { label: string; data: any }) {
     <div className="bg-slate-900 border border-slate-800 rounded-lg p-5">
       <div className="text-xs text-slate-500 uppercase tracking-wide">{label}</div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-3 text-sm">
-        <div className="text-slate-500">Revenue</div><div className="text-right">{money(data.revenue)}</div>
-        <div className="text-slate-500">Cost</div><div className="text-right text-amber-400">{money(data.cost)}</div>
+        <div className="text-slate-500">Recognised sales</div><div className="text-right">{money(data.revenue)}</div>
+        <div className="text-slate-500">Supplier cost</div><div className="text-right text-amber-400">{money(data.cost)}</div>
+        <div className="text-slate-500">Order profit</div><div className="text-right text-slate-200">{money(grossProfit)}</div>
         <div className="text-slate-500">Paystack fee (1.5%)</div><div className="text-right text-slate-400">{money(fee)}</div>
-        <div className="text-slate-500">Net profit</div>
+        <div className="text-slate-500">Net after fees</div>
         <div className={`text-right font-medium flex items-center justify-end gap-1 ${positive ? "text-emerald-400" : "text-red-400"}`}>
           {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
           {money(profit)}
         </div>
         <div className="text-slate-500">Margin</div><div className="text-right text-slate-300">{margin.toFixed(1)}%</div>
-        <div className="text-slate-500">Orders</div><div className="text-right">{data.count}</div>
+        <div className="text-slate-500">Orders</div><div className="text-right">{data.count} ({data.recognisedCount ?? 0} recognised)</div>
       </div>
     </div>
   );

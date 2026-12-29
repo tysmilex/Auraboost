@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchMyWallet, walletQueryKey } from "@/lib/wallet-client";
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -68,12 +69,14 @@ function WalletPage() {
     staleTime: 60_000,
   });
 
-  const { data: wallet } = useQuery({
-    queryKey: ["wallet", user.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
-      return { balance: Number(data?.balance ?? 0) };
-    },
+  const {
+    data: wallet,
+    isLoading: walletLoading,
+    isError: walletError,
+    refetch: refetchWallet,
+  } = useQuery({
+    queryKey: walletQueryKey(user.id),
+    queryFn: () => fetchMyWallet(user.id),
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   });
@@ -83,6 +86,7 @@ function WalletPage() {
     isLoading: txLoading,
     isError: txError,
     error: txErrorValue,
+    refetch: refetchTransactions,
   } = useQuery({
     queryKey: ["transactions", user.id],
     queryFn: async () => {
@@ -115,7 +119,10 @@ function WalletPage() {
     refetchOnWindowFocus: true,
   });
 
-  const balance = Number(wallet?.balance ?? 0);
+  // Show a loading or error state until the real wallet row has arrived. Never
+  // render ₦0.00 for a customer whose stored balance is different.
+  const walletReady = Boolean(wallet) && !walletLoading && !walletError;
+  const balance = walletReady ? Number(wallet?.balance ?? 0) : null;
   const [amount, setAmount] = useState("1000");
   const [starting, setStarting] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -347,7 +354,23 @@ function WalletPage() {
           <Wallet className="h-5 w-5" aria-hidden="true" />
           <span className="text-sm font-bold uppercase tracking-wider opacity-90">Current balance</span>
         </div>
-        <div className="mt-3 break-words text-4xl font-black tabular-nums sm:text-5xl">{format(balance)}</div>
+        <div className="mt-3 break-words text-4xl font-black tabular-nums sm:text-5xl">
+          {walletLoading ? (
+            <span className="inline-block h-10 w-40 max-w-full animate-pulse rounded-xl bg-white/25 align-middle" aria-label="Loading wallet balance" />
+          ) : walletError || balance == null ? (
+            "—"
+          ) : (
+            format(balance)
+          )}
+        </div>
+        {walletError && (
+          <p role="alert" className="mt-2 text-xs font-semibold">
+            We could not load your wallet balance right now.{" "}
+            <button type="button" onClick={() => void refetchWallet()} className="underline underline-offset-2">
+              Try again
+            </button>
+          </p>
+        )}
         <p className="mt-2 text-xs opacity-90">
           Held in {settlementCurrency}
           {currency !== settlementCurrency ? ` · shown in ${currency} at today's display rate` : ""}. Charges settle in{" "}
@@ -491,8 +514,11 @@ function WalletPage() {
           </div>
         ) : txError ? (
           <div role="alert" className="p-5 text-sm text-red-700 dark:text-red-300">
-            We could not load your transactions right now. Refresh the page to try again.
-            {txErrorValue instanceof Error ? ` (${txErrorValue.message})` : ""}
+            We could not load your transactions right now.{" "}
+            {txErrorValue instanceof Error ? `(${txErrorValue.message}) ` : ""}
+            <button type="button" onClick={() => void refetchTransactions()} className="font-bold underline underline-offset-2">
+              Try again
+            </button>
           </div>
         ) : txns.length ? (
           <div className="divide-y divide-border">

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { planStatusSync } from "@/lib/order-status-sync";
 
 /** Provider-aware call: routes to the right API URL + key based on the provider code. */
 async function callProvider(providerCode: string, body: Record<string, string | number>) {
@@ -198,105 +199,61 @@ export async function applyStatusUpdate(
   res: any,
   opts?: { customerCancel?: boolean },
 ) {
-  const providerStatus = String(res.status ?? "").trim();
-  const remains = res.remains != null ? Number(res.remains) : null;
-  const startCount = res.start_count != null ? Number(res.start_count) : null;
+  const plan = planStatusSync(order, res);
+  const cancelRequested = /cancel\s*request(ed)?/i.test(String(order?.provider_status ?? ""));
 
-  let localStatus: string = order.status;
-  let refundAmount = 0;
-  let refundReason = "";
-  let customerMessage: string | null | undefined;
-  const normalized = providerStatus.toLowerCase().replace(/[\s-]+/g, "_");
-
-  switch (normalized) {
-    case "completed":
-    case "complete":
-      localStatus = "completed";
-      customerMessage = null;
-      break;
-    case "in_progress":
-    case "processing":
-      localStatus = "processing";
-      break;
-    case "pending":
-      localStatus = "pending";
-      break;
-    case "canceled":
-    case "cancelled":
-      localStatus = "cancelled";
-      refundAmount = Number(order.price);
-      refundReason = "Refund: order cancelled by supplier";
-      customerMessage = "The supplier cancelled this order. The order amount was returned to your wallet.";
-      break;
-    case "fail":
-    case "failed":
-      localStatus = "failed";
-      refundAmount = Number(order.price);
-      refundReason = "Refund: order failed at supplier";
-      customerMessage = "The supplier could not complete this order. The order amount was returned to your wallet.";
-      break;
-    case "partial":
-      // refund proportional to undelivered portion
-      if (remains != null && order.quantity > 0) {
-        refundAmount = +(Number(order.price) * (remains / order.quantity)).toFixed(2);
-        refundReason = `Partial refund: ${order.quantity - remains} of ${order.quantity} delivered`;
-        localStatus = "completed";
-        customerMessage = remains > 0
-          ? `The supplier delivered part of this order. ${remains.toLocaleString()} units were not delivered and were refunded to your wallet.`
-          : null;
-      }
-      break;
-    default: break;
+  // Refund before marking the order settled. If the wallet credit fails, the order
+  // stays open so the next sync retries instead of becoming a terminal order
+  // with no refund. refund_order_to_total is idempotent and pays only the difference.
+  let refundedNow = 0;
+  if (plan.refundAmount > 0) {
+    const { data: refundResult, error: refundErr } = await supabaseAdmin.rpc("refund_order_to_total", {
+      p_order_id: order.id,
+      p_target_total: plan.refundAmount,
+      p_reason: plan.refundReason,
+      p_new_status: plan.localStatusChanged ? plan.localStatus : null,
+    });
+    if (refundErr) {
+      throw new Error(`Refund failed for order ${order.id}: ${refundErr.message}`);
+    }
+    refundedNow = Number(refundResult ?? 0) || 0;
   }
 
-  // Keep a pending customer cancel request marked while the supplier still
-  // reports Pending, so the order page keeps checking and the customer cannot
-  // send the same request again.
-  const cancelRequested = /cancel\s*request(ed)?/i.test(String(order.provider_status ?? ""));
-  const keptProviderStatus = normalized === "pending" && cancelRequested ? "Cancel requested" : providerStatus;
-
   const patch: Record<string, any> = {
-    provider_status: keptProviderStatus,
+    provider_status: plan.providerStatus,
     provider_raw: res,
-    remains,
-    start_count: startCount,
-    status: localStatus,
+    remains: plan.remaining,
+    start_count: plan.startCount,
     last_synced_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
-  if (customerMessage !== undefined) patch.error_message = customerMessage;
-  await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
+  if (plan.localStatusChanged) patch.status = plan.localStatus;
+  if (plan.customerMessage !== undefined) patch.error_message = plan.customerMessage;
 
-  if (refundAmount > 0) {
-    // refundAmount is the TOTAL that should have been refunded for this order.
-    // The database only pays the difference to what was already refunded.
-    const { error: refundErr } = await supabaseAdmin.rpc("refund_order_to_total", {
-      p_order_id: order.id,
-      p_target_total: refundAmount,
-      p_reason: refundReason,
+  const { error: updateErr } = await supabaseAdmin.from("orders").update(patch).eq("id", order.id);
+  if (updateErr) throw new Error(`Status update failed for order ${order.id}: ${updateErr.message}`);
+
+  // A customer cancel request that the supplier later confirmed also needs an
+  // admin audit row, the same as an immediate customer cancellation.
+  if (plan.refundAmount > 0 && plan.cancelledOrFailed && (cancelRequested || opts?.customerCancel)) {
+    await supabaseAdmin.from("admin_audit_log").insert({
+      admin_id: order.user_id,
+      action: "customer_cancel_order",
+      entity_type: "order",
+      entity_id: String(order.id),
+      details: {
+        refunded_amount: plan.refundAmount,
+        refunded_now: refundedNow,
+        refund_method: "wallet",
+        provider: order.provider ?? null,
+        provider_order_id: order.provider_order_id ?? null,
+        provider_status: String(res?.status ?? ""),
+        confirmed_after_request: cancelRequested,
+      },
     });
-    if (refundErr) console.error("[applyStatusUpdate] refund failed for order", order.id, refundErr.message);
-
-    // A customer cancel request that the supplier later confirmed also needs an
-    // admin audit row, the same as an immediate customer cancellation.
-    const cancelledOrFailed = ["canceled", "cancelled", "fail", "failed"].includes(normalized);
-    if (!refundErr && cancelledOrFailed && (cancelRequested || opts?.customerCancel)) {
-      await supabaseAdmin.from("admin_audit_log").insert({
-        admin_id: order.user_id,
-        action: "customer_cancel_order",
-        entity_type: "order",
-        entity_id: String(order.id),
-        details: {
-          refunded_amount: refundAmount,
-          refund_method: "wallet",
-          provider: order.provider ?? null,
-          provider_order_id: order.provider_order_id ?? null,
-          provider_status: providerStatus,
-          confirmed_after_request: cancelRequested,
-        },
-      });
-    }
   }
+
+  return plan;
 }
 
 
@@ -330,7 +287,7 @@ function detectPlatform(category: string, name: string): string {
 async function fetchAppSettings(supabaseAdmin: any) {
   const { data } = await supabaseAdmin.from("app_settings").select("fx_rate_ngn_per_usd, markup_multiplier").eq("id", 1).maybeSingle();
   const fx = Number(data?.fx_rate_ngn_per_usd ?? 1600);
-  const markup = Number(data?.markup_multiplier ?? 1.15);
+  const markup = Number(data?.markup_multiplier ?? 1.20);
   return { fx, markup };
 }
 

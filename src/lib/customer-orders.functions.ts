@@ -11,20 +11,94 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * columns a customer is allowed to see.
  */
 
-const ORDER_COLUMNS =
-  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, refunded_amount, created_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity, services(platform, name)";
+const ORDER_SELECT =
+  "id, link, quantity, price, status, provider_status, provider_order_id, start_count, remains, error_message, refunded_amount, created_at, updated_at, dripfeed, dripfeed_runs, dripfeed_interval, dripfeed_batch_quantity, service_id, product_id, provider_service_id_snapshot, provider";
+
+async function selectInChunks(
+  db: any,
+  table: string,
+  columns: string,
+  column: string,
+  values: unknown[],
+  limit = 100,
+): Promise<any[]> {
+  const unique = [...new Set(values.map((v) => String(v ?? "")).filter(Boolean))];
+  const out: any[] = [];
+  for (let i = 0; i < unique.length; i += limit) {
+    const { data, error } = await db.from(table).select(columns).in(column, unique.slice(i, i + limit));
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as any[]));
+  }
+  return out;
+}
+
+/**
+ * Load the signed-in customer's own orders with the service name resolved in
+ * separate reads. This does not depend on a fragile embedded join, so a legacy
+ * service row, a renamed product or a supplier snapshot all still show a name.
+ */
+async function loadCustomerOrders(db: any, userId: string, limit?: number): Promise<any[]> {
+  let query = db
+    .from("orders")
+    .select(ORDER_SELECT)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+  if (limit != null) query = query.limit(limit);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as any[];
+  if (!rows.length) return [];
+
+  const [services, products, specs] = await Promise.all([
+    selectInChunks(db, "services", "id, platform, name", "id", rows.map((r) => r.service_id)),
+    selectInChunks(db, "products", "id, platform, display_name", "id", rows.map((r) => r.product_id)),
+    selectInChunks(
+      db,
+      "provider_services",
+      "provider, service_id, platform, name, customer_name",
+      "service_id",
+      rows.map((r) => r.provider_service_id_snapshot),
+    ),
+  ]);
+  const serviceMap = new Map(services.map((s: any) => [String(s.id), s]));
+  const productMap = new Map(products.map((p: any) => [String(p.id), p]));
+  const specMap = new Map(specs.map((s: any) => [`${s.provider}::${s.service_id}`, s]));
+
+  return rows.map((row) => {
+    const svc = serviceMap.get(String(row.service_id ?? ""));
+    const product = productMap.get(String(row.product_id ?? ""));
+    const spec = specMap.get(`${row.provider ?? "n1panel"}::${row.provider_service_id_snapshot ?? ""}`);
+    const name = svc?.name || product?.display_name || spec?.customer_name || spec?.name || "Service";
+    const platform = svc?.platform || product?.platform || spec?.platform || "";
+    return {
+      id: row.id,
+      link: row.link,
+      quantity: row.quantity,
+      price: row.price,
+      status: row.status,
+      provider_status: row.provider_status,
+      provider_order_id: row.provider_order_id,
+      start_count: row.start_count,
+      remains: row.remains,
+      error_message: row.error_message,
+      refunded_amount: row.refunded_amount,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      dripfeed: row.dripfeed,
+      dripfeed_runs: row.dripfeed_runs,
+      dripfeed_interval: row.dripfeed_interval,
+      dripfeed_batch_quantity: row.dripfeed_batch_quantity,
+      services: { name, platform },
+    };
+  });
+}
 
 export const listMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("orders")
-      .select(ORDER_COLUMNS)
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return { orders: data ?? [] };
+    const orders = await loadCustomerOrders(supabaseAdmin, context.userId);
+    return { orders };
   });
 
 export type CancelOrderResult =
@@ -100,7 +174,7 @@ export const cancelMyOrder = createServerFn({ method: "POST" })
     }
 
     let callProvider: (code: string, body: Record<string, string | number>) => Promise<any>;
-    let applyStatusUpdate: (admin: any, row: any, res: any, opts?: { customerCancel?: boolean }) => Promise<void>;
+    let applyStatusUpdate: (admin: any, row: any, res: any, opts?: { customerCancel?: boolean }) => Promise<any>;
     try {
       ({ callProvider } = await import("@/lib/providers/provider.server"));
       ({ applyStatusUpdate } = await import("@/lib/smm.functions"));
@@ -243,12 +317,7 @@ export const getMyDashboard = createServerFn({ method: "GET" })
     const [wallet, statuses, recent, recentTransactions] = await Promise.all([
       supabaseAdmin.from("wallets").select("balance").eq("user_id", context.userId).maybeSingle(),
       supabaseAdmin.from("orders").select("status").eq("user_id", context.userId),
-      supabaseAdmin
-        .from("orders")
-        .select(ORDER_COLUMNS)
-        .eq("user_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(5),
+      loadCustomerOrders(supabaseAdmin, context.userId, 5),
       supabaseAdmin
         .from("transactions")
         .select("id,type,amount,description,created_at")
@@ -257,8 +326,8 @@ export const getMyDashboard = createServerFn({ method: "GET" })
         .limit(5),
     ]);
 
+    if (wallet.error) throw new Error(wallet.error.message);
     if (statuses.error) throw new Error(statuses.error.message);
-    if (recent.error) throw new Error(recent.error.message);
     if (recentTransactions.error) throw new Error(recentTransactions.error.message);
 
     const all = statuses.data ?? [];
@@ -267,7 +336,7 @@ export const getMyDashboard = createServerFn({ method: "GET" })
       totalOrders: all.length,
       completed: all.filter((o) => o.status === "completed").length,
       pending: all.filter((o) => o.status === "pending" || o.status === "processing").length,
-      recent: recent.data ?? [],
+      recent,
       recentTransactions: recentTransactions.data ?? [],
     };
   });

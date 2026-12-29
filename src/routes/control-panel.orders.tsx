@@ -1,14 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listAllOrders, getOrderDetail, adminOrderAction } from "@/lib/admin/admin.functions";
-import { useState } from "react";
-import { Loader2, Search, RefreshCw, X } from "lucide-react";
+import { orderFinancials } from "@/lib/financials";
+import { useEffect, useState } from "react";
+import { Loader2, Search, RefreshCw, X, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { dripfeedSummary } from "@/lib/marketplace/dripfeed";
 
 export const Route = createFileRoute("/control-panel/orders")({
-  head: () => ({ meta: [{ title: "Orders | Admin" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    order: typeof search.order === "string" && search.order ? search.order : undefined,
+  }),
+  head: () => ({ meta: [{ title: "Orders | AuraBoost Admin" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: OrdersPage,
 });
 
@@ -16,23 +20,49 @@ const money = (n: any) => `₦${Number(n || 0).toLocaleString(undefined, { minim
 
 function OrdersPage() {
   const list = useServerFn(listAllOrders);
+  const navigate = useNavigate();
+  const searchParams = Route.useSearch();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>("");
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(searchParams.order ?? null);
   const pageSize = 50;
 
-  const { data, isLoading, refetch } = useQuery({
+  useEffect(() => {
+    if (searchParams.order) setOpenId(searchParams.order);
+  }, [searchParams.order]);
+
+  function openOrder(id: string) {
+    setOpenId(id);
+    navigate({ to: "/control-panel/orders", search: { order: id }, replace: true });
+  }
+
+  function closeOrder() {
+    setOpenId(null);
+    if (searchParams.order) navigate({ to: "/control-panel/orders", search: { order: undefined }, replace: true });
+  }
+
+  const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: ["admin-orders", page, status, search],
     queryFn: () => list({ data: { page, pageSize, status: status || undefined, search: search || undefined } }),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 2,
   });
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Orders</h1>
-        <button onClick={() => refetch()} className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-md text-sm"><RefreshCw className="h-4 w-4" /> Refresh</button>
+        <button onClick={() => refetch()} disabled={isFetching} className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 rounded-md text-sm"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh</button>
       </div>
+      {isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          <span>Could not load orders: {error instanceof Error ? error.message : "Unknown error"}</span>
+          <button type="button" onClick={() => refetch()} className="font-semibold underline">Try again</button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <div className="relative">
@@ -41,7 +71,9 @@ function OrdersPage() {
         </div>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="px-3 py-2 bg-slate-900 border border-slate-800 rounded-md text-sm">
           <option value="">All statuses</option>
-          {["pending", "processing", "completed", "partial", "failed", "cancelled", "refunded"].map((s) => <option key={s} value={s}>{s}</option>)}
+          {["pending", "processing", "completed", "partial", "failed", "cancelled", "refunded"].map((s) => (
+            <option key={s} value={s}>{s === "refunded" ? "refunded (any refund recorded)" : s}</option>
+          ))}
         </select>
       </div>
 
@@ -50,14 +82,15 @@ function OrdersPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-950/50 text-xs uppercase text-slate-500">
               <tr>
-                {["ID", "Customer", "Service", "Link", "Qty", "Delivery", "Price", "Cost", "Profit", "Status", "Created", ""].map((h) => <th key={h} className="text-left px-3 py-2 whitespace-nowrap">{h}</th>)}
+                {["ID", "Customer", "Service", "Link", "Qty", "Delivery", "Price", "Refunded", "Cost", "Profit", "Status", "Created", ""].map((h) => <th key={h} className="text-left px-3 py-2 whitespace-nowrap">{h}</th>)}
               </tr>
             </thead>
             <tbody>
-              {isLoading && <tr><td colSpan={12} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
+              {isLoading && <tr><td colSpan={13} className="p-6 text-center text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>}
               {(data?.rows ?? []).map((o: any) => {
+                const f = orderFinancials(o);
                 const cost = Number(o.provider_cost_ngn || 0);
-                const profit = Number(o.price) - cost;
+                const profitText = !f.recognised ? money(0) : f.profit == null ? "—" : money(f.profit);
                 return (
                   <tr key={o.id} className="border-t border-slate-800 hover:bg-slate-950/40">
                     <td className="px-3 py-2 text-xs font-mono text-slate-400">{o.id.slice(0, 8)}</td>
@@ -67,15 +100,16 @@ function OrdersPage() {
                     <td className="px-3 py-2 text-right">{o.quantity}</td>
                     <td className="px-3 py-2 text-xs text-slate-300">{dripfeedSummary(o.dripfeed, o.dripfeed_runs, o.dripfeed_interval, o.dripfeed_batch_quantity)}</td>
                     <td className="px-3 py-2 text-right">{money(o.price)}</td>
+                    <td className="px-3 py-2 text-right text-amber-300">{f.refundedAmount > 0 ? money(f.refundedAmount) : "—"}</td>
                     <td className="px-3 py-2 text-right text-amber-400">{money(cost)}</td>
-                    <td className={`px-3 py-2 text-right ${profit >= 0 ? "text-emerald-400" : "text-red-400"}`}>{money(profit)}</td>
-                    <td className="px-3 py-2"><StatusBadge status={o.status} /></td>
+                    <td className={`px-3 py-2 text-right ${!f.recognised ? "text-slate-500" : (f.profit ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}`}>{profitText}</td>
+                    <td className="px-3 py-2"><StatusBadge status={f.effectiveStatus === "cancelled" ? "cancelled" : f.effectiveStatus} /></td>
                     <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap">{new Date(o.created_at).toLocaleDateString()}</td>
-                    <td className="px-3 py-2"><button onClick={() => setOpenId(o.id)} className="text-xs text-slate-400 hover:text-slate-100">View</button></td>
+                    <td className="px-3 py-2"><button onClick={() => openOrder(o.id)} className="text-xs text-slate-400 hover:text-slate-100">View</button></td>
                   </tr>
                 );
               })}
-              {!isLoading && (data?.rows ?? []).length === 0 && <tr><td colSpan={12} className="p-6 text-center text-slate-500">No orders</td></tr>}
+              {!isLoading && (data?.rows ?? []).length === 0 && <tr><td colSpan={13} className="p-6 text-center text-slate-500">No orders</td></tr>}
             </tbody>
           </table>
         </div>
@@ -89,7 +123,7 @@ function OrdersPage() {
         </div>
       </div>
 
-      {openId && <OrderDrawer orderId={openId} onClose={() => setOpenId(null)} onChange={() => refetch()} />}
+      {openId && <OrderDrawer orderId={openId} onClose={closeOrder} onChange={() => refetch()} />}
     </div>
   );
 }
@@ -114,7 +148,12 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
 
-  const { data, isLoading, refetch } = useQuery({ queryKey: ["admin-order", orderId], queryFn: () => detail({ data: { orderId } }) });
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["admin-order", orderId],
+    queryFn: () => detail({ data: { orderId } }),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
   const mut = useMutation({
     mutationFn: (action: any) => act({ data: { orderId, ...action } }),
     onSuccess: () => { toast.success("Done"); refetch(); onChange(); qc.invalidateQueries(); },
@@ -128,10 +167,25 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
           <h2 className="text-lg font-semibold">Order detail</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-100"><X className="h-5 w-5" /></button>
         </div>
-        {isLoading || !data ? <Loader2 className="h-4 w-4 animate-spin" /> : (
+        {isError ? (
+          <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            Could not load this order: {error instanceof Error ? error.message : "Unknown error"}{" "}
+            <button type="button" onClick={() => refetch()} className="font-semibold underline">Try again</button>
+          </div>
+        ) : isLoading || !data ? <Loader2 className="h-4 w-4 animate-spin" /> : (() => {
+          const f = orderFinancials(data.order);
+          return (
           <div className="space-y-4 text-sm">
             <Row label="Order ID" value={data.order.id} />
-            <Row label="Customer" value={data.customer?.email ?? data.order.user_id} />
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="text-slate-500">Customer</span>
+              <a
+                href={`/control-panel/customers?${data.customer?.email ? `q=${encodeURIComponent(data.customer.email)}` : `userId=${encodeURIComponent(data.order.user_id)}`}`}
+                className="inline-flex items-center gap-1 text-right text-primary hover:underline break-all"
+              >
+                {data.customer?.email ?? data.order.user_id} <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
+            </div>
             <Row label="Service" value={`${data.order.services?.platform} · ${data.order.services?.name}`} />
             <Row label="Link" value={data.order.link} />
             <Row label="Quantity" value={data.order.quantity} />
@@ -140,8 +194,12 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
               <Row label="Drip-feed batches" value={`${(data.order as any).dripfeed_runs ?? "—"} batches · ${(data.order as any).dripfeed_batch_quantity ?? "—"} per batch · interval ${(data.order as any).dripfeed_interval ?? "—"} min`} />
             )}
             <Row label="Price" value={money(data.order.price)} />
-            <Row label="Provider cost" value={money(data.order.provider_cost_ngn ?? 0)} />
-            <Row label="Status" value={data.order.status} />
+            <Row label="Refunded amount" value={money(f.refundedAmount)} />
+            <Row label="Recognised sales" value={money(f.recognisedRevenue)} />
+            <Row label="Provider cost (full)" value={f.costKnown ? money(f.fullSupplierCost ?? 0) : "not recorded"} />
+            <Row label="Recognised supplier cost" value={money(f.supplierCost)} />
+            <Row label="Order profit" value={f.recognised && f.costKnown ? money(f.profit ?? 0) : f.recognised ? "— (cost not recorded)" : money(0)} />
+            <Row label="Status" value={f.effectiveStatus === "partial" && data.order.status === "completed" ? `${data.order.status} (partial delivery)` : data.order.status} />
             <Row label="Provider order" value={data.order.provider_order_id ?? "—"} />
             <Row label="Provider status" value={data.order.provider_status ?? "—"} />
             <Row label="Start count" value={data.order.start_count ?? "—"} />
@@ -180,7 +238,8 @@ function OrderDrawer({ orderId, onClose, onChange }: { orderId: string; onClose:
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

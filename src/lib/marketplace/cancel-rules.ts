@@ -79,6 +79,8 @@ export function localCancelIneligibleMessage(
       return null;
     case "completed":
       return "This order is already completed and cannot be cancelled.";
+    case "partial":
+      return "This order was delivered in part and cannot be cancelled.";
     case "cancelled":
     case "canceled":
       return "This order is already cancelled.";

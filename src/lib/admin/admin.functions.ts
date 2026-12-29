@@ -6,6 +6,7 @@ import {
   sellsBelowCostAfterFees,
 } from "@/lib/paystack-fees";
 import { costInNgn, pricingFromRow, sellingPricePer1k, type ProviderPricing } from "@/lib/pricing";
+import { orderFinancials, summarizeOrderFinancials } from "@/lib/financials";
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
@@ -35,7 +36,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
     const [orders, txns, settings, balance, users, paystackPayments] = await Promise.all([
-      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(name,platform)"),
+      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,quantity,remains,service_id,created_at,services(name,platform)"),
       supabaseAdmin.from("transactions").select("type,amount,created_at"),
       supabaseAdmin.from("admin_settings").select("*").eq("id", 1).single(),
       supabaseAdmin.from("provider_balance_cache").select("*").eq("id", 1).single(),
@@ -46,27 +47,27 @@ export const getDashboardStats = createServerFn({ method: "GET" })
     const allOrders = orders.data ?? [];
     const bucket = (from: string) => allOrders.filter((o) => o.created_at >= from);
 
-    // Revenue is the money kept after refunds. Cancelled and failed orders earn
-    // nothing, and a partially refunded order earns only the part not refunded.
-    const netRevenue = (o: any) => {
-      if (o.status === "cancelled" || o.status === "failed") return 0;
-      const price = Number(o.price || 0);
-      const refunded = Number(o.refunded_amount || 0);
-      return Math.max(0, +(price - refunded).toFixed(2));
-    };
-    const netCost = (o: any) =>
-      o.status === "cancelled" || o.status === "failed" ? 0 : Number(o.provider_cost_ngn || 0);
-    const sumRevenue = (arr: any[]) => arr.reduce((s, o) => s + netRevenue(o), 0);
-    const sumCost = (arr: any[]) => arr.reduce((s, o) => s + netCost(o), 0);
-
+    // One shared recognition rule for every report: only completed value (less
+    // refunds) and delivered parts of partial orders count as sales. Pending,
+    // processing, cancelled, failed and fully refunded orders count ₦0.
     // Paystack's 1.5% wallet deposit charge is tracked separately and subtracted
-    // once from profit. It is never mixed into the exchange rate or the price.
+    // once from net profit. It is never mixed into the exchange rate or the price.
     const payments = (paystackPayments?.data ?? []) as any[];
     const withProfit = (arr: any[], from: string | null, to: string | null) => {
-      const revenue = +sumRevenue(arr).toFixed(2);
-      const cost = +sumCost(arr).toFixed(2);
+      const s = summarizeOrderFinancials(arr as any);
       const fee = paystackFeesForPayments(payments, from, to);
-      return { revenue, cost, fee, profit: +(revenue - cost - fee).toFixed(2), count: arr.length };
+      return {
+        revenue: s.revenue,
+        cost: s.supplierCost,
+        grossProfit: s.grossProfit,
+        fee,
+        profit: +(s.grossProfit - fee).toFixed(2),
+        count: s.orderCount,
+        recognisedCount: s.recognisedCount,
+        refundedTotal: s.refundedAmount,
+        excludedValue: s.excludedValue,
+        unknownCostOrders: s.unknownCostOrders,
+      };
     };
     const totals = {
       today: withProfit(bucket(startOfDay), startOfDay, null),
@@ -86,10 +87,13 @@ export const getDashboardStats = createServerFn({ method: "GET" })
       const name = (o as any).services?.name || "Unknown";
       const cur = serviceAgg.get(o.service_id) ?? { name, volume: 0, revenue: 0 };
       cur.volume += 1;
-      cur.revenue += netRevenue(o);
+      cur.revenue = +(cur.revenue + orderFinancials(o).recognisedRevenue).toFixed(2);
       serviceAgg.set(o.service_id, cur);
     }
-    const topByRevenue = [...serviceAgg.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+    const topByRevenue = [...serviceAgg.values()]
+      .filter((r) => r.revenue > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
     const topByVolume = [...serviceAgg.values()].sort((a, b) => b.volume - a.volume).slice(0, 5);
 
     // Signups
@@ -116,10 +120,11 @@ export const getDashboardStats = createServerFn({ method: "GET" })
       const d = new Date(now.getTime() - i * 864e5);
       const key = d.toISOString().slice(0, 10);
       const dayOrders = allOrders.filter((o) => o.created_at.slice(0, 10) === key);
-      const revenue = +sumRevenue(dayOrders).toFixed(2);
-      const cost = +sumCost(dayOrders).toFixed(2);
+      const daySummary = summarizeOrderFinancials(dayOrders as any);
+      const revenue = daySummary.revenue;
+      const cost = daySummary.supplierCost;
       const fee = paystackFee(paystackByDay.get(key) ?? 0);
-      days.push({ date: key, revenue, cost, fee, profit: +(revenue - cost - fee).toFixed(2) });
+      days.push({ date: key, revenue, cost, fee, profit: +(daySummary.grossProfit - fee).toFixed(2) });
     }
 
     return {
@@ -144,33 +149,49 @@ export const listAllOrders = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const page = Math.max(1, data.page ?? 1);
     const pageSize = Math.min(200, data.pageSize ?? 50);
-    let q = supabaseAdmin.from("orders").select("*, services(name,platform,provider_service_id,provider_price_usd)", { count: "exact" })
+    let q = supabaseAdmin
+      .from("orders")
+      .select("*, services(name,platform,provider_service_id,provider_price_usd)")
       .order("created_at", { ascending: false })
-      .range((page - 1) * pageSize, page * pageSize - 1);
-    if (data.status) q = q.eq("status", data.status as any);
+      .limit(5000);
     if (data.from) q = q.gte("created_at", data.from);
     if (data.to) q = q.lte("created_at", data.to);
-    if (data.search) {
-      // An order id is a UUID; anything else is searched inside the order link. The text is passed as a
-      // value (never glued into the filter), so odd characters cannot change the query.
-      const term = String(data.search).trim().slice(0, 200);
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term);
-      if (isUuid) q = q.eq("id", term);
-      else if (term) q = q.ilike("link", `%${term.replace(/[\\%_]/g, "\\$&")}%`);
-    }
-    const { data: rows, error, count } = await q;
+    const { data: allRows, error } = await q;
     if (error) throw new Error(error.message);
 
-    // Attach customer emails
-    const userIds = [...new Set((rows ?? []).map((r) => r.user_id))];
-    let emailMap: Record<string, string> = {};
-    if (userIds.length) {
-      const { data: users } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-      emailMap = Object.fromEntries((users?.users ?? []).map((u: any) => [u.id, u.email]));
+    const users = await listAllAuthUsers(supabaseAdmin);
+    const emailMap = new Map(users.map((u: any) => [u.id, u.email ?? u.id]));
+    const term = String(data.search ?? "").trim().toLowerCase().slice(0, 200);
+    const statusFilter = String(data.status ?? "").toLowerCase();
+
+    let filtered = (allRows ?? []).map((r: any) => ({
+      ...r,
+      customer_email: emailMap.get(r.user_id) ?? r.user_id,
+      financials: orderFinancials(r),
+    }));
+
+    if (statusFilter) {
+      filtered = filtered.filter((r: any) => {
+        const f = r.financials;
+        // "Refunded" includes any order with money returned, including cancelled orders.
+        if (statusFilter === "refunded") return f.refundedAmount > 0;
+        if (statusFilter === "partial") return f.effectiveStatus === "partial";
+        return f.effectiveStatus === statusFilter || String(r.status ?? "").toLowerCase().replace(/^canceled$/, "cancelled") === statusFilter;
+      });
     }
+    if (term) {
+      filtered = filtered.filter((r: any) =>
+        [r.id, r.link, r.provider_order_id, r.customer_email, r.user_id]
+          .filter(Boolean)
+          .some((value: any) => String(value).toLowerCase().includes(term)),
+      );
+    }
+
+    const count = filtered.length;
+    const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
     return {
-      rows: (rows ?? []).map((r) => ({ ...r, customer_email: emailMap[r.user_id] ?? r.user_id })),
-      count: count ?? 0,
+      rows,
+      count,
     };
   });
 
@@ -183,6 +204,7 @@ export const getOrderDetail = createServerFn({ method: "GET" })
     const { data: order, error } = await supabaseAdmin.from("orders").select("*, services(*)").eq("id", data.orderId).single();
     if (error) throw new Error(error.message);
     const { data: users } = await supabaseAdmin.auth.admin.getUserById(order.user_id);
+    const safeCustomer = users?.user ? { id: users.user.id, email: users.user.email ?? null } : null;
     // Saved rate snapshot for this order (rate used, USD price, NGN price, cost, profit).
     const { data: fxRow } = await (supabaseAdmin as any)
       .from("webhook_events")
@@ -193,7 +215,7 @@ export const getOrderDetail = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    return { order, customer: users?.user, fxSnapshot: fxRow?.payload ?? null };
+    return { order, customer: safeCustomer, fxSnapshot: fxRow?.payload ?? null };
   });
 
 export const adminOrderAction = createServerFn({ method: "POST" })
@@ -239,52 +261,248 @@ export const adminOrderAction = createServerFn({ method: "POST" })
   });
 
 // ---------- Customers ----------
+async function listAllAuthUsers(supabaseAdmin: any): Promise<any[]> {
+  const all: any[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(error.message);
+    const users = data?.users ?? [];
+    all.push(...users);
+    if (users.length < 1000) break;
+  }
+  return all;
+}
+
+function safeDisplayName(user: any, profile: any): string | null {
+  const meta = (user?.user_metadata ?? {}) as any;
+  const fromProfile = typeof profile?.display_name === "string" ? profile.display_name.trim() : "";
+  if (fromProfile) return fromProfile;
+  for (const key of ["display_name", "full_name", "name"]) {
+    const value = typeof meta[key] === "string" ? meta[key].trim() : "";
+    if (value) return value;
+  }
+  return null;
+}
+
 export const listCustomers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: { search?: string } = {}) => ({
+    search: String(d?.search ?? "").trim().replace(/[%,()]/g, " ").slice(0, 200),
+  }))
+  .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: users } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const list = users?.users ?? [];
-    const [{ data: wallets }, { data: orders }, { data: profiles }] = await Promise.all([
+    const list = await listAllAuthUsers(supabaseAdmin);
+    const [{ data: wallets, error: walletErr }, { data: orders, error: orderErr }, { data: profiles, error: profileErr }] = await Promise.all([
       supabaseAdmin.from("wallets").select("user_id,balance"),
-      supabaseAdmin.from("orders").select("user_id,price,status"),
-      supabaseAdmin.from("customer_profiles").select("*"),
+      supabaseAdmin.from("orders").select("id,user_id,price,status,refunded_amount,provider_cost_ngn,quantity,remains,created_at"),
+      supabaseAdmin.from("customer_profiles").select("user_id,display_name,status,notes,updated_at"),
     ]);
-    const walletMap = new Map((wallets ?? []).map((w) => [w.user_id, Number(w.balance)]));
-    const profileMap = new Map((profiles ?? []).map((p) => [p.user_id, p]));
-    const orderAgg = new Map<string, { count: number; spent: number }>();
-    for (const o of orders ?? []) {
-      const cur = orderAgg.get(o.user_id) ?? { count: 0, spent: 0 };
+    if (walletErr) throw new Error(walletErr.message);
+    if (orderErr) throw new Error(orderErr.message);
+    if (profileErr) throw new Error(profileErr.message);
+
+    const walletMap = new Map((wallets ?? []).map((w: any) => [w.user_id, Number(w.balance ?? 0)]));
+    const profileMap = new Map((profiles ?? []).map((p: any) => [p.user_id, p]));
+    type Agg = {
+      count: number;
+      recognisedSpend: number;
+      refunded: number;
+      completed: number;
+      open: number;
+      orderIds: string[];
+      lastOrderAt: string | null;
+    };
+    const orderAgg = new Map<string, Agg>();
+    for (const o of (orders ?? []) as any[]) {
+      const cur = orderAgg.get(o.user_id) ?? {
+        count: 0,
+        recognisedSpend: 0,
+        refunded: 0,
+        completed: 0,
+        open: 0,
+        orderIds: [],
+        lastOrderAt: null,
+      };
+      const f = orderFinancials(o);
       cur.count += 1;
-      cur.spent += Number(o.price);
+      cur.recognisedSpend = +(cur.recognisedSpend + f.recognisedRevenue).toFixed(2);
+      cur.refunded = +(cur.refunded + f.refundedAmount).toFixed(2);
+      if (f.recognised) cur.completed += 1;
+      if (f.effectiveStatus === "pending" || f.effectiveStatus === "processing") cur.open += 1;
+      cur.orderIds.push(String(o.id));
+      if (!cur.lastOrderAt || String(o.created_at) > cur.lastOrderAt) cur.lastOrderAt = o.created_at;
       orderAgg.set(o.user_id, cur);
     }
-    return list.map((u: any) => ({
-      id: u.id,
-      email: u.email,
-      created_at: u.created_at,
-      wallet_balance: walletMap.get(u.id) ?? 0,
-      total_orders: orderAgg.get(u.id)?.count ?? 0,
-      total_spent: orderAgg.get(u.id)?.spent ?? 0,
-      status: profileMap.get(u.id)?.status ?? "active",
-    }));
+
+    const query = data.search.toLowerCase();
+    const rows = list.map((u: any) => {
+      const profile = profileMap.get(u.id);
+      const appMeta = (u.app_metadata ?? {}) as any;
+      const agg = orderAgg.get(u.id);
+      return {
+        id: u.id,
+        email: u.email ?? null,
+        display_name: safeDisplayName(u, profile),
+        created_at: u.created_at,
+        last_sign_in_at: u.last_sign_in_at ?? null,
+        email_confirmed: Boolean(u.email_confirmed_at ?? u.confirmed_at),
+        provider: typeof appMeta.provider === "string" ? appMeta.provider : null,
+        wallet_balance: walletMap.get(u.id) ?? 0,
+        total_orders: agg?.count ?? 0,
+        recognised_spend: agg?.recognisedSpend ?? 0,
+        total_refunded: agg?.refunded ?? 0,
+        completed_orders: agg?.completed ?? 0,
+        open_orders: agg?.open ?? 0,
+        last_order_at: agg?.lastOrderAt ?? null,
+        status: profile?.status ?? "active",
+        orderIds: agg?.orderIds ?? [],
+      };
+    });
+
+    const filtered = query
+      ? rows.filter((r) => {
+          const haystack = [r.email, r.display_name, r.id]
+            .filter(Boolean)
+            .map((v: any) => String(v).toLowerCase());
+          if (haystack.some((v) => v.includes(query))) return true;
+          return r.orderIds.some((id) => id.toLowerCase().includes(query));
+        })
+      : rows;
+
+    return filtered
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .map((row) => {
+        const { orderIds, ...safeRow } = row;
+        void orderIds;
+        return safeRow;
+      });
   });
 
 export const getCustomerDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string }) => d)
+  .inputValidator((d: { userId: string }) => {
+    if (!d?.userId) throw new Error("Missing customer id");
+    return { userId: String(d.userId) };
+  })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: user }, { data: wallet }, { data: orders }, { data: funding }, { data: profile }] = await Promise.all([
+    const db = supabaseAdmin as any;
+
+    const [userRes, walletRes, ordersRes, fundingRes, profileRes, txnsRes, paystackRes, ticketsRes, loyaltyRes] = await Promise.all([
       supabaseAdmin.auth.admin.getUserById(data.userId),
-      supabaseAdmin.from("wallets").select("*").eq("user_id", data.userId).maybeSingle(),
-      supabaseAdmin.from("orders").select("*, services(name,platform)").eq("user_id", data.userId).order("created_at", { ascending: false }),
-      supabaseAdmin.from("funding_requests").select("*").eq("user_id", data.userId).order("created_at", { ascending: false }),
-      supabaseAdmin.from("customer_profiles").select("*").eq("user_id", data.userId).maybeSingle(),
+      db.from("wallets").select("user_id,balance,currency,created_at,updated_at").eq("user_id", data.userId).maybeSingle(),
+      db
+        .from("orders")
+        .select(
+          "id,user_id,service_id,product_id,link,quantity,price,provider,provider_cost_ngn,provider_order_id,provider_service_id_snapshot,provider_status,status,refunded_amount,remains,start_count,error_message,admin_notes,dripfeed,dripfeed_runs,dripfeed_interval,dripfeed_batch_quantity,created_at,updated_at,last_synced_at",
+        )
+        .eq("user_id", data.userId)
+        .order("created_at", { ascending: false }),
+      db.from("funding_requests").select("id,amount,method,reference,notes,status,created_at,reviewed_at,reviewed_by").eq("user_id", data.userId).order("created_at", { ascending: false }),
+      db.from("customer_profiles").select("user_id,display_name,avatar_url,status,notes,display_currency,created_at,updated_at").eq("user_id", data.userId).maybeSingle(),
+      db.from("transactions").select("id,type,amount,description,related_funding_id,related_order_id,created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(300),
+      db.from("paystack_payments").select("id,amount,currency,reference,status,gateway_status,gateway_response,channel,paid_at,credited_at,created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(100),
+      db.from("support_tickets").select("id,reference,category,subject,order_id,status,created_at,updated_at").eq("user_id", data.userId).order("updated_at", { ascending: false }).limit(50),
+      db.from("customer_loyalty").select("eligible_spend_ngn,current_level_code,highest_level_code,last_upgrade_at,updated_at").eq("user_id", data.userId).maybeSingle(),
     ]);
-    return { user: user?.user, wallet, orders: orders ?? [], funding: funding ?? [], profile };
+
+    if (userRes.error) throw new Error(userRes.error.message);
+    if (!userRes.data?.user) throw new Error("Customer account not found");
+    if (walletRes.error) throw new Error(walletRes.error.message);
+    if (ordersRes.error) throw new Error(ordersRes.error.message);
+    if (fundingRes.error) throw new Error(fundingRes.error.message);
+    if (profileRes.error) throw new Error(profileRes.error.message);
+    if (txnsRes.error) throw new Error(txnsRes.error.message);
+
+    const user = userRes.data.user as any;
+    const profile = profileRes.data;
+    const appMeta = (user.app_metadata ?? {}) as any;
+    const providers = Array.isArray(appMeta.providers)
+      ? appMeta.providers.filter((x: any) => typeof x === "string")
+      : typeof appMeta.provider === "string"
+        ? [appMeta.provider]
+        : [];
+
+    // Never return passwords, access tokens, refresh tokens, raw auth metadata or identities.
+    const account = {
+      id: user.id,
+      email: user.email ?? null,
+      display_name: safeDisplayName(user, profile),
+      created_at: user.created_at,
+      last_sign_in_at: user.last_sign_in_at ?? null,
+      email_confirmed_at: user.email_confirmed_at ?? user.confirmed_at ?? null,
+      email_confirmed: Boolean(user.email_confirmed_at ?? user.confirmed_at),
+      provider: typeof appMeta.provider === "string" ? appMeta.provider : null,
+      providers,
+      status: profile?.status ?? "active",
+      notes: profile?.notes ?? null,
+      display_currency: profile?.display_currency ?? null,
+    };
+
+    const rawOrders = (ordersRes.data ?? []) as any[];
+    const serviceIds = [...new Set(rawOrders.map((o) => o.service_id).filter(Boolean))];
+    const snapshotIds = [...new Set(rawOrders.map((o) => o.provider_service_id_snapshot).filter(Boolean).map(String))];
+    const [servicesRes, providerServicesRes] = await Promise.all([
+      serviceIds.length ? db.from("services").select("id,name,platform,provider,provider_service_id").in("id", serviceIds) : Promise.resolve({ data: [] }),
+      snapshotIds.length ? db.from("provider_services").select("provider,service_id,name,customer_name").in("service_id", snapshotIds).limit(1000) : Promise.resolve({ data: [] }),
+    ]);
+    const serviceMap = new Map<string, any>((servicesRes.data ?? []).map((s: any) => [String(s.id), s]));
+    const providerServiceMap = new Map<string, any>((providerServicesRes.data ?? []).map((s: any) => [`${s.provider}::${s.service_id}`, s]));
+
+    const orders = rawOrders.map((o) => {
+      const service = serviceMap.get(String(o.service_id));
+      const providerService = providerServiceMap.get(`${o.provider ?? ""}::${o.provider_service_id_snapshot ?? ""}`);
+      const f = orderFinancials(o);
+      return {
+        ...o,
+        service_name: service?.name ?? providerService?.customer_name ?? providerService?.name ?? `Service ${o.provider_service_id_snapshot ?? "?"}`,
+        service_platform: service?.platform ?? null,
+        financials: {
+          effectiveStatus: f.effectiveStatus,
+          grossAmount: f.grossAmount,
+          refundedAmount: f.refundedAmount,
+          recognisedRevenue: f.recognisedRevenue,
+          supplierCost: f.supplierCost,
+          profit: f.profit,
+          costKnown: f.costKnown,
+          deliveredShare: f.deliveredShare,
+        },
+      };
+    });
+
+    let tickets: any[] = [];
+    if (!ticketsRes.error && (ticketsRes.data ?? []).length) {
+      const ticketRows = ticketsRes.data as any[];
+      const ticketIds = ticketRows.map((t) => t.id);
+      const { data: messages } = await db
+        .from("support_ticket_messages")
+        .select("id,ticket_id,author_role,body,created_at")
+        .in("ticket_id", ticketIds)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      const messagesByTicket = new Map<string, any[]>();
+      for (const m of messages ?? []) {
+        const list = messagesByTicket.get(String(m.ticket_id)) ?? [];
+        list.push(m);
+        messagesByTicket.set(String(m.ticket_id), list);
+      }
+      tickets = ticketRows.map((t) => ({ ...t, messages: messagesByTicket.get(String(t.id)) ?? [] }));
+    }
+
+    return {
+      account,
+      wallet: walletRes.data ?? null,
+      orders,
+      summary: summarizeOrderFinancials(rawOrders),
+      transactions: txnsRes.data ?? [],
+      funding: fundingRes.data ?? [],
+      paystackPayments: paystackRes.error ? [] : paystackRes.data ?? [],
+      tickets,
+      loyalty: loyaltyRes.error ? null : loyaltyRes.data ?? null,
+      generatedAt: new Date().toISOString(),
+    };
   });
 
 export const adjustWallet = createServerFn({ method: "POST" })
@@ -433,7 +651,7 @@ async function findBelowCostServices(db: any): Promise<{ count: number; rows: an
       .select("markup_percent")
       .eq("id", 1)
       .maybeSingle();
-    const fallback = Number(settings?.markup_percent ?? 0.15);
+    const fallback = Number(settings?.markup_percent ?? 0.20);
     const { data: provRows } = await db
       .from("providers")
       .select("code, markup_percent, markup_percent_high, markup_threshold_ngn, currency, fx_rate_to_ngn");
@@ -513,7 +731,7 @@ export const getFinancials = createServerFn({ method: "GET" })
     const prevFrom = new Date(new Date(from).getTime() - spanMs).toISOString();
 
     const [{ data: orders }, { data: funding }, { data: txns }, { data: paystackPayments }] = await Promise.all([
-      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
+      supabaseAdmin.from("orders").select("id,status,price,provider_cost_ngn,refunded_amount,quantity,remains,provider,provider_status,service_id,created_at,services(platform,name)").gte("created_at", prevFrom).lte("created_at", to),
       supabaseAdmin.from("funding_requests").select("*").gte("created_at", from).lte("created_at", to),
       supabaseAdmin.from("transactions").select("*").gte("created_at", from).lte("created_at", to).order("created_at", { ascending: false }),
       (supabaseAdmin as any)
@@ -528,17 +746,14 @@ export const getFinancials = createServerFn({ method: "GET" })
     const cur = (orders ?? []).filter(inRange);
     const prev = (orders ?? []).filter(inPrev);
 
-    // Same rule as the dashboard: exclude cancelled/failed orders and subtract refunds.
-    const netRevenue = (o: any) => {
-      if (o.status === "cancelled" || o.status === "failed") return 0;
-      return Math.max(0, +(Number(o.price || 0) - Number(o.refunded_amount || 0)).toFixed(2));
-    };
-    const netCost = (o: any) =>
-      o.status === "cancelled" || o.status === "failed" ? 0 : Number(o.provider_cost_ngn || 0);
-    const revenue = cur.reduce((s, o) => s + netRevenue(o), 0);
-    const cost = cur.reduce((s, o) => s + netCost(o), 0);
-    const prevRev = prev.reduce((s, o) => s + netRevenue(o), 0);
-    const prevCost = prev.reduce((s, o) => s + netCost(o), 0);
+    // Same recognition rule as the dashboard and N1 report. Pending, processing,
+    // cancelled, failed and fully refunded orders count ₦0; partial orders count
+    // the delivered value only; supplier cost follows the recognised share.
+    const curSummary = summarizeOrderFinancials(cur as any);
+    const prevSummary = summarizeOrderFinancials(prev as any);
+    const revenue = curSummary.revenue;
+    const cost = curSummary.supplierCost;
+    const prevRev = prevSummary.revenue;
 
     const byMethod = (funding ?? []).reduce<Record<string, number>>((acc, f) => {
       if (f.status === "approved") acc[f.method] = (acc[f.method] || 0) + Number(f.amount);
@@ -547,9 +762,11 @@ export const getFinancials = createServerFn({ method: "GET" })
 
     const byCategory = cur.reduce<Record<string, { cost: number; revenue: number }>>((acc, o) => {
       const p = (o as any).services?.platform || "Unknown";
+      const f = orderFinancials(o);
+      if (!f.recognised) return acc;
       acc[p] ??= { cost: 0, revenue: 0 };
-      acc[p].cost += netCost(o);
-      acc[p].revenue += netRevenue(o);
+      acc[p].cost = +(acc[p].cost + f.supplierCost).toFixed(2);
+      acc[p].revenue = +(acc[p].revenue + f.recognisedRevenue).toFixed(2);
       return acc;
     }, {});
 
@@ -584,39 +801,49 @@ export const getFinancials = createServerFn({ method: "GET" })
     // once from profit. The ₦5 exchange-rate adjustment is NOT part of this fee.
     const paystackFeeTotal = paystackFeesForPayments(payments, from, to);
     const prevPaystackFee = paystackFeesForPayments(payments, prevFrom, from);
-    const profit = +(revenue - cost - paystackFeeTotal).toFixed(2);
-    const prevProfit = +(prevRev - prevCost - prevPaystackFee).toFixed(2);
+    const grossProfit = curSummary.grossProfit;
+    const profit = +(grossProfit - paystackFeeTotal).toFixed(2);
+    const prevProfit = +(prevSummary.grossProfit - prevPaystackFee).toFixed(2);
 
-    // Flag orders and services that sell below acquisition cost after the fee.
+    // Flag recognised orders that earn less than acquisition cost after the fee.
     const belowCostOrders = cur
-      .filter((o: any) => netRevenue(o) > 0)
       .map((o: any) => {
-        const rev = netRevenue(o);
-        const c = netCost(o);
-        const fee = paystackFee(rev);
+        const f = orderFinancials(o);
+        if (!f.recognised || !f.costKnown) return null;
+        const fee = paystackFee(f.recognisedRevenue);
         return {
           order_id: o.id,
           service: o.services?.name ?? o.service_id,
           platform: o.services?.platform ?? "Unknown",
-          revenue: rev,
-          cost: c,
+          revenue: f.recognisedRevenue,
+          cost: f.supplierCost,
           fee,
-          net_profit: +(rev - c - fee).toFixed(2),
+          net_profit: +(f.recognisedRevenue - f.supplierCost - fee).toFixed(2),
         };
       })
-      .filter((row: any) => row.net_profit < 0);
+      .filter((row: any) => row && row.net_profit < 0);
     const belowCostServices = await findBelowCostServices(supabaseAdmin as any);
 
     return {
       revenue,
       cost,
-      grossProfit: +(revenue - cost).toFixed(2),
+      grossProfit,
       paystackFee: paystackFeeTotal,
       prevPaystackFee,
       profit,
       margin: revenue > 0 ? (profit / revenue) * 100 : 0,
       prevRevenue: prevRev,
       prevProfit,
+      summary: {
+        ...curSummary,
+        fee: paystackFeeTotal,
+        netProfit: profit,
+      },
+      prevSummary: {
+        ...prevSummary,
+        fee: prevPaystackFee,
+        netProfit: prevProfit,
+      },
       belowCostOrders,
       belowCostServices,
       byPaymentMethod: byMethod,

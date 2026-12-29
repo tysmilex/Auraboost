@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -114,7 +114,7 @@ function ControlPanel() {
     );
   }
   if (!userId) return <LoginForm onSuccess={check} />;
-  return <Shell qc={qc} />;
+  return <Shell qc={qc} onSignedOut={() => setUserId(null)} />;
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
@@ -124,8 +124,8 @@ function Brand({ compact = false }: { compact?: boolean }) {
         <Zap className="h-5 w-5" />
       </span>
       <span className="leading-tight">
-        <span className="block text-sm font-bold tracking-tight text-slate-100">AuraBoost</span>
-        {!compact && <span className="block text-[11px] font-medium uppercase tracking-widest text-slate-500">Admin</span>}
+        <span className="block text-sm font-bold tracking-tight text-slate-100">AuraBoost <span className={compact ? "text-primary" : "text-slate-300"}>Admin</span></span>
+        {!compact && <span className="block text-[11px] font-medium uppercase tracking-widest text-slate-500">Operations console</span>}
       </span>
     </div>
   );
@@ -170,8 +170,8 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
           <Brand />
         </div>
         <form onSubmit={onSubmit} className="rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl sm:p-8">
-          <h1 className="text-lg font-semibold text-slate-100">Sign in to the admin</h1>
-          <p className="mt-1 text-sm text-slate-400">Administrator accounts only.</p>
+          <h1 className="text-lg font-semibold text-slate-100">Administrator sign in</h1>
+          <p className="mt-1 text-sm text-slate-400">AuraBoost Admin · secure access for authorised staff only.</p>
 
           <div className="mt-5 space-y-4">
             <label className="block space-y-1.5">
@@ -213,16 +213,14 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
           </button>
         </form>
         <p className="mt-4 text-center text-xs text-slate-500">
-          Looking for your customer account?{" "}
-          <a className="font-medium text-primary hover:underline" href="/auth">Sign in here</a>.
+          Protected by AuraBoost administrator access controls. Customer accounts cannot open this panel.
         </p>
       </div>
     </div>
   );
 }
 
-function Shell({ qc }: { qc: any }) {
-  const navigate = useNavigate();
+function Shell({ qc, onSignedOut }: { qc: any; onSignedOut: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const timer = useRef<any>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -235,7 +233,7 @@ function Shell({ qc }: { qc: any }) {
       timer.current = setTimeout(async () => {
         await supabase.auth.signOut();
         qc.clear();
-        navigate({ to: "/" });
+        onSignedOut();
       }, IDLE_MS);
     };
     const evs = ["mousemove", "keydown", "click", "scroll"];
@@ -245,13 +243,13 @@ function Shell({ qc }: { qc: any }) {
       if (timer.current) clearTimeout(timer.current);
       evs.forEach((e) => window.removeEventListener(e, reset));
     };
-  }, [navigate, qc]);
+  }, [qc, onSignedOut]);
 
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
-    navigate({ to: "/" });
+    onSignedOut();
   }
 
   const isActive = (item: NavItem) =>

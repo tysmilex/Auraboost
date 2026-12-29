@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { deriveUsername } from "@/lib/username";
 import { getGuardedUser, resetAuthGuard } from "@/lib/auth-guard";
+import { fetchMyWallet, walletQueryKey } from "@/lib/wallet-client";
 import { BrandMark } from "@/components/site/Brand";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { useCurrency } from "@/components/CurrencyProvider";
@@ -160,17 +161,16 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
     },
   });
 
-  const { data: wallet } = useQuery({
-    queryKey: ["wallet", user.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("wallets")
-        .select("balance, currency")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      return data ?? { balance: 0, currency: "NGN" };
-    },
+  const {
+    data: wallet,
+    isLoading: walletLoading,
+    isError: walletError,
+  } = useQuery({
+    queryKey: walletQueryKey(user.id),
+    queryFn: () => fetchMyWallet(user.id),
     staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
@@ -194,14 +194,20 @@ function DashboardShell({ user }: { user: { id: string; email?: string | null } 
   }
 
   const username = deriveUsername(user.email, user.id);
-  const balance = Number(wallet?.balance ?? 0);
-  const formattedBalance = format(balance, "NGN");
+  // Never show a false ₦0.00 while the real wallet row is still loading or if
+  // the read failed. Only format the balance once the query has succeeded.
+  const walletReady = Boolean(wallet) && !walletLoading && !walletError;
+  const formattedBalance = walletReady
+    ? format(Number(wallet?.balance ?? 0), "NGN")
+    : walletLoading
+      ? "Loading…"
+      : "—";
 
   // One wallet control for the whole header: balance and Add Funds together.
   const walletControl = (className: string) => (
     <Link
       to="/wallet"
-      aria-label={`Wallet balance ${formattedBalance}. Open wallet`}
+      aria-label={walletReady ? `Wallet balance ${formattedBalance}. Open wallet` : "Wallet balance loading. Open wallet"}
       aria-current={pathname === "/wallet" ? "page" : undefined}
       className={`group h-11 items-center gap-2 rounded-full border border-border bg-secondary pl-3 pr-1.5 text-foreground transition-colors hover:border-primary-soft hover:bg-primary-light md:h-10 ${className}`}
     >

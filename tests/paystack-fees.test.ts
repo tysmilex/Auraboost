@@ -42,7 +42,7 @@ test("a service that sells below acquisition cost after fees is flagged", () => 
   assert.equal(sellsBelowCostAfterFees(1000, 990), true);
   // 1000 - 15 fee = 985, above 980 supplier cost.
   assert.equal(sellsBelowCostAfterFees(1000, 980), false);
-  // Normal 15% markup is comfortably above cost.
+  // Normal 20% markup is comfortably above cost.
   assert.equal(sellsBelowCostAfterFees(1150, 1000), false);
   // Missing/zero cost cannot be judged.
   assert.equal(sellsBelowCostAfterFees(1000, 0), false);

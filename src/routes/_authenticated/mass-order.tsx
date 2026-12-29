@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchMyWallet, walletQueryKey } from "@/lib/wallet-client";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { getMarketplaceCatalogue, type MarketplaceService } from "@/lib/marketplace/marketplace.functions";
 import { placeMarketplaceOrder } from "@/lib/marketplace/place-order.functions";
@@ -125,15 +125,13 @@ function MassOrderPage() {
   const services = useMemo(() => catalogueQuery.data?.services ?? [], [catalogueQuery.data?.services]);
 
   const walletQuery = useQuery({
-    queryKey: ["wallet", user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("wallets").select("balance").eq("user_id", user.id).maybeSingle();
-      if (error) throw error;
-      return { balance: Number(data?.balance ?? 0) };
-    },
+    queryKey: walletQueryKey(user.id),
+    queryFn: () => fetchMyWallet(user.id),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
-  const balance = Number(walletQuery.data?.balance ?? 0);
-  const walletReady = !walletQuery.isLoading && !walletQuery.isError;
+  const walletReady = Boolean(walletQuery.data) && !walletQuery.isLoading && !walletQuery.isError;
+  const balance = walletReady ? Number(walletQuery.data?.balance ?? 0) : 0;
 
   const rows = useMemo(
     () => (catalogueQuery.data ? parseRows(text, services) : []),

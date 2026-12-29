@@ -15,9 +15,69 @@ void import("./lib/fx-monitor.server")
 
 const OFFICIAL_ORIGIN = "https://auraboost.online";
 const OFFICIAL_HOST = "auraboost.online";
+const DEFAULT_ADMIN_HOST = "admin.auraboost.online";
+// The admin website is a separate hostname on the same service, backend and database.
+// ADMIN_ORIGIN and ADMIN_HOSTNAMES can be set in the host's environment if the address changes.
+const ADMIN_ORIGIN = String(process.env.ADMIN_ORIGIN || `https://${DEFAULT_ADMIN_HOST}`).replace(/\/+$/, "");
+const ADMIN_HOSTNAMES = new Set(
+  [DEFAULT_ADMIN_HOST, ...String(process.env.ADMIN_HOSTNAMES || "").split(",")]
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean),
+);
 // The www host and the service's old Render subdomain are permanent redirects
 // to the official apex domain. Paths and query strings are preserved.
 const REDIRECT_HOSTS = new Set(["www.auraboost.online", "auraboost.onrender.com"]);
+
+// Paths that must keep working on both the customer website and the admin website.
+function isSharedPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/_serverFn") ||
+    pathname.startsWith("/assets/") ||
+    pathname.startsWith("/favicon") ||
+    pathname === "/site.webmanifest" ||
+    pathname === "/robots.txt" ||
+    pathname === "/og-image.png" ||
+    /\.(?:ico|png|jpe?g|svg|webp|css|js|mjs|map|txt|xml|webmanifest)$/i.test(pathname)
+  );
+}
+
+function isAdminHost(hostname: string): boolean {
+  return ADMIN_HOSTNAMES.has(hostname);
+}
+
+// On the dedicated admin hostname, open the admin panel and never show the customer site.
+function adminHostRedirect(request: Request, hostname: string): Response | null {
+  if (!isAdminHost(hostname)) return null;
+  const method = request.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const pathname = url.pathname || "/";
+  if (pathname === "/") return new Response(null, { status: 302, headers: { Location: "/control-panel" } });
+  if (pathname.startsWith("/control-panel")) return null;
+  if (isSharedPath(pathname)) return null;
+  return new Response(null, { status: 302, headers: { Location: "/control-panel" } });
+}
+
+// The customer website no longer serves the admin section. Send those requests to the admin website.
+function customerHostRedirect(request: Request, hostname: string): Response | null {
+  if (isAdminHost(hostname)) return null;
+  if (hostname !== OFFICIAL_HOST && hostname !== "www.auraboost.online") return null;
+  const method = request.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const pathname = url.pathname || "/";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return new Response(null, { status: 301, headers: { Location: `${ADMIN_ORIGIN}/control-panel` } });
+  }
+  if (pathname === "/control-panel" || pathname.startsWith("/control-panel/")) {
+    return new Response(null, {
+      status: 301,
+      headers: { Location: `${ADMIN_ORIGIN}${pathname}${url.search}` },
+    });
+  }
+  return null;
+}
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
@@ -36,7 +96,7 @@ function requestHostname(request: Request): string {
 function isSecureRequest(request: Request, hostname: string): boolean {
   const forwardedProto = request.headers.get("x-forwarded-proto");
   if (forwardedProto) return forwardedProto.split(",")[0]?.trim().toLowerCase() === "https";
-  if (hostname === OFFICIAL_HOST || REDIRECT_HOSTS.has(hostname)) return true;
+  if (hostname === OFFICIAL_HOST || isAdminHost(hostname) || REDIRECT_HOSTS.has(hostname)) return true;
   return new URL(request.url).protocol === "https:";
 }
 
@@ -108,7 +168,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const hostname = requestHostname(request);
-    const redirect = permanentHostRedirect(request, hostname);
+    const redirect =
+      adminHostRedirect(request, hostname) ??
+      customerHostRedirect(request, hostname) ??
+      permanentHostRedirect(request, hostname);
     if (redirect) return withSecurityHeaders(redirect, request, hostname);
 
     try {

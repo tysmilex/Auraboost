@@ -57,4 +57,7 @@ test("quantity and charge rules are shared by the page and the server", () => {
   assert.equal(validateQuantity(1.5, 1, 100).ok, false);
   assert.equal(orderChargeNgn(1.85, 1000), 1.85);
   assert.equal(orderChargeNgn(0.0004, 100), 0);
+  // Half a kobo rounds up, as the database does for numeric values.
+  assert.equal(orderChargeNgn(924.1, 50), 46.21);
+  assert.equal(orderChargeNgn(924.0956, 50), 46.2);
 });

@@ -79,15 +79,18 @@ function OrdersPage() {
 
   // `orders` is server-only (no browser SELECT grant), so the customer's own
   // orders are fetched through an authenticated server function.
-  const { data: orders = [], error, isLoading } = useQuery({
+  const { data: orders = [], error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["orders", user.id],
     queryFn: async () => (await listOrders({})).orders,
-    // While a supplier cancellation is waiting for confirmation, refresh the
-    // list so the refund and final status appear without a manual reload.
-    refetchInterval: (query) => {
-      const rows = (query.state.data as any[] | undefined) ?? [];
-      return rows.some((row) => /cancel\s*request/i.test(String(row?.provider_status ?? ""))) ? 15_000 : false;
-    },
+    // Refresh automatically so new orders, status changes and refunds appear
+    // without the customer reloading the page. This also picks up supplier
+    // cancellation confirmations.
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 5_000,
+    retry: 2,
   });
 
   // "View order" from a notification opens this page with the order id.
@@ -373,9 +376,15 @@ function OrdersPage() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-          We could not load your orders just now. Please refresh the page.
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <span>We could not load your orders just now. {error instanceof Error ? error.message : "Please try again."}</span>
+          <button type="button" onClick={() => void refetch()} className="font-bold underline underline-offset-2">
+            Try again
+          </button>
         </div>
+      )}
+      {isFetching && !isLoading && (
+        <p className="text-right text-xs text-muted-foreground" role="status">Updating orders…</p>
       )}
 
       {cancelNotice && (

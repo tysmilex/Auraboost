@@ -29,15 +29,15 @@ function fakeDb(costUsdPer1k: number) {
 }
 
 test("order snapshot locks the rate used, the USD price, the NGN price, cost and net profit", async () => {
-  // Supplier cost $1 per 1,000. Aura rate ₦1,502.99, 15% markup -> $1.15 per 1,000.
-  // 1,000 units cost: USD $1.15 -> NGN 1.15 * 1502.99 = 1728.4385 -> 1728.44.
+  // Supplier cost $1 per 1,000. Aura rate ₦1,502.99, 20% markup -> $1.20 per 1,000.
+  // 1,000 units cost: USD $1.20 -> NGN 1.20 * 1502.99 = 1803.588 -> 1803.59.
   // Supplier cost NGN = 1 * 1502.99 = 1502.99.
   const { db, inserted } = fakeDb(1);
   const order = {
     id: "order-1",
     created_at: "2026-12-28T22:00:00.000Z",
     quantity: 1000,
-    price: 1728.44,
+    price: 1803.59,
     provider_cost_ngn: 1502.99,
     provider_service_id_snapshot: "3345",
     provider: "n1panel",
@@ -46,13 +46,13 @@ test("order snapshot locks the rate used, the USD price, the NGN price, cost and
   assert.ok(snap);
   assert.equal(snap!.rate_used, 1502.99);
   assert.equal(snap!.sell_rate, 1497.99);
-  assert.equal(snap!.usd_price, 1.15);
-  assert.equal(snap!.usd_price_per_1k, 1.15);
-  assert.equal(snap!.ngn_price, 1728.44);
+  assert.equal(snap!.usd_price, 1.2);
+  assert.equal(snap!.usd_price_per_1k, 1.2);
+  assert.equal(snap!.ngn_price, 1803.59);
   assert.equal(snap!.supplier_cost_ngn, 1502.99);
-  assert.equal(snap!.paystack_fee_allocated, 25.93); // 1.5% of 1728.44
-  assert.equal(snap!.gross_profit_ngn, 225.45);
-  assert.equal(snap!.net_profit_ngn, 199.52); // 225.45 - 25.93
+  assert.equal(snap!.paystack_fee_allocated, 27.05); // 1.5% of 1803.59
+  assert.equal(snap!.gross_profit_ngn, 300.6);
+  assert.equal(snap!.net_profit_ngn, 273.55); // 300.60 - 27.05
 
   const row = inserted.find((x) => x.table === "webhook_events")?.row;
   assert.equal(row.provider, "order-fx");
@@ -67,7 +67,7 @@ test("the live rate read before charging wins over the rounded cost-derived rate
     id: "order-2",
     created_at: "2026-12-28T22:00:00.000Z",
     quantity: 10,
-    price: 21.64,
+    price: 22.58,
     // provider_cost_ngn is stored to 2 decimals in the database
     provider_cost_ngn: 18.82,
     provider_service_id_snapshot: "3345",
@@ -78,7 +78,8 @@ test("the live rate read before charging wins over the rounded cost-derived rate
   assert.equal(snap!.rate_used, 1507.94);
   assert.equal(snap!.sell_rate, 1502.94);
   assert.equal(snap!.additional_ngn, 5);
-  assert.equal(snap!.usd_price, 0.0144);
-  assert.equal(snap!.ngn_price, 21.64);
+  assert.equal(snap!.usd_price, 0.015);
+  assert.equal(snap!.usd_price_per_1k, 1.4974);
+  assert.equal(snap!.ngn_price, 22.58);
   assert.equal(inserted[0].row.payload.rate_used, 1507.94);
 });

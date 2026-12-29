@@ -1,6 +1,6 @@
 import { buildServiceFacts } from "@/lib/marketplace/service-details";
 
-export const N1_DEFAULT_MARKUP = 0.15;
+export const N1_DEFAULT_MARKUP = 0.20;
 export type N1ServiceRaw = Record<string, unknown>;
 
 export type N1ServiceFields = {

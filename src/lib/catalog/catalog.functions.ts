@@ -178,7 +178,7 @@ async function buildProductList(data: { includeInactive?: boolean; platform?: st
   for (const r of psRows ?? []) psMap.set(`${r.provider}::${r.service_id}`, r);
 
   const { data: settings } = await supabaseAdmin.from("app_settings").select("markup_percent").eq("id", 1).maybeSingle();
-  const defaultMarkup = Number(settings?.markup_percent ?? 0.15);
+  const defaultMarkup = Number(settings?.markup_percent ?? 0.20);
   const { data: providerRows } = await supabaseAdmin.from("providers").select("code, markup_percent, markup_percent_high, markup_threshold_ngn, currency, fx_rate_to_ngn");
   const pricingByProvider = new Map<string, ProviderPricing>();
   const markupByProvider = new Map<string, number>();
@@ -388,7 +388,7 @@ export const getMarkup = createServerFn({ method: "GET" })
     const { data } = await supabaseAdmin.from("app_settings").select("markup_percent").eq("id", 1).maybeSingle();
     const { data: provs } = await supabaseAdmin
       .from("providers").select("code, name, markup_percent, markup_percent_high, markup_threshold_ngn, is_active, currency, fx_rate_to_ngn, fx_auto, fx_updated_at, fx_source").order("code");
-    const fallback = Number(data?.markup_percent ?? 0.15);
+    const fallback = Number(data?.markup_percent ?? 0.20);
     return {
       markup_percent: fallback,
       providers: (provs ?? []).map((p: any) => ({

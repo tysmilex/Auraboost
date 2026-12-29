@@ -40,6 +40,16 @@ function FinancialsPage() {
 
   if (isLoading || !data) return <div className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   const profitChange = data.prevProfit === 0 ? 0 : ((data.profit - data.prevProfit) / Math.abs(data.prevProfit)) * 100;
+  const summary = (data as any).summary as
+    | {
+        orderCount: number;
+        recognisedCount: number;
+        refundedAmount: number;
+        excludedValue: number;
+        unknownCostOrders: number;
+        counts: Record<string, number>;
+      }
+    | undefined;
   const paystack = (data as any).paystack as
     | {
         totalVolume: number;
@@ -62,17 +72,52 @@ function FinancialsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
-        <Kpi label="Revenue" value={money(data.revenue)} />
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+        <Kpi label="Recognised sales" value={money(data.revenue)} />
         <Kpi label="Supplier cost" value={money(data.cost)} tone="amber" />
+        <Kpi label="Order profit (after supplier cost)" value={money(data.grossProfit)} tone={data.grossProfit >= 0 ? "green" : "red"} sub="Recognised sales - supplier cost" />
         <Kpi
           label="Paystack fees (1.5%)"
           value={money((data as any).paystackFee ?? 0)}
           sub="On successful wallet deposits · separate from the ₦5 rate adjustment"
         />
-        <Kpi label="Net profit" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`Revenue - cost - fees · ${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
+        <Kpi label="Net after deposit fees" value={money(data.profit)} tone={data.profit >= 0 ? "green" : "red"} sub={`Order profit - deposit fees · ${profitChange >= 0 ? "+" : ""}${profitChange.toFixed(1)}% vs prev period`} />
         <Kpi label="Margin" value={`${data.margin.toFixed(1)}%`} />
       </div>
+
+      {summary && (
+        <div className="rounded-lg border border-slate-800 bg-slate-900 p-4 space-y-2">
+          <div className="text-sm font-medium text-slate-200">Sales recognition</div>
+          <p className="text-xs text-slate-500">
+            Only completed and delivered value counts as sales. Pending, processing, cancelled, failed and fully refunded orders count
+            ₦0. Partial orders count only the delivered portion. Refunds stay visible in the ledger below.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
+            <div><div className="text-slate-500">Recognised orders</div><div className="text-slate-100 font-medium">{summary.recognisedCount} of {summary.orderCount}</div></div>
+            <div><div className="text-slate-500">Refunds recorded</div><div className="text-amber-300 font-medium">{money(summary.refundedAmount)}</div></div>
+            <div><div className="text-slate-500">Not counted as sales</div><div className="text-slate-100 font-medium">{money(summary.excludedValue)}</div></div>
+            <div><div className="text-slate-500">Missing supplier cost</div><div className={summary.unknownCostOrders ? "text-amber-300 font-medium" : "text-slate-100 font-medium"}>{summary.unknownCostOrders} order(s)</div></div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-[11px] text-slate-500 border-t border-slate-800">
+            {[
+              ["completed", "Completed"],
+              ["partial", "Partial"],
+              ["pending", "Pending"],
+              ["processing", "Processing"],
+              ["cancelled", "Cancelled"],
+              ["failed", "Failed"],
+              ["refunded", "Refunded"],
+            ].map(([key, label]) => (
+              <span key={key}>{label}: {summary.counts?.[key] ?? 0}</span>
+            ))}
+          </div>
+          {summary.unknownCostOrders > 0 && (
+            <p className="text-xs text-amber-300">
+              {summary.unknownCostOrders} recognised order(s) have no saved supplier cost. Their sales are shown, but their profit is left out until the cost is recorded.
+            </p>
+          )}
+        </div>
+      )}
 
       {(((data as any).belowCostServices?.count ?? 0) > 0 || ((data as any).belowCostOrders?.length ?? 0) > 0) && (
         <div className="rounded-lg border border-amber-800/60 bg-amber-950/30 p-4 space-y-3">
