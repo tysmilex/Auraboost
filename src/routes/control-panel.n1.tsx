@@ -71,9 +71,9 @@ function StatePill({ state, approved, enabled }: { state: string; approved: bool
     state === "live"
       ? "border-emerald-800 bg-emerald-950 text-emerald-300"
       : state === "ready"
-        ? "border-sky-800 bg-sky-950 text-sky-300"
+        ? "border-[#ff6a00]/40 bg-[#2a1a10] text-[#ffb27a]"
         : state === "approved"
-          ? "border-indigo-800 bg-indigo-950 text-indigo-300"
+          ? "border-[#ffe3d2]/30 bg-[#3a2415] text-[#ffe3d2]"
           : state === "unavailable"
             ? "border-amber-800 bg-amber-950 text-amber-300"
             : "border-slate-700 bg-slate-800 text-slate-300";
@@ -301,7 +301,7 @@ function N1CataloguePage() {
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Services at N1 Panel" value={head.counts.total} hint={`Last import: ${head.lastSync ? new Date(head.lastSync).toLocaleString() : "never"}`} />
             <Stat label="Waiting for review" value={head.counts.new} tone="amber" hint="Hidden from customers" />
-            <Stat label="Ready to publish" value={head.counts.ready} tone="sky" hint={`Approved and allowed to sell · ${head.counts.dripfeed} drip-feed capable`} />
+            <Stat label="Ready to publish" value={head.counts.ready} tone="brand" hint={`Approved and allowed to sell · ${head.counts.dripfeed} drip-feed capable`} />
             <Stat label="Live for customers" value={head.counts.live} tone="green" hint="Shown in the catalogue" />
           </section>
 
@@ -576,9 +576,9 @@ function N1CataloguePage() {
   );
 }
 
-function Stat({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "amber" | "sky" | "green" }) {
+function Stat({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "amber" | "brand" | "green" }) {
   const color =
-    tone === "amber" ? "text-amber-300" : tone === "sky" ? "text-sky-300" : tone === "green" ? "text-emerald-300" : "text-slate-100";
+    tone === "amber" ? "text-amber-300" : tone === "brand" ? "text-primary" : tone === "green" ? "text-emerald-300" : "text-slate-100";
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>

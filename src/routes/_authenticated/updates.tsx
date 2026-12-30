@@ -26,7 +26,7 @@ const KIND_STYLE: Record<CatalogUpdateKind, { badge: string; icon: typeof Sparkl
     icon: Tag,
   },
   service_update: {
-    badge: "border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200",
+    badge: "border-primary/30 bg-primary-light text-primary-dark dark:border-primary/40 dark:bg-primary-light dark:text-primary-dark",
     icon: ArrowUpRight,
   },
   removed: {

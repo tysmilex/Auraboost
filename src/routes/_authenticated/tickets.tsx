@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/tickets")({
 
 const STATUS_STYLE: Record<TicketStatus, string> = {
   open: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-  answered: "border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200",
+  answered: "border-primary/30 bg-primary-light text-primary-dark dark:border-primary/40 dark:bg-primary-light dark:text-primary-dark",
   closed: "border-border bg-secondary text-muted-foreground",
 };
 
