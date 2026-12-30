@@ -97,6 +97,14 @@ export const listMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Refresh this customer's open orders from the supplier when they are stale,
+    // so the Orders page shows the real supplier status even if a timer missed.
+    try {
+      const { syncOpenOrders } = await import("@/lib/order-status-sync.server");
+      await syncOpenOrders({ userId: context.userId, minAgeMs: 60_000, limit: 50 });
+    } catch (e: any) {
+      console.error("[listMyOrders] supplier status sync failed:", e?.message ?? e);
+    }
     const orders = await loadCustomerOrders(supabaseAdmin, context.userId);
     return { orders };
   });

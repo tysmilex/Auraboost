@@ -13,6 +13,12 @@ void import("./lib/fx-monitor.server")
   .then((m) => m.ensureFxMonitorStarted())
   .catch((e) => console.error("[fx-monitor] could not start", e?.message ?? e));
 
+// Background supplier status sync for open orders. This keeps order statuses
+// current even when the database cron timer cannot reach the site.
+void import("./lib/order-status-sync.server")
+  .then((m) => m.ensureOrderStatusSyncStarted())
+  .catch((e) => console.error("[order-sync] could not start", e?.message ?? e));
+
 const OFFICIAL_ORIGIN = "https://auraboost.online";
 const OFFICIAL_HOST = "auraboost.online";
 const DEFAULT_ADMIN_HOST = "admin.auraboost.online";
