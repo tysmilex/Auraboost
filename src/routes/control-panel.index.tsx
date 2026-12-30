@@ -114,7 +114,7 @@ function AdminDashboard() {
               <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 6 }} formatter={(v: any) => money(Number(v))} />
               <Line type="monotone" dataKey="revenue" stroke="#22c55e" strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="cost" stroke="#f59e0b" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="profit" stroke="#3b82f6" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="profit" stroke="#ff6a00" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>

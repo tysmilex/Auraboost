@@ -16,9 +16,9 @@ void import("./lib/fx-monitor.server")
 const OFFICIAL_ORIGIN = "https://auraboost.online";
 const OFFICIAL_HOST = "auraboost.online";
 const DEFAULT_ADMIN_HOST = "admin.auraboost.online";
-// The admin website is a separate hostname on the same service, backend and database.
-// ADMIN_ORIGIN and ADMIN_HOSTNAMES can be set in the host's environment if the address changes.
-const ADMIN_ORIGIN = String(process.env.ADMIN_ORIGIN || `https://${DEFAULT_ADMIN_HOST}`).replace(/\/+$/, "");
+// The admin website can use a separate hostname on the same service, backend and database.
+// The main website also serves /control-panel, so the panel works without extra DNS.
+// ADMIN_HOSTNAMES can be set in the host's environment if the address changes.
 const ADMIN_HOSTNAMES = new Set(
   [DEFAULT_ADMIN_HOST, ...String(process.env.ADMIN_HOSTNAMES || "").split(",")]
     .map((value) => value.trim().toLowerCase())
@@ -59,7 +59,8 @@ function adminHostRedirect(request: Request, hostname: string): Response | null 
   return new Response(null, { status: 302, headers: { Location: "/control-panel" } });
 }
 
-// The customer website no longer serves the admin section. Send those requests to the admin website.
+// The control panel is served on the main website too. The old /admin path
+// opens it on the same host instead of redirecting to the optional admin domain.
 function customerHostRedirect(request: Request, hostname: string): Response | null {
   if (isAdminHost(hostname)) return null;
   if (hostname !== OFFICIAL_HOST && hostname !== "www.auraboost.online") return null;
@@ -68,12 +69,9 @@ function customerHostRedirect(request: Request, hostname: string): Response | nu
   const url = new URL(request.url);
   const pathname = url.pathname || "/";
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    return new Response(null, { status: 301, headers: { Location: `${ADMIN_ORIGIN}/control-panel` } });
-  }
-  if (pathname === "/control-panel" || pathname.startsWith("/control-panel/")) {
     return new Response(null, {
       status: 301,
-      headers: { Location: `${ADMIN_ORIGIN}${pathname}${url.search}` },
+      headers: { Location: `/control-panel${url.search}` },
     });
   }
   return null;

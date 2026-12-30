@@ -131,7 +131,7 @@ function OrdersPage() {
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
     completed: "bg-emerald-950 text-emerald-300 border-emerald-800",
-    processing: "bg-blue-950 text-blue-300 border-blue-800",
+    processing: "bg-[#2a1a10] text-[#ffb27a] border-[#ff6a00]/40",
     pending: "bg-slate-800 text-slate-300 border-slate-700",
     cancelled: "bg-red-950 text-red-300 border-red-800",
     failed: "bg-red-950 text-red-300 border-red-800",

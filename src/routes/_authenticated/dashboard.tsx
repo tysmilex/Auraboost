@@ -221,7 +221,7 @@ function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Wallet balance" value={balanceText} icon={Wallet} color="var(--primary)" />
-        <StatCard label="Total orders" value={ordersText} icon={ShoppingBag} color="#2563eb" />
+        <StatCard label="Total orders" value={ordersText} icon={ShoppingBag} color="var(--primary)" />
         <StatCard label="Completed" value={completedText} icon={CheckCircle2} color="#059669" />
         <StatCard label="In progress" value={pendingText} icon={Clock} color="#b45309" />
       </div>

@@ -39,10 +39,11 @@ Secret (set in Render only):
 - **Email:** signup uses a 6-digit code, so the Confirm-signup template must show `{{ .Token }}`. Use your own SMTP sender for real customers.
 - **Backups:** see `docs/BACKUP-RECOVERY.md`. The current plan has no automatic backups, PITR or branching; use `scripts/supabase-backup.mjs` and the GitHub Actions workflow.
 
-## 4. Separate admin website and first admin
-Admin website: **https://admin.auraboost.online** (same Render service, same Supabase database as the customer website).
+## 4. Control panel and first admin
+Control panel: **https://auraboost.online/control-panel** (same Render service and Supabase database as the customer website). No extra DNS record is needed for this address.
 
-Render custom domain (already added to the Auraboost service):
+Optional custom admin domain: **https://admin.auraboost.online**.
+If you want this extra address, add this Render custom domain on the Auraboost service:
 - Type: `CNAME`
 - Name: `admin`
 - Target: `auraboost.onrender.com`
@@ -50,10 +51,10 @@ Render custom domain (already added to the Auraboost service):
 
 After the CNAME spreads, the Render custom domain becomes verified and HTTPS is issued automatically. `GET /api/health` remains available on both hosts.
 
-How the two websites behave:
-- `https://auraboost.online` is the customer website only. Requests to `/control-panel` or `/admin` redirect to `https://admin.auraboost.online/control-panel`.
-- `https://admin.auraboost.online/` opens the dedicated admin sign-in/control panel. Customer pages on the admin host redirect to the control panel; sign-out returns to the admin sign-in page.
-- Optional environment variables if the admin address changes: `ADMIN_ORIGIN` (default `https://admin.auraboost.online`) and `ADMIN_HOSTNAMES` (comma-separated extra admin hostnames).
+How the hosts behave:
+- `https://auraboost.online/control-panel` opens the admin sign-in/control panel directly. The old `/admin` path redirects to `/control-panel` on the same host.
+- `https://admin.auraboost.online/` opens the same admin sign-in/control panel when that optional domain is configured. Customer pages on the admin host redirect to the control panel; sign-out returns to the admin sign-in page.
+- Optional environment variable if the admin hostname changes: `ADMIN_HOSTNAMES` (comma-separated extra admin hostnames).
 
 First admin: sign up on the customer site, confirm the email, then run `docs/make-first-admin.sql` in the Supabase SQL editor. Only accounts with the `admin` role can enter the admin website; every admin server function checks that role on the server.
 

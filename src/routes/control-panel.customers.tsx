@@ -21,7 +21,7 @@ const when = (value: any) => (value ? new Date(value).toLocaleString() : "—");
 const STATUS_TONE: Record<string, string> = {
   completed: "bg-emerald-950 text-emerald-300 border-emerald-800",
   partial: "bg-orange-950 text-orange-300 border-orange-800",
-  processing: "bg-blue-950 text-blue-300 border-blue-800",
+  processing: "bg-[#2a1a10] text-[#ffb27a] border-[#ff6a00]/40",
   pending: "bg-slate-800 text-slate-300 border-slate-700",
   cancelled: "bg-red-950 text-red-300 border-red-800",
   failed: "bg-red-950 text-red-300 border-red-800",
@@ -29,7 +29,7 @@ const STATUS_TONE: Record<string, string> = {
   active: "bg-emerald-950 text-emerald-300 border-emerald-800",
   suspended: "bg-amber-950 text-amber-300 border-amber-800",
   banned: "bg-red-950 text-red-300 border-red-800",
-  open: "bg-sky-950 text-sky-300 border-sky-800",
+  open: "bg-amber-950 text-amber-300 border-amber-800",
   answered: "bg-emerald-950 text-emerald-300 border-emerald-800",
   closed: "bg-slate-800 text-slate-300 border-slate-700",
 };
@@ -274,7 +274,7 @@ function CustomerDrawer({ userId, onClose, onChange }: { userId: string; onClose
                 </div>
               )}
               {openOrders.length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-sky-800/60 bg-sky-950/30 p-3 text-xs text-sky-200">
+                <div className="flex items-start gap-2 rounded-lg border border-amber-800/60 bg-amber-950/30 p-3 text-xs text-amber-200">
                   <Receipt className="mt-0.5 h-4 w-4 shrink-0" /> {openOrders.length} order(s) still open with the supplier.
                 </div>
               )}

@@ -2,7 +2,7 @@
 
 Customers fund a wallet and buy social-media growth services. Orders are submitted automatically to **N1 Panel**, the single active supplier.
 
-Administrators use a separate admin website at **https://admin.auraboost.online**. It runs on the same service, backend and Supabase database, so customer accounts, wallets, orders and transactions stay consistent. The customer site (`https://auraboost.online`) redirects `/control-panel` and `/admin` to the admin site.
+Administrators use the control panel at **https://auraboost.online/control-panel**. It runs in the same service, backend and Supabase database, so customer accounts, wallets, orders and transactions stay consistent. The optional admin address **https://admin.auraboost.online** also serves the panel when its DNS record is configured. On the main site, `/admin` opens `/control-panel`.
 
 **Stack:** React 19 + TanStack Start (Vite 8, Tailwind 4) · Supabase (database + login) · hosted on Render.
 
@@ -27,7 +27,7 @@ See `.env.example`. The values starting with `VITE_` are baked into the website 
 - Legacy Anthropic/Claude and TheKclaut integrations were removed.
 
 ## Features
-- Separate admin website with secure administrator login, dashboard, orders, customers, finance, N1 catalogue, providers, loyalty, audit log, alerts and settings.
+- Control panel with secure administrator login, dashboard, orders, customers, finance, N1 catalogue, providers, loyalty, audit log, alerts and settings. It opens at `/control-panel` on both the main website and the optional admin hostname.
 - Customer investigation workspace: search by email, name, user ID or order ID; inspect account details (never passwords or tokens), order history, wallet balance, wallet transactions, deposits, Paystack attempts, support tickets and loyalty; adjust wallets and account status through authorised controls.
 - One financial recognition rule everywhere: completed orders count as sales; refunds are excluded; partial orders count only delivered value; pending, processing, cancelled, failed and fully refunded orders count ₦0; supplier cost is matched to recognised sales.
 - N1 Panel catalogue sync, pricing with configurable markup and daily USD→NGN rate, N1 service monitoring and catalogue checks.
@@ -36,4 +36,4 @@ See `.env.example`. The values starting with `VITE_` are baked into the website 
 - Backup script and guarded restore helper in `scripts/supabase-backup.mjs`; see `docs/BACKUP-RECOVERY.md`.
 
 ## Deploying
-Follow `docs/DEPLOY-RENDER.md`. Pricing rules: N1 Panel supplier price in USD × daily dollar rate × 1.20 (20% markup). The admin website uses the same Render service with custom domain `admin.auraboost.online`; add the CNAME record described in `docs/DEPLOY-RENDER.md`. Run `npm test` for pricing, financial recognition, status sync, drip-feed, loyalty, order-link and environment tests.
+Follow `docs/DEPLOY-RENDER.md`. Pricing rules: N1 Panel supplier price in USD × daily dollar rate × 1.20 (20% markup). The control panel is served by the same Render service at `https://auraboost.online/control-panel`. The optional custom domain `admin.auraboost.online` uses the CNAME record described in `docs/DEPLOY-RENDER.md`. Run `npm test` for pricing, financial recognition, status sync, drip-feed, loyalty, order-link and environment tests.

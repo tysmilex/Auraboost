@@ -34,8 +34,8 @@ const STATUS: Record<StatusKey, StatusMeta> = {
   in_progress: {
     key: "in_progress",
     label: "In Progress",
-    badge: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
-    dot: "bg-blue-500",
+    badge: "bg-[#FFE3D2] text-[#A84200] dark:bg-[#3a2415] dark:text-[#ffb27a]",
+    dot: "bg-[#ff6a00]",
   },
   completed: {
     key: "completed",
